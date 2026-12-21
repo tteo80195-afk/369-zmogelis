@@ -116,12 +116,13 @@ export function tissue(o: TissueOpts): THREE.MeshPhysicalMaterial {
     map: toColorMap(h, texSize, new THREE.Color(o.color), new THREE.Color(o.dark), o.veins ?? 0),
     normalMap: toNormalMap(h, texSize, o.bump),
     roughness: o.roughness,
-    clearcoat: o.clearcoat ?? 0.9,
-    clearcoatRoughness: 0.12,
+    clearcoat: o.clearcoat ?? 1,
+    clearcoatRoughness: 0.07,
+    envMapIntensity: 1.4,
     sheen: o.sheen ?? 0.6,
     sheenRoughness: 0.4,
     sheenColor: new THREE.Color(o.color).lerp(new THREE.Color(0xffffff), 0.35),
-    specularIntensity: 0.6,
+    specularIntensity: 0.9,
   });
   if (o.thickness) {
     m.thickness = o.thickness;

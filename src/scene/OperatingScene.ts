@@ -561,6 +561,7 @@ export class OperatingScene {
       }
       this.cavityTarget(lod, info.id);
       replaced.add(info.id);
+      this.living.push({ o: lod, base: lod.position.clone(), kind: name });
     }
     // Senos paprastos formos paslepiamos ir nebeparenkamos (jas pakeičia modeliai ir paspaudimo zonos)
     for (const id of replaced) {
@@ -580,6 +581,8 @@ export class OperatingScene {
   /** Žymių vietos (pasaulio koordinatės) kiekvienai struktūrai. */
   private readonly markers = new Map<TargetId, THREE.Vector3>();
   private readonly zones: THREE.Mesh[] = [];
+  /** Organai, kurie juda kvėpuojant (kepenys, skrandis…) ir banguoja (žarnos). */
+  private readonly living: { o: THREE.Object3D; base: THREE.Vector3; kind: string }[] = [];
   private readonly rings: THREE.Mesh[] = [];
 
   /**
@@ -1028,6 +1031,23 @@ export class OperatingScene {
     }
     // Fascija: siaura juostelė prieš susiuvimą, visa elipsė susiuvus
     this.fascia.scale.set(this.fasciaShut ? shape.halfWidth + 0.004 : 0.03, 1, shape.halfLen * 0.9);
+    // Kvėpavimas: aparatas pučia ~14 k./min.; diafragma stumia kepenis ir skrandį link kojų
+    if (this.cavity.visible && this.lastSnap && !this.lastSnap.vitals.dead) {
+      const rr = this.lastSnap.phase === 'op' ? 14 : this.lastSnap.vitals.rr;
+      const br = Math.sin(this.t * Math.PI * 2 * (rr / 60));
+      const beat = Math.sin(this.t * Math.PI * 2 * (this.lastSnap.vitals.hr / 60));
+      for (const l of this.living) {
+        if (l.kind === 'liver' || l.kind === 'gallbladder' || l.kind === 'stomach' || l.kind === 'diaphragm') {
+          l.o.position.set(l.base.x, l.base.y + br * 0.0012, l.base.z + br * 0.004);
+        } else if (l.kind === 'bowel' || l.kind === 'colon') {
+          const w = Math.sin(this.t * 0.7 + (l.kind === 'colon' ? 1.3 : 0));
+          l.o.position.set(l.base.x + w * 0.0008, l.base.y + br * 0.0008, l.base.z + w * 0.0012);
+          l.o.scale.set(1 + w * 0.004, 1 - w * 0.003, 1);
+        } else if (l.kind === 'aorta') {
+          l.o.scale.setScalar(1 + Math.max(0, beat) * 0.02);
+        }
+      }
+    }
     if (this.held) {
       this.heldPos.lerp(this.heldGoal, 1 - Math.exp(-dt * 18));
       this.dip = Math.max(0, this.dip - dt * 4);
