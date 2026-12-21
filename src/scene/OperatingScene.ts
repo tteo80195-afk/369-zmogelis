@@ -1063,6 +1063,12 @@ export class OperatingScene {
     this.ray.setFromCamera(ndc, this.camera);
     // Parinkimo tvarka: peilis, oda (segikliui), fascija (siuvimui), zonos, visa kita
     // Peilis parenkamas tik už rankenos (ašmenys neturi uždengti po jais esančių struktūrų)
+    // Pleuros dreno vietos – pirmiausia (peilis gali būti įsmigęs šalia)
+    {
+      const dz = this.zones.filter((q) => (q.userData.target === 'drainR' || q.userData.target === 'drainL') && isVisible(q.parent ?? q));
+      const d = this.ray.intersectObjects(dz, false)[0];
+      if (d) return d.object.userData.target as TargetId;
+    }
     if (this.knife.visible && this.ray.intersectObjects(this.knife.children.slice(0, 2), false).length) return 'knife';
     if (this.fasciaShut && this.ray.intersectObject(this.incisionBand, false).length) return 'skin';
     if (this.fascia.visible && !this.fasciaShut && this.ray.intersectObject(this.fascia, false).length) return 'fascia';
@@ -1266,13 +1272,22 @@ export class OperatingScene {
     this.addTarget(hit, 'chest', false);
     this.scene.add(rig);
     this.chestRig = rig;
-    // Paspaudimo zonos: matomos vietos atvertoje krūtinėje
+    // Paspaudimo zonos: matomos vietos atvertoje krūtinėje (tik atvėrus) ir krūtinkaulis (įpjovus odą)
+    const openZones = new THREE.Group();
+    openZones.name = 'chestOpenZones';
+    rig.add(openZones);
+    this.chestParts.set('openZones', openZones);
     const zoneAt = (id: TargetId, x: number, z: number) => {
       const objs = (this.byId.get(id) ?? []).filter((o) => o.name);
       this.ray.set(new THREE.Vector3(x, 2, z), new THREE.Vector3(0, -1, 0));
       const h = objs.length ? this.ray.intersectObjects(objs, true)[0] : undefined;
-      this.addZone(id, h ? h.point.clone() : new THREE.Vector3(x, 0.99, z), rig);
+      this.addZone(id, h ? h.point.clone() : new THREE.Vector3(x, 0.99, z), openZones);
     };
+    const sternZones = new THREE.Group();
+    rig.add(sternZones);
+    this.chestParts.set('sternZones', sternZones);
+    const sz = (OperatingScene.CHEST_Z0 + OperatingScene.CHEST_Z1) / 2;
+    this.addZone('sternum', new THREE.Vector3(0, this.heightAt(0, sz) - 0.006, sz), sternZones);
     const hc = heart ? new THREE.Box3().setFromObject(heart).getCenter(new THREE.Vector3()) : new THREE.Vector3(0.02, 0.97, -0.48);
     zoneAt('heart', hc.x - 0.005, hc.z);
     zoneAt('pericardium', hc.x - 0.02, hc.z - 0.02);
@@ -1295,8 +1310,8 @@ export class OperatingScene {
       drainParent.add(mark);
       this.addZone(side === 'R' ? 'drainR' : 'drainL', new THREE.Vector3(x, y, z), drainParent);
       const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.5, 10), new THREE.MeshPhysicalMaterial({ color: 0xdfe8ee, transparent: true, opacity: 0.8, roughness: 0.1 }));
-      tube.position.set(x + Math.sign(x) * 0.12, y - 0.1, z);
-      tube.rotation.z = Math.sign(x) * 1.0;
+      tube.position.set(x + Math.sign(x) * 0.2, y - 0.04, z);
+      tube.rotation.z = Math.PI / 2 - Math.sign(x) * 0.25;
       tube.visible = false;
       drainParent.add(tube);
       this.drainTubes[side] = tube;
@@ -1310,8 +1325,17 @@ export class OperatingScene {
   private showChest(s: Snapshot | null): void {
     const chest = this.region === 'chest';
     const drainSites = this.chestParts.get('drainSites');
-    if (drainSites) drainSites.visible = chest && !!s;
-    if (!chest) return;
+    const lungHit = !!this.stab?.hits.some((h) => ['lungR', 'lungL', 'ita'].includes(h[0]));
+    if (drainSites) drainSites.visible = (chest || lungHit) && !!s;
+    const dr = s?.flags.drains;
+    if (this.drainTubes && !chest) {
+      this.drainTubes.R.visible = !!dr?.R;
+      this.drainTubes.L.visible = !!dr?.L;
+    }
+    if (!chest) {
+      if (this.chestRig) this.chestRig.visible = false;
+      return;
+    }
     const f = s?.flags;
     const C = (s as (Snapshot & { master?: { chest?: { drains: { R: boolean; L: boolean }; pericardOpen: boolean; finger: boolean } } }) | null)?.master?.chest;
     const open = !!f?.peritoneumOpen;
@@ -1327,6 +1351,10 @@ export class OperatingScene {
     if (!this.chestRig) return;
     const closed = !!(f?.fasciaClosed);
     this.chestRig.visible = !!f?.incision;
+    const oz = this.chestParts.get('openZones');
+    if (oz) oz.visible = open && !closed;
+    const stz = this.chestParts.get('sternZones');
+    if (stz) stz.visible = !!f?.incision && !f?.skinClosed && (!open || !!f?.retractor);
     for (const n of ['heart', 'lungR', 'lungL', 'aortaT', 'pulmTrunk', 'svc', 'ita', 'ribs']) {
       const o = this.chestParts.get(n);
       if (o) o.visible = open && !closed;
@@ -1586,7 +1614,7 @@ export class OperatingScene {
     const shape: WoundShape = {
       zc: this.lz0 + len / 2,
       halfLen: len / 2 + 0.005,
-      halfWidth: (0.012 + (this.region === 'chest' ? 0.05 : 0.118) * e) * (0.55 + 0.45 * this.incisionExtent),
+      halfWidth: (0.012 + (this.region === 'chest' ? (this.lastSnap?.flags.retractor ? 0.075 : 0.03) : 0.118) * e) * (0.55 + 0.45 * this.incisionExtent),
       on: this.woundOn,
     };
     const key = `${shape.on}|${shape.halfWidth.toFixed(4)}|${shape.halfLen.toFixed(4)}`;
@@ -1679,7 +1707,7 @@ const CAM_CLOSE = { pos: new THREE.Vector3(0, 1.62, 0.42), look: new THREE.Vecto
 /** Blužnies atvejis: žiūrima į kairįjį viršutinį kvadrantą. */
 const CAM_CLOSE_SPLEEN = { pos: new THREE.Vector3(0.03, 1.6, 0.36), look: new THREE.Vector3(0.04, 1.0, -0.28) };
 /** Krūtinė: žiūrima į krūtinkaulį ir abi dreno vietas. */
-const CAM_CLOSE_CHEST = { pos: new THREE.Vector3(0, 1.58, 0.0), look: new THREE.Vector3(0, 1.0, -0.56) };
+const CAM_CLOSE_CHEST = { pos: new THREE.Vector3(0, 1.5, -0.12), look: new THREE.Vector3(0, 1.0, -0.55) };
 
 function isVisible(o: THREE.Object3D): boolean {
   let c: THREE.Object3D | null = o;

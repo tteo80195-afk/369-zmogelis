@@ -216,8 +216,9 @@ function begin(c: GameClient) {
       actsKeyReset();
     }
     world.setCase(C === SPLEEN ? 'spleen' : 'liver');
-    world.setRegion(isChest() ? 'chest' : 'abdomen');
-    if (isChest()) void organsReady.then(() => world.loadChest(`${import.meta.env.BASE_URL}models/chest.glb`)).then(() => snap && world.applySnapshot(snap));
+    world.setRegion(s.region ?? (isChest() ? 'chest' : 'abdomen'));
+    // Krūtinės modeliai ir dreno vietos – krūtinės atvejui arba kai peilis per diafragmą pasiekė plautį
+    if (isChest() || s.stab?.hits.some((h) => ['lungR', 'lungL', 'ita'].includes(h[0]))) void organsReady.then(() => world.loadChest(`${import.meta.env.BASE_URL}models/chest.glb`)).then(() => snap && world.applySnapshot(snap));
     if ((C === SPLEEN || s.stab?.hits.some((h) => h[0] === 'spleen')) && !spleenLoading) {
       spleenLoading = true;
       void organsReady.then(() => world.loadSpleen(`${import.meta.env.BASE_URL}models/spleen.glb`)).then(() => snap && world.applySnapshot(snap));
@@ -348,6 +349,8 @@ function chestButtons(s: Snapshot, lock: string): string {
   if (!Cm) return '';
   const drain = Cm.drains.R || Cm.drains.L;
   let h = `<button data-act="drainCheck" ${drain ? '' : 'disabled'}>Dreno kiekis</button>`;
+  const abd = s.flags.peritoneumOpen && (s.variant.secondaries ?? []).some((t) => !['heart', 'lungR', 'lungL', 'aortaT', 'pulmTrunk', 'svc', 'ita'].includes(t));
+  if (abd && Cm.kind === 'heart') h += `<button data-act="extendAbdomen" ${lock}>Pratęsti pjūvį į pilvą</button>`;
   if (Cm.kind !== 'heart') {
     h += Cm.decision
       ? `<div class="decided">Sprendimas: ${Cm.decision === 'open' ? 'atverti krūtinę' : 'stebėti'}</div>`
@@ -443,6 +446,7 @@ function renderHud() {
         else if (k === 'triage') act({ t: 'triage', id: arg } as unknown as Action);
         else if (k === 'chest') act({ t: 'chestDecide', choice: arg as 'open' | 'observe' });
         else if (k === 'drainCheck') act({ t: 'drainCheck' });
+        else if (k === 'extendAbdomen') act({ t: 'extendAbdomen' });
         else if (k === 'table') act({ t: 'table', tool: 'set', on: true });
         else if (k === 'decide') act({ t: 'decide', choice: arg as 'definitive' | 'damage' });
         else act({ t: k as 'begin' | 'pause' | 'count' | 'drain' | 'tempClose' | 'hint' } as Action);

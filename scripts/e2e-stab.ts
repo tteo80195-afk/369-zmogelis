@@ -18,25 +18,39 @@ const url = process.argv[2] ?? 'http://localhost:8080/';
 mkdirSync('shots', { recursive: true });
 
 // Po vieną sėklą kiekvienai klasei
-const want = ['liver', 'spleen', 'organ', 'vessel', 'wall', 'heart', 'lung', 'chestwall'];
+const want = (process.argv[3] ?? 'liver,spleen,organ,vessel,wall,heart,lung,chestwall').split(',');
+const CH = ['heart', 'lung', 'chestwall'] as const;
+const onlyFor = (c: string) => (CH.includes(c as never) ? [...CH] : undefined);
 const seeds: [string, number][] = [];
-for (let s = 1; s < 5000 && seeds.length < want.length; s++) {
-  const c = classify(pickStab(s));
-  if (want.includes(c) && !seeds.some((x) => x[0] === c)) seeds.push([c, s]);
+for (const c of want) {
+  for (let s = 1; s < 5000; s++) {
+    if (classify(createStabGame(s, false, onlyFor(c) as never).stab) === c) { seeds.push([c, s]); break; }
+  }
+}
+// Dūris per abi ertmes: širdis ir pilvo organas, plautis ir pilvo organas
+for (let s = 1; s < 8000; s++) {
+  const st = createStabGame(s, false, [...CH] as never).stab;
+  if (classify(st) === 'heart' && st.hits.some((h) => !['heart', 'lungR', 'lungL', 'aortaT', 'pulmTrunk', 'svc', 'ita'].includes(h[0]))) { seeds.push(['heart+pilvas', s]); break; }
+}
+for (let s = 1; s < 8000; s++) {
+  const st = createStabGame(s, false).stab;
+  if (['liver', 'organ', 'spleen'].includes(classify(st)) && st.hits.some((h) => ['lungR', 'lungL'].includes(h[0]))) { seeds.push(['pilvas+plautis', s]); break; }
 }
 const browser = await pw.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const out: unknown[] = [];
+const mouseMiss: string[] = [];
 const errors: string[] = [];
 for (const [cls, seed] of seeds) {
   // Veiksmų seka iš Node partijos
-  const { game, kind } = createStabGame(seed, false);
+  const chestCase = cls === 'heart+pilvas' || CH.includes(cls as never);
+  const { game, kind } = createStabGame(seed, false, chestCase ? [...CH] as never : undefined);
   const acts: Action[] = [];
   const orig = game.apply.bind(game);
   (game as unknown as { apply: (a: Action) => unknown }).apply = (a: Action) => { acts.push(a); return orig(a); };
   playAnyStab(game, kind);
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
   page.on('pageerror', (e) => errors.push(`${cls}: ${e}`));
-  await page.goto(`${url}?mode=chirurgams&speed=6&seed=${seed}`);
+  await page.goto(`${url}?mode=chirurgams&speed=6&seed=${seed}${chestCase ? '&case=chest' : ''}`);
   await page.waitForTimeout(800);
   await page.click('#solo');
   await page.waitForTimeout(1500);
@@ -52,11 +66,31 @@ for (const [cls, seed] of seeds) {
     const s = await page.evaluate(() => (window as any).__game.snap());
     if (!s || s.phase === 'ended') break;
     if (a.t === 'begin' && s.phase !== 'prep') continue;
+    // Pele: prieš veiksmą kiekviena krūtinės struktūra turi būti parenkama ekrane ten, kur ją rodo žymė
+    if (a.t === 'use' && a.target && ['heart', 'lungR', 'lungL', 'pericardium', 'sternum', 'drainR', 'drainL', 'chest'].includes(a.target)) {
+      // Kamera turi nusistovėti (po operacijos pradžios ar srities pakeitimo ji slenka)
+      await page.waitForTimeout(1500);
+      let p = null;
+      for (let k = 0; k < 50 && !p; k++) {
+        p = await page.evaluate((id) => (window as any).__game.markerOf(id), a.target);
+        if (!p) await page.waitForTimeout(100);
+      }
+      const picked = p ? await page.evaluate(([x, y]) => (window as any).__game.pickAt(x, y), [p.x, p.y]) : null;
+      if (picked !== a.target) {
+        mouseMiss.push(`${cls}:${a.target}→${picked} @${p ? `${Math.round(p.x)},${Math.round(p.y)}` : 'nėra'}`);
+        await page.screenshot({ path: `shots/miss-${cls}-${a.target}.png` });
+      }
+    }
     await page.evaluate((x) => (window as any).__game.act(x), a as never);
     await waitIdle();
     if (!shot && a.t === 'use' && ((a.tool === 'hands' && a.target === 'knife') || (a.tool === 'tube'))) {
+      await page.waitForTimeout(400);
       await page.screenshot({ path: `shots/stab-${cls}.png` });
       shot = true;
+    }
+    if (a.t === 'use' && a.tool === 'retractor' && a.target === 'chest') {
+      await page.waitForTimeout(800);
+      await page.screenshot({ path: `shots/stab-${cls}-atverta.png` });
     }
   }
   for (let k = 0; k < 200; k++) {
@@ -68,6 +102,6 @@ for (const [cls, seed] of seeds) {
   out.push({ cls, seed, stab: s.stab?.i, hits: s.stab?.hits.map((h: [string, number]) => h[0]).join('+'), caseId: s.caseId, survived: s.outcome?.survived, total: s.score?.total, node: game.score().total });
   await page.close();
 }
-console.log(JSON.stringify({ out, errors }, null, 1));
+console.log(JSON.stringify({ out, mouseMiss, errors }, null, 1));
 await browser.close();
 process.exit(errors.length || out.some((o: any) => !o.survived) ? 1 : 0);
