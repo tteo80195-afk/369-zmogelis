@@ -48,6 +48,7 @@ world
 const stats = new HudStats(document.body);
 const sound = new Sound();
 const ecg = new EcgStrip();
+world.setMonitorCanvas(ecg.canvas);
 
 // ---------- Sąsaja ----------
 const ui = document.createElement('div');

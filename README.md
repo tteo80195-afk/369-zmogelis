@@ -69,19 +69,19 @@ Testų pagreitinimas: `?speed=8` (naršyklėje, tik operacijos metu) ir `SPEED=8
 
 Matuojama `npx tsx scripts/perf.ts` (serveris turi veikti). Su tikra vaizdo plokšte: `npx tsx scripts/perf.ts http://localhost:8080/ --gpu`.
 
-Matavimas 2026-12-21, 1920×1080, atvertas pilvas, automatinis raiškos mažinimas išjungtas. **Šioje mašinoje nėra vaizdo plokštės**: piešia programinis SwiftShader, todėl FPS skaičiai nerodo tikro greičio RTX 3050 ar integruotoje plokštėje. Kiti rodikliai nuo plokštės nepriklauso.
+Matavimas 2026-12-21 2:30 (commit 5cad3b9), 1920×1080, atvertas pilvas, automatinis raiškos mažinimas išjungtas. **Šioje mašinoje nėra vaizdo plokštės**: piešia programinis SwiftShader, todėl FPS skaičiai nerodo tikro greičio RTX 3050 ar integruotoje plokštėje. Kiti rodikliai nuo plokštės nepriklauso.
 
 | Rodiklis | Žema | Vidutinė | Aukšta | Biudžetas |
 | --- | --- | --- | --- | --- |
-| FPS (SwiftShader, be GPU) | 3,3 | 1,6 | 1,6 | 60 (RTX 3050), 30 (integruota, žema) |
-| Piešimo komandos kadre | 56 | 82 | 82 | iki 250 |
-| Trikampiai kadre | 29 236 | 57 344 | 57 344 | iki 1,5 mln. |
+| FPS (SwiftShader, be GPU) | 3,0 | 1,2 | 1,2 | 60 (RTX 3050), 30 (integruota, žema) |
+| Piešimo komandos kadre | 58 | 85 | 85 | iki 250 |
+| Trikampiai kadre (su šešėlių praėjimu) | 98 337 | 184 114 | 184 114 | iki 1,5 mln. |
 | Šešėliai | nėra | PCF 1024 | PCF minkšti 2048 | – |
 | Pikselių santykis | 0,75 | 1 | iki 2 | – |
 | Tekstūros | 31 (128²) | 33 (256²) | 33 (512²) | iki 700 MB |
-| Pirmas įkėlimas (`dist/`) | 1,64 MB | 1,64 MB | 1,64 MB | iki 40 MB |
+| Pirmas įkėlimas (`dist/`) | 1,95 MB | 1,95 MB | 1,95 MB | iki 40 MB |
 
-10 partijų iš eilės (vidutinė kokybė): 10 iš 10 baigtos, klaidų konsolėje 0, JS atminties pokytis po 1-os ir 10-os partijos +2,7 % (biudžetas iki 5 %).
+10 partijų iš eilės (vidutinė kokybė): 10 iš 10 baigtos (97,8–98,7 taško), klaidų konsolėje 0, JS atminties pokytis po 1-os ir 10-os partijos +2,5 % (biudžetas iki 5 %).
 
 Privalomi dalykai: automatinis raiškos mažinimas (`src/perf/Quality.ts`, iki 50 %, kai FPS < 50), trys kokybės lygiai (pradžios ekrane arba `?q=low|medium|high`), LOD organams (arti pilnas tinklelis, toliau ~25 % trikampių), modeliai ir instrumentai kuriami tik vieną kartą (talpykla), ne žaidimo cikle.
 

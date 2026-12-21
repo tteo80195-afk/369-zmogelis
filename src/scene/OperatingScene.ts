@@ -479,6 +479,19 @@ export class OperatingScene {
     this.woundShapeKey = '';
   }
 
+  /** Anestezijos aparato ekrane rodoma ta pati gyva EKG drobė. */
+  private monitorTex: THREE.CanvasTexture | null = null;
+  setMonitorCanvas(c: HTMLCanvasElement): void {
+    const scr = this.scene.getObjectByName('monitorScreen') as THREE.Mesh | undefined;
+    if (!scr) return;
+    this.monitorTex = new THREE.CanvasTexture(c);
+    this.monitorTex.colorSpace = THREE.SRGBColorSpace;
+    (scr.material as THREE.MeshBasicMaterial).map = this.monitorTex;
+    (scr.material as THREE.MeshBasicMaterial).needsUpdate = true;
+  }
+  /** Kas kelis kadrus atnaujinama ekrano tekstūra (tik plačiame vaizde, kai ekranas matomas). */
+  private monitorTick = 0;
+
   /** Kokybės lygis: šešėliai ir aplinkos atspindžiai. */
   setQuality(q: 'low' | 'medium' | 'high'): void {
     this.scene.traverse((o) => {
@@ -1078,6 +1091,7 @@ export class OperatingScene {
       }
     }
     this.liverSoft?.update(dt);
+    if (this.monitorTex && this.camGoal === CAM_WIDE && ++this.monitorTick % 4 === 0) this.monitorTex.needsUpdate = true;
     if (this.held) {
       this.heldPos.lerp(this.heldGoal, 1 - Math.exp(-dt * 18));
       this.dip = Math.max(0, this.dip - dt * 4);

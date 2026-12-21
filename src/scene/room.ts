@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { buildInstrument } from './instruments';
+import type { ToolId } from '../game/data';
 
 /** Operacinės aplinka iš paprastų formų: grindys, sienos, lempos, monitorius, anestezijos aparatas, stovai. */
 export function buildRoom(steel: THREE.Material): THREE.Group {
@@ -41,14 +43,10 @@ export function buildRoom(steel: THREE.Material): THREE.Group {
   machine.position.set(-0.75, 0.65, -1.6);
   const screen = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 0.05), dark);
   screen.position.set(-0.75, 1.55, -1.45);
-  const screenGlow = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.31), new THREE.MeshBasicMaterial({ color: 0x0a2a1a }));
+  const screenGlow = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.31), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  screenGlow.name = 'monitorScreen';
   screenGlow.position.set(-0.75, 1.55, -1.42);
-  const trace = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.01), new THREE.MeshBasicMaterial({ color: 0x40ff80 }));
-  trace.position.set(-0.75, 1.6, -1.415);
-  const trace2 = trace.clone();
-  (trace2.material as THREE.MeshBasicMaterial) = new THREE.MeshBasicMaterial({ color: 0xffd040 });
-  trace2.position.y = 1.52;
-  g.add(machine, screen, screenGlow, trace, trace2);
+  g.add(machine, screen, screenGlow);
 
   // Infuzijų stovas
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.9, 8), steel);
@@ -63,11 +61,14 @@ export function buildRoom(steel: THREE.Material): THREE.Group {
   const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1, 8), steel);
   legs.position.set(0.85, 0.5, 0.35);
   g.add(tray, legs);
-  for (let i = 0; i < 9; i++) {
-    const inst = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.006, 0.16 + (i % 3) * 0.03), steel);
-    inst.position.set(0.6 + i * 0.06, 1.014, 0.35);
-    g.add(inst);
-  }
+  // Instrumentai ant stalo (tie patys modeliai kaip rankoje), gulsti
+  const onTray: ToolId[] = ['scalpel', 'scissors', 'forceps', 'kelly', 'vascular', 'needle', 'cautery', 'suction', 'stapler', 'balloon'];
+  onTray.forEach((id, i) => {
+    const m = buildInstrument(id);
+    m.rotation.set(-Math.PI / 2, 0, 0);
+    m.position.set(0.56 + i * 0.062, 1.016, 0.48);
+    g.add(m);
+  });
   // Siurbimo talpa
   const canister = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.25, 16), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: 0.8, roughness: 0.05, transparent: true, opacity: 0.5 }));
   canister.position.set(-0.6, 0.6, 0.6);
