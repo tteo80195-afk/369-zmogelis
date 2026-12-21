@@ -92,7 +92,7 @@ function toast(msg: string, bad = false) {
 async function act(a: Action) {
   if (!client) return;
   sound.unlock();
-  if (a.t === 'use') world.useAnim();
+  if (a.t === 'use') world.useAnim(ndc);
   const r = await client.send(a);
   if (a.t === 'use') sound.tool(a.tool, r.ok || !/−/.test(r.msg));
   if (!r.ok && /−\d/.test(r.msg)) sound.alarm();

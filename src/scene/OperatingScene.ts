@@ -6,6 +6,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { tissue, TISSUE } from './textures';
 import { buildRoom } from './room';
 import { buildInstrument } from './instruments';
+import { SoftDeformer } from './deform';
 import { addWoundCut, setWound, WoundEdges, type WoundShape } from './wound';
 import type { ToolId } from '../game/data';
 
@@ -568,6 +569,7 @@ export class OperatingScene {
       lod.name = name;
       const hi = new THREE.Mesh(geo, mat);
       hi.castShadow = hi.receiveShadow = true;
+      if (name === 'liver') this.liverSoft = new SoftDeformer(hi);
       lod.addLevel(hi, 0);
       const low = lod1.get(name);
       lod.position.copy(center);
@@ -600,6 +602,8 @@ export class OperatingScene {
   /** Žymių vietos (pasaulio koordinatės) kiekvienai struktūrai. */
   private readonly markers = new Map<TargetId, THREE.Vector3>();
   private readonly zones: THREE.Mesh[] = [];
+  /** Kepenų minkštumas: įdubos paspaudus ir suspaudimas rankomis. */
+  private liverSoft: SoftDeformer | null = null;
   /** Organai, kurie juda kvėpuojant (kepenys, skrandis…) ir banguoja (žarnos). */
   private readonly living: { o: THREE.Object3D; base: THREE.Vector3; kind: string }[] = [];
   private readonly rings: THREE.Mesh[] = [];
@@ -784,9 +788,14 @@ export class OperatingScene {
     this.heldRot += delta;
   }
 
-  /** Trumpas „panaudojimo“ judesys. */
-  useAnim(): void {
+  /** Trumpas „panaudojimo“ judesys; paspaudus kepenis jų paviršius įlinksta. */
+  useAnim(ndc?: THREE.Vector2): void {
     this.dip = 1;
+    if (!ndc || !this.liverSoft || !this.cavity.visible) return;
+    this.ray.setFromCamera(ndc, this.camera);
+    const liver = (this.byId.get('liver') ?? []).filter((o) => o.name);
+    const h = this.ray.intersectObjects(liver, true)[0];
+    if (h) this.liverSoft.press(h.point);
   }
 
   /** Asistento laikomas instrumentas rodomas šalia žaizdos. */
@@ -1012,6 +1021,7 @@ export class OperatingScene {
     this.retractor.visible = !!f?.retractor && !closedDef && !f?.tempClosed;
     this.pringleClamp.visible = !!f?.pringle;
     this.hands.visible = !!f?.handCompression && this.cavity.visible;
+    this.liverSoft?.setCompression(!!f?.handCompression && !!f?.peritoneumOpen && !f.sutured);
     this.balloon.visible = !!f?.balloon;
     this.sutures.visible = !!f?.sutured;
     this.staples.visible = closedDef;
@@ -1067,6 +1077,7 @@ export class OperatingScene {
         }
       }
     }
+    this.liverSoft?.update(dt);
     if (this.held) {
       this.heldPos.lerp(this.heldGoal, 1 - Math.exp(-dt * 18));
       this.dip = Math.max(0, this.dip - dt * 4);
