@@ -132,14 +132,16 @@ export class OperatingScene {
     sheetGeo.rotateX(-Math.PI / 2);
     sheetGeo.translate(0, 0, -0.15);
     const sp = sheetGeo.getAttribute('position') as THREE.BufferAttribute;
-    const HX = 0.135, HZ0 = -0.43, HZ1 = -0.03;
+    const HX = 0.135, HZ0 = -0.43, HZ1 = -0.01;
     const inHole = (x: number, z: number) => Math.abs(x) < HX && z > HZ0 && z < HZ1;
     for (let i = 0; i < sp.count; i++) {
       const x = sp.getX(i), z = sp.getZ(i);
       const dx = Math.max(0, Math.abs(x) - HX), dz = Math.max(0, HZ0 - z, z - HZ1);
       const d = Math.hypot(dx, dz);
       // Prie angos krašto apklotas nusileidžia po oda (raukšlė), toliau – kupolas virš kūno
-      const y = d < 0.025 ? 1.0 + (d / 0.025) * 0.135 : 1.135 - Math.min(0.27, (d - 0.025) ** 2 * 1.6 + (d - 0.025) * 0.15);
+      // Kojų pusėje (arčiau kameros) apklotas žemesnis, kad neuždengtų žaizdos apačios
+      const top = z > HZ1 ? 1.07 : 1.135;
+      const y = d < 0.025 ? 1.0 + (d / 0.025) * (top - 1.0) : top - Math.min(0.27, (d - 0.025) ** 2 * 1.6 + (d - 0.025) * 0.15);
       sp.setY(i, y);
     }
     // Angos trikampiai pašalinami
@@ -747,8 +749,15 @@ export class OperatingScene {
     if (liverObjs.length) {
       const rc = new THREE.Raycaster(new THREE.Vector3(-0.06, 2, -0.33), new THREE.Vector3(0, -1, 0));
       const h = rc.intersectObjects(liverObjs, true)[0];
-      if (h) this.placeLiverWound(h.point, h.face?.normal ?? new THREE.Vector3(0, 1, 0));
+      if (h) {
+        this.placeLiverWound(h.point, h.face?.normal ?? new THREE.Vector3(0, 1, 0));
+        this.addFilm(h.point.x + 0.01, h.point.z + 0.015, 0.07, true, 3);
+        this.addFilm(h.point.x - 0.025, h.point.z - 0.02, 0.05, true, 7);
+      }
     }
+    this.addFilm(-0.09, -0.24, 0.06, false, 11);
+    this.addFilm(0.0, -0.1, 0.07, false, 13);
+    this.addFilm(0.07, -0.16, 0.05, false, 17);
     const hdm = this.markers.get('hepatoduodenal');
     if (hdm) this.pringleClamp.position.set(hdm.x, hdm.y + 0.004, hdm.z);
     // Servetėlių vietos pagal kvadrantų žymes
@@ -759,6 +768,52 @@ export class OperatingScene {
   }
 
   private liverWound: THREE.Mesh | null = null;
+  /** Kraujo plėvelės ant audinių (lopai), [mesh, ar prie žaizdos]. */
+  private readonly films: [THREE.Mesh, boolean][] = [];
+
+  private bloodFilmTexture(seed: number): THREE.CanvasTexture {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d')!;
+    let r = seed;
+    const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 14; i++) {
+      const x = 64 + (rnd() - 0.5) * 70, y = 64 + (rnd() - 0.5) * 70, rad = 12 + rnd() * 26;
+      const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+      gr.addColorStop(0, 'rgba(120,8,8,0.95)');
+      gr.addColorStop(0.7, 'rgba(90,4,4,0.6)');
+      gr.addColorStop(1, 'rgba(70,0,0,0)');
+      g.fillStyle = gr;
+      g.beginPath();
+      g.arc(x, y, rad, 0, Math.PI * 2);
+      g.fill();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+
+  /** Lopas ant paviršiaus po tašku (x, z), jei ten yra organas. */
+  private addFilm(x: number, z: number, size: number, nearWound: boolean, seed: number): void {
+    const rc = new THREE.Raycaster(new THREE.Vector3(x, 2, z), new THREE.Vector3(0, -1, 0));
+    const organs = this.targets.filter((t) => t.name && t.parent === this.cavity);
+    const h = rc.intersectObjects(organs, true)[0];
+    if (!h) return;
+    const n = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(size, size),
+      new THREE.MeshPhysicalMaterial({
+        map: this.bloodFilmTexture(seed), transparent: true, depthWrite: false, roughness: 0.05, clearcoat: 1,
+        polygonOffset: true, polygonOffsetFactor: -4, opacity: 0.6,
+      }),
+    );
+    m.position.copy(h.point).addScaledVector(n, 0.0015);
+    m.lookAt(h.point.clone().add(n));
+    m.rotateZ(seed);
+    m.renderOrder = 3;
+    this.cavity.add(m);
+    this.films.push([m, nearWound]);
+  }
 
   /** Visi su kepenų žaizda susiję objektai perkeliami į tikrą žaizdos vietą. */
   private placeLiverWound(p: THREE.Vector3, n: THREE.Vector3): void {
@@ -766,7 +821,11 @@ export class OperatingScene {
     this.balloon.position.set(p.x, p.y + 0.004, p.z);
     this.sutures.children.forEach((st, i) => st.position.set(p.x - 0.018 + i * 0.012, p.y + 0.002, p.z));
     this.liverPacks.children.forEach((pk, i) => pk.position.set(p.x - 0.04 + i * 0.04, p.y + 0.01, p.z - 0.01));
-    this.hands.children.forEach((h, i) => h.position.set(p.x + (i === 0 ? -0.07 : 0.07), p.y + 0.015, p.z - 0.02));
+    this.hands.children.forEach((h, i) => {
+      h.position.set(p.x + (i === 0 ? -0.035 : 0.05), p.y + 0.022, p.z - 0.03);
+      h.rotation.set(-1.45, 0, i === 0 ? 0.5 : -0.5);
+      h.scale.setScalar(0.95);
+    });
     // Tamsus žaizdos kanalas (matomas ištraukus peilį)
     const slit = new THREE.Mesh(
       new THREE.CircleGeometry(1, 24),
@@ -957,6 +1016,11 @@ export class OperatingScene {
     if (open && s?.phase === 'op') this.poolMl = Math.min(1500, this.poolMl + (bleed / 60) * dt * 3);
     if (open && !s?.flags.suctioned) this.poolMl = Math.max(this.poolMl, 1200);
     const level = Math.min(1, this.poolMl / 1200);
+    const near = Math.min(1, bleed / 150);
+    for (const [m, nearWound] of this.films) {
+      const o = (0.3 + 0.5 * level + (nearWound && knifeOut ? 0.4 * near : 0)) * (this.gentle ? 0.5 : 1);
+      (m.material as THREE.MeshPhysicalMaterial).opacity = Math.min(0.95, o);
+    }
     this.bloodPool.scale.y = 1 + level * 30;
     this.bloodPool.position.y = 0.94 + level * 0.06;
     this.bloodMat.opacity = this.gentle ? 0.45 : 0.6 + level * 0.3;

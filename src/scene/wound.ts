@@ -41,15 +41,19 @@ export function setWound(w: WoundShape): void {
 }
 
 /** Profilio taškai (nuo išorės į vidų): dx nuo krašto, dy nuo odos paviršiaus, spalva. */
+// Oda → poodis (geltonas) → priekinis makšties lapas (baltas) → tiesusis pilvo raumuo (raudonas)
+// → užpakalinis lapas ir pilvaplėvė (blyškiai rausva)
 const PROFILE: [number, number, number][] = [
   [0.02, 0.0, 0xc08870],
   [0.006, 0.0008, 0xb87a66],
   [0.001, -0.003, 0x9a4a3e],
   [-0.001, -0.008, 0xe2bf5a],
-  [-0.002, -0.02, 0xd8b048],
-  [-0.003, -0.025, 0xf2ece0],
-  [-0.005, -0.03, 0xe0b4a8],
-  [-0.007, -0.036, 0xb8706a],
+  [-0.002, -0.018, 0xd8b048],
+  [-0.003, -0.021, 0xf2ece0],
+  [-0.004, -0.024, 0x9a2a22],
+  [-0.005, -0.034, 0x7a1a16],
+  [-0.006, -0.037, 0xeee6dc],
+  [-0.008, -0.041, 0xd8a8a0],
 ];
 const N = 48;
 
