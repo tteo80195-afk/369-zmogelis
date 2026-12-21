@@ -161,7 +161,7 @@ let tickNo = 0;
 export function startTicker(): NodeJS.Timeout {
   return setInterval(() => {
     const now = Date.now();
-    const dt = Math.min(0.5, (now - last) / 1000) * SPEED;
+    const dt = Math.min(0.5, (now - last) / 1000);
     last = now;
     tickNo++;
     for (const [codeId, r] of rooms) {
@@ -170,7 +170,7 @@ export function startTicker(): NodeJS.Timeout {
         continue;
       }
       for (const p of r.players) {
-        p.game?.tick(dt);
+        p.game?.tick(p.game.phase === 'op' ? dt * SPEED : dt);
       }
       if (tickNo % 2 === 0) {
         for (const p of r.players) {

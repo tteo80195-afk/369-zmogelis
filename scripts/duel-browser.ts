@@ -32,5 +32,33 @@ const oppA = await A.evaluate(() => (window as any).__game.opponent());
 const snapB = await B.evaluate(() => (window as any).__game.snap());
 await A.screenshot({ path: 'shots/6-dvikova.png' });
 console.log(JSON.stringify({ oppA, variantB: snapB?.variant?.id, phaseB: snapB?.phase, errors }, null, 1));
-await browser.close();
 if (!oppA || oppA.name !== 'Jonas' || errors.length) process.exit(1);
+
+// Abu žaidžia iki galo (serveris SPEED=8), A teisingai, B praleidžia saugos patikrą
+const { correctPlay } = await import('../src/game/script');
+const playAll = async (P: typeof A, skipChecklist: boolean) => {
+  const s = await P.evaluate(() => (window as any).__game.snap());
+  const acts = correctPlay(s.variant.secondary, s.variant.id === 'duodenum' ? 'damage' : 'definitive')
+    .filter((a: any) => !(skipChecklist && a.t === 'prep' && a.id === 'checklist'));
+  for (const a of acts) {
+    await P.evaluate((a) => (window as any).__game.act(a), a as any);
+    for (let k = 0; k < 300; k++) {
+      const b = await P.evaluate(() => { const s = (window as any).__game.snap(); return s?.busy && s.phase !== 'ended'; });
+      if (!b) break;
+      await P.waitForTimeout(100);
+    }
+  }
+};
+await Promise.all([playAll(A, false), playAll(B, true)]);
+await A.waitForTimeout(3000);
+const verdictA = await A.evaluate(() => document.querySelector('.duel-result')?.textContent ?? null);
+const verdictB = await B.evaluate(() => document.querySelector('.duel-result')?.textContent ?? null);
+await A.screenshot({ path: 'shots/10-dvikovos-aptarimas.png' });
+console.log(JSON.stringify({ verdictA, verdictB }));
+await A.click('#again');
+await B.click('#again');
+await A.waitForTimeout(3000);
+const re = await A.evaluate(() => (window as any).__game.snap()?.phase);
+console.log('Revanšas, A etapas:', re, 'klaidos:', errors);
+await browser.close();
+if (!verdictA?.includes('Laimėjote') || !verdictB?.includes('Varžovas laimėjo') || re !== 'prep' || errors.length) process.exit(1);

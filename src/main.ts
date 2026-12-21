@@ -11,6 +11,7 @@ import { HudStats } from './perf/HudStats';
 import { OperatingScene } from './scene/OperatingScene';
 import { renderDebrief } from './ui/debrief';
 import { Sound } from './ui/audio';
+import { EcgStrip } from './ui/ecg';
 import { DynamicResolution, QUALITY, type QualityLevel } from './perf/Quality';
 import { setTextureSize } from './scene/textures';
 
@@ -46,6 +47,7 @@ world
   .catch((e) => console.warn('Organų modeliai neįkelti, naudojamos paprastos formos', e));
 const stats = new HudStats(document.body);
 const sound = new Sound();
+const ecg = new EcgStrip();
 
 // ---------- Sąsaja ----------
 const ui = document.createElement('div');
@@ -242,7 +244,12 @@ function renderHud() {
   if (!s) return;
   const v = s.vitals;
   const clock = s.phase === 'prep' ? `Pasiruošimas ${fmtTime(s.prepLeft)}` : s.phase === 'op' ? `Operacija ${fmtTime(s.opLeft)}` : 'Baigta';
-  $('monitor').innerHTML =
+  const mon = $('monitor');
+  if (!mon.contains(ecg.canvas)) {
+    mon.innerHTML = '<div id="vitals"></div>';
+    mon.prepend(ecg.canvas);
+  }
+  $('vitals').innerHTML =
     `<div class="clock">${clock}</div>` +
     vital('Pulsas', v.hr.toFixed(0), v.hr > 120 ? 'bad' : v.hr > 100 ? 'warn' : '') +
     vital('AKS', `${v.sbp.toFixed(0)}/${v.dbp.toFixed(0)}`, v.sbp < 90 ? 'bad' : '') +
@@ -487,7 +494,10 @@ renderer.setAnimationLoop(() => {
   const now = performance.now();
   if (autoRes) dynRes.frame(now - prev);
   world.update(Math.min(0.1, (now - prev) / 1000));
-  if (snap) sound.monitor(now / 1000, snap.vitals.hr, snap.vitals.spo2, snap.phase !== 'ended' || !snap.vitals.dead);
+  if (snap) {
+    sound.monitor(now / 1000, snap.vitals.hr, snap.vitals.spo2, snap.phase !== 'ended' || !snap.vitals.dead);
+    ecg.step(Math.min(0.1, (now - prev) / 1000), snap.vitals.hr, snap.vitals.spo2, snap.vitals.sbp, !snap.vitals.dead);
+  }
   prev = now;
   renderer.render(world.scene, world.camera);
   stats.tick(renderer, `Kokybė ${quality} · raiška ×${dynRes.current().toFixed(2)}`);
