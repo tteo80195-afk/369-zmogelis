@@ -269,7 +269,7 @@ function renderTools() {
       const box = snap?.phase === 'prep' && t.id !== 'hands' ? `<input type="checkbox" class="tbl" data-tbl="${t.id}" ${onTable ? 'checked' : ''} title="Ant stalo">` : '';
       return `<div class="toolrow">${box}<button class="tool ${t.id === tool ? 'sel' : ''} ${onTable ? '' : 'off'}" data-tool="${t.id}" title="${t.en}: ${t.purpose}${onTable ? '' : ' (nėra ant stalo)'}"><kbd>${t.key}</kbd> ${t.lt}</button></div>`;
     }).join('') +
-    `<div class="toolinfo"><b>${T.lt}</b> <span class="dim">${T.en}</span><br>${T.purpose}.<br><span class="dim">Laikymas:</span> ${T.grip}.<br><span class="dim">Tinka:</span> ${allowed}.<br><span class="bad">Klaidingai:</span> ${T.misuse}.${T.assist ? `<br><span class="dim">Tarpas – paduoti asistentui:</span> ${T.assist}.` : ''}</div>` +
+    `<div class="toolinfo"><b>${T.lt}</b> <span class="dim">${T.en}</span><br>${T.purpose}.<br><span class="dim">Laikymas:</span> ${T.grip}.${masterMode ? '' : `<br><span class="dim">Tinka:</span> ${allowed}.<br><span class="bad">Klaidingai:</span> ${T.misuse}.`}${T.assist ? `<br><span class="dim">Tarpas – paduoti asistentui:</span> ${T.assist}.` : ''}</div>` +
     `<div class="dim small">Ratukas – pasukti · dešinys klavišas – padėti · Tarpas – paduoti asistentui · X – atsiimti · H – patarimas</div>`;
   $('toolList').querySelectorAll<HTMLInputElement>('input.tbl').forEach((cb) =>
     cb.addEventListener('change', () => act({ t: 'table', tool: cb.dataset.tbl as ToolId, on: cb.checked })),

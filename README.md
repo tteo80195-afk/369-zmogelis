@@ -28,7 +28,7 @@ Dvikovai: pradžios ekrane spauskite „Dvikova: sukurti kambarį“ ir nusiųsk
 
 ## Būsena (2026-12-21, pirma versija)
 
-Žaidžiamas vienas atvejis „Peilis kepenyse“ nuo pasiruošimo iki aptarimo: treniruotė vienam ir dvikova per nuorodą. Visi 15 žingsnių iš medicinos lentelės, fiziologija pagal ATLS klases, taškai ir baudos pagal planą, tikri BodyParts3D organai ir oda. Žr. ekrano nuotraukas `docs/screens/`, greičio matavimą žemiau ir sąrašą „Kas dar laikina arba neveikia“.
+Trys versijos: vaikams ir suaugusiems – po 12 „Ko nedaryti“ situacijų; chirurgams – atvejis „Peilis kepenyse“ nuo pasiruošimo iki aptarimo (treniruotė, dvikova per nuorodą, meistro lygis), rankos pratimas ir 26 savaičių programa. Visi 15 žingsnių iš medicinos lentelės, fiziologija pagal ATLS klases, taškai ir baudos pagal planą, tikri BodyParts3D organai ir oda. Žr. ekrano nuotraukas `docs/screens/`, greičio matavimą žemiau ir sąrašą „Kas dar laikina arba neveikia“.
 
 | | |
 | --- | --- |
@@ -108,7 +108,12 @@ Testų pagreitinimas: `?speed=8` (naršyklėje, tik operacijos metu) ir `SPEED=8
 
 - FPS tikroje vaizdo plokštėje nepamatuotas (kūrimo mašinoje nėra GPU).
 - Minkštų audinių deformacija (T3) ir laisvas pjovimas neįgyvendinti: pjūvis tik paruošta linija.
-- Instrumentai, rankos, operacinė – paprastos formos (žr. ASSETS.md). Pilvo sienos raumenų nėra.
+- Instrumentai, rankos, operacinė – paprastos formos (žr. ASSETS.md). Pilvo sienos raumuo – tik žaizdos krašte.
+- Meistro lygis (T20): komplikacijos (tulžis, nuslydusi ligatūra) matomos tik monitoriuje ir kraujo kiekyje lauke – atskiro vaizdo (tulžies spalvos, kraujuojančio raiščio) dar nėra; instrumentų skydelyje vis dar rodoma, kam instrumentas tinka. Pringle ribą (žaidime 6 min.) ir kitus skaičius reikia patvirtinti šaltiniais (`needs_review`).
+- 26 savaičių programa (T21): blokai „Anatomija be užrašų“ ir „Krizės“ dar nesukurti (pažymėti); siūlės bloke vertinamas rankos įvertis, ne „50 siūlių be plyšimo“.
+- T22 (kiti meistro atvejai) – nepradėta: pirmam (blužnies) atvejui žingsnių lentelė turi remtis 2 nepriklausomais šaltiniais, bet WSES 2017 blužnies gairės iš kūrimo aplinkos nepasiekiamos (PMC ir leidėjas blokuoja automatinį skaitymą). Iš atminties žingsnių nerašiau.
+- Pirmosios pagalbos versijos: paveikslai – paprasti SVG; vaikų versijos garsas – naršyklės balsas (lietuviško balso kokybė priklauso nuo sistemos).
+- `paleisti.bat` išbandyta tik logiškai (Windows kompiuterio nebuvo).
 - Patarimų paryškinimas rodo žiedą struktūros vietoje; paslėptos struktūros (inkstas, dvylikapirštė, raištis) pažymėtos blankiu žiedu.
 - Instrumentų stalas: pasiruošimo metu instrumentai dedami ant stalo; jei jo nėra, slaugytoja atneša per 15 s.
 - Kalba tik lietuvių (struktūrų pavadinimai ir anglų bei lotynų).
