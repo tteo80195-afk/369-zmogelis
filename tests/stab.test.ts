@@ -3,6 +3,8 @@ import { validateCase } from '../src/game/caseTypes';
 import { CASES, createForStab } from '../src/game/factory';
 import { STAB_POINTS, classify, hitPoint, pickStab } from '../src/game/stab';
 import { playAnyStab } from '../src/game/stabBot';
+import { ChestGame } from '../src/game/chest';
+import { playChest, playChestRandom } from '../src/game/chestBot';
 
 describe('1000 durtinių žaizdų (anatomija)', () => {
   it('yra 1000 dūrių; kiekvienas turi įdūrio tašką ant odos, vienetinę kryptį ir gylį 8–18 cm', () => {
@@ -73,5 +75,46 @@ describe('Kiekvienas pažeistas organas yra žaidime (T23)', () => {
     for (let s = 1; s <= 2000; s++) if (!pickStab(s).hits.length) empty++;
     expect(empty / 2000).toBeLessThanOrEqual(0.11);
     expect(empty).toBeGreaterThan(0);
+  });
+});
+
+describe('Krūtinės meistro lygis (T23)', () => {
+  it('300 atsitiktinių krūtinės partijų nelaimi nė viena', () => {
+    const chest = STAB_POINTS.filter((p) => ['heart', 'lung', 'chestwall'].includes(classify(p)));
+    let n = 0;
+    for (let s = 1; s <= 300; s++) {
+      const p = chest[(s * 7919) % chest.length]!;
+      const { game } = createForStab(p, s, true);
+      expect(game).toBeInstanceOf(ChestGame);
+      playChestRandom(game as ChestGame, s * 104729);
+      expect((game as ChestGame).masterScore().passed, `sėkla ${s}, dūris ${p.i}`).toBe(false);
+      n++;
+    }
+    expect(n).toBe(300);
+  }, 120_000);
+  it('atidus chirurgas meistro lygyje išlaiko krūtinės atvejus', () => {
+    const chest = STAB_POINTS.filter((p) => ['heart', 'lung', 'chestwall'].includes(classify(p))).slice(0, 40);
+    for (const p of chest) {
+      const { game } = createForStab(p, p.i + 1, true);
+      playChest(game as ChestGame, { answerWhy: true });
+      expect((game as ChestGame).masterScore().passed, `dūris ${p.i}`).toBe(true);
+    }
+  });
+});
+
+describe('Dūris per abi ertmes (T23)', () => {
+  it('širdis + pilvas: neištyrus pilvo (diafragma, kepenys…) – neišlaikyta', () => {
+    const cross = STAB_POINTS.filter((p) => classify(p) === 'heart');
+    let tested = 0;
+    for (const p of cross) {
+      const { game } = createForStab(p, p.i + 1, true);
+      const g = game as ChestGame;
+      if (!g.abdSecs().length) continue;
+      playChest(g, { skipAbdomen: true });
+      const m = g.masterScore();
+      expect(m.passed, `dūris ${p.i}: ${g.abdSecs().join(',')}`).toBe(false);
+      tested++;
+    }
+    expect(tested).toBeGreaterThan(5);
   });
 });

@@ -91,7 +91,6 @@ export class SpleenGame extends Game {
   };
   triage: MasterInfo['triage'] = { look: false, fast: false, decided: null };
   findings: string[] = [];
-  critical: string[] = [];
   decisions = 0;
   why: (number | null)[] = SPLEEN_WHY.map(() => null);
   comps: Comp[] = [];

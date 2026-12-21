@@ -54,7 +54,6 @@ export class ChestGame extends Game {
   readonly side: Side;
   triage: MasterInfo['triage'] = { look: false, fast: false, decided: null };
   findings: string[] = [];
-  critical: string[] = [];
   decisions = 0;
   why: (number | null)[] = CHEST_WHY.map(() => null);
   /** Kraujas pleuros ertmėse (ml), dar neišleistas. */
@@ -243,6 +242,8 @@ export class ChestGame extends Game {
       this.finish({ survived: false, closed: false, reason: this.physio.v.deathReason });
       return this.err('Sprendimas priimtas.', 0);
     }
+    if (choice === 'observe' && !this.drains[this.side]) return this.no(`Pirma įstatykite pleuros dreną sužalotoje (${this.side === 'R' ? 'dešinėje' : 'kairėje'}) pusėje.`);
+    if (!this.checked && this.master) this.critical.push('Sprendimas priimtas nepažiūrėjus dreno kiekio');
     if (!this.checked) this.deduct('penalty', 15, 'Nestebimas dreno kiekis: sprendimas priimtas nepažiūrėjus, kiek ištekėjo', 'Medicinos skirtukas (5 atvejis)');
     this.decision = choice;
     const initial = Math.max(this.drainInitial.R, this.drainInitial.L);
@@ -262,8 +263,17 @@ export class ChestGame extends Game {
       this.f.knifeOut = true;
       this.f.counted = true;
       if (this.bleedControlledAt === null) this.bleedControlledAt = this.opTime;
-      for (const t of this.secs()) if (!this.f.secRepaired.includes(t)) this.f.secRepaired.push(t);
+      // Krūtinės sužalojimai gydomi drenu; pilvo (per diafragmą) – ne: stebint jie lieka nesutvarkyti
+      const missed = this.abdSecs().filter((t) => !this.f.secRepaired.includes(t));
+      for (const t of this.secs()) if (!missed.includes(t) && !this.f.secRepaired.includes(t)) this.f.secRepaired.push(t);
       this.syncSec();
+      if (missed.length) {
+        const names = missed.map((t) => TARGET_BY_ID[t].lt).join(', ');
+        this.critical.push(`Praleistas pilvo sužalojimas per diafragmą: ${names}`);
+        this.deduct('penalty', 30, `Peilis perėjo diafragmą, bet pilvas neištirtas: liko nesutvarkyta ${names}. Diafragmos žaizda pati neužsiveria, vėliau gali susidaryti diafragmos išvarža`, 'EAST 2018 (diafragmos sužalojimai); PMC1790778');
+        this.finish({ survived: true, closed: true, reason: `Stebima, bet praleista: ${names}. Pacientą teks operuoti dar kartą.` });
+        return this.err('Sprendimas: stebėti.', 0);
+      }
       this.finish({ survived: true, closed: true, reason: `Stebima: drenas ${this.side === 'R' ? 'dešinėje' : 'kairėje'}, iškart ištekėjo ${initial.toFixed(0)} ml (mažiau kaip 1500 ml), peilis ištrauktas operacinėje.` });
       return this.yes('Sprendimas: stebėti.');
     }

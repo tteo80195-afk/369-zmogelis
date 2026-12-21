@@ -55,7 +55,6 @@ export class OrganGame extends Game {
   readonly master: boolean;
   triage: MasterInfo['triage'] = { look: false, fast: false, decided: null };
   findings: string[] = [];
-  critical: string[] = [];
   decisions = 0;
   why: (number | null)[] = ORGAN_WHY.map(() => null);
   comps: Comp[] = [];

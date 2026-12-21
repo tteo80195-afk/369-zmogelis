@@ -138,7 +138,6 @@ export class MasterGame extends Game {
   findings: string[] = [];
   pringleS = 0;
   pringleOverS = 0;
-  critical: string[] = [];
   decisions = 0;
   why: (number | null)[] = WHY.map(() => null);
   comps: Complication[] = [];

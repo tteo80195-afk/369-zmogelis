@@ -284,6 +284,8 @@ export class Game {
   readonly events: GameEvent[] = [];
   readonly deductions: Deduction[] = [];
   wrongUses = 0;
+  /** Kritinės klaidos (meistro lygyje – neišlaikyta) */
+  critical: string[] = [];
   /** Pjūvio ilgio dalis (0–1). */
   incisionExtent = 0;
   wasted = 0;
@@ -983,8 +985,15 @@ export class Game {
     const bleed = this.baseBleed({ releaseHands: true }) * this.physio.v.coag;
     let reason = '';
     if (bleed > 20) reason = `Uždaryta nesustabdžius kraujavimo (${bleed.toFixed(0)} ml/min): pacientas mirė po operacijos.`;
-    else if (!this.allSecRepaired())
-      reason = 'Praleista žaizda kitame organe: pacientas mirė po operacijos.';
+    else if (!this.allSecRepaired()) {
+      const missed = this.secs().filter((t) => !f.secRepaired.includes(t));
+      if (missed.every((t) => t === 'diaphragm')) {
+        // Diafragmos žaizda nekraujuoja gausiai, bet pati neužsiveria: vėliau gali susidaryti diafragmos išvarža
+        this.critical.push('Praleista diafragmos žaizda');
+        this.deduct('penalty', 30, 'Praleista diafragmos žaizda: pati neužsiveria, vėliau gali susidaryti diafragmos išvarža (reikės dar vienos operacijos)', 'EAST 2018 (diafragmos sužalojimai); PMC1790778');
+        this.log('error', 'Praleista diafragmos žaizda (−30).', 30);
+      } else reason = 'Praleista žaizda kitame organe: pacientas mirė po operacijos.';
+    }
     else if (f.decision === 'definitive' && f.damageIndicatedAtDecision)
       reason = 'Ilga galutinė operacija šaltam, rūgštėjančiam pacientui: pacientas mirė.';
     else if (this.physio.v.sbp < this.c.physiologyGame.closeMinSbp)
