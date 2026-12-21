@@ -16,7 +16,7 @@ const out = 'docs/screens';
 mkdirSync(out, { recursive: true });
 const browser = await pw.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-await page.goto(`${url}?q=high&autores=0&speed=6&seed=7`);
+await page.goto(`${url}?case=liver&q=high&autores=0&speed=6&seed=7`);
 await page.waitForTimeout(2500);
 await page.screenshot({ path: `${out}/1-pradzia.png` });
 await page.click('#solo');

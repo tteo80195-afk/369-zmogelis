@@ -8,7 +8,21 @@
 | --- | --- | --- |
 | Vaikams („Pagalbininkai“, 7–12 m.) | `?mode=vaikams` | Pirmoji pagalba ir **ko nedaryti**: piešti personažai, be tikroviško kraujo, dideli mygtukai planšetei, 🔊 įgarsinimas, galima dviese. Nekelia 3D ir organų modelių. Kelias į kitas versijas – tik per suaugusiojo klausimą. |
 | Suaugusiems („Pirmas šalia“) | `?mode=suaugusiems` | Ta pati „Stop“ mechanika be užuominų, bėgantis laikas, praeiviai su žalingais patarimais, 112 garsiakalbiu gyvybei pavojingais atvejais. |
-| Chirurgams | `?mode=chirurgams` | 3D operacija „Peilis kepenyse“, dvikova, rankos pratimas (siūlė, įvertis 0–10), **meistro lygis** (`?mode=chirurgams&master=1` arba mygtukas „Meistro lygis“), 26 savaičių programa. |
+| Chirurgams | `?mode=chirurgams` | 3D operacija: durtinė pilvo žaizda – vienas iš 1000 dūrių, sužalojimus lemia anatomija (kepenys, blužnis, skrandis, žarnos, inkstai, kasa, diafragma, aorta, tuščioji vena arba tik pilvo siena); dvikova, rankos pratimas (siūlė, įvertis 0–10), **meistro lygis** (`?mode=chirurgams&master=1` arba mygtukas „Meistro lygis“), 26 savaičių programa. |
+
+### 1000 durtinių žaizdų (tik peilis)
+
+`scripts/build-stab-points.ts` sugeneruoja 1000 dūrių: įdūrio taškas ant odos (priekinė pilvo siena ir apatinė krūtinės dalis), kryptis (į nugarą, pasvirusi iki 35°) ir įsmigimo gylis (8–18 cm). Kiekvienas dūris kertamas su tikrais organų modeliais (BodyParts3D, HuBMAP blužnis) – taip gaunama, kurie organai pažeisti ir kokiame gylyje (`src/cases/stab-points.json`). Partijos sėkla parenka dūrį, o anatomija – atvejį:
+
+| Klasė | Dūrių | Žaidimas |
+| --- | --- | --- |
+| Kepenys (+ kiti peilio kanalo organai) | 174 | Pringle, peilio ištraukimas, kepenų siūlės, visos kanalo žaizdos |
+| Blužnis | 36 | Blužnies šalinimas (raiščiai, trumposios kraujagyslės, vartai) |
+| Kiti organai | 396 | Rasti ir susiūti visas kanalo žaizdas, išplauti esant taršai |
+| Aorta / tuščioji vena | 47 | Kontrolė spaustuku prieš ištraukiant peilį ir siuvant |
+| Tik pilvo siena | 347 | Stabilus pacientas: operacija be organų sužalojimų arba stebėjimas (needs_review) |
+
+Peilis paliekamas žaizdoje iki operacinės ir įstatomas tiksliai įdūrio vietoje, žaizdos rodomos peilio kanale. Testas `tests/stab.test.ts` sužaidžia visus 1000 dūrių: atidus chirurgas kiekvieną kartą išgelbsti pacientą (≥ 75 taškai). Dvikovoje – kepenų dūriai (tas pats abiem žaidėjams). Kiti sužalojimo mechanizmai žaidime nenaudojami.
 
 ### Meistro lygis (T20 kepenys, T22 blužnis)
 
@@ -103,6 +117,7 @@ Komandos veiksmai (kraujo perpylimas, sprendimas, skaičiavimas, drenas, laikina
 | `npm run test:duel-browser` | Dvikova dviejuose naršyklės languose |
 | `npx tsx scripts/e2e-hand.ts` | Rankos pratimas (siūlė) naršyklėje: lygus judesys > 9, drebantis < 6 |
 | `npx tsx scripts/e2e-master.ts [url] [sėkla]` | Meistro lygis naršyklėje: be patarimų ir kraujavimo skaičiaus, sprendimas priėmimo skyriuje, komplikacijos, klausimai „kodėl“ |
+| `npx tsx scripts/e2e-stab.ts` | Po vieną dūrį iš kiekvienos klasės naršyklėje (kepenys, blužnis, kiti organai, kraujagyslė, pilvo siena) |
 | `npx tsx scripts/e2e-program.ts` | Programos blokai naršyklėje: „Krizės“ 5 iš 5 ir „Anatomija be užrašų“ (20 spustelėjimų 3D scenoje) |
 | `npx tsx scripts/e2e-firstaid.ts` | Visos vaikų ir suaugusiųjų situacijos naršyklėje (vaikams – planšetė ir lietimas), vaikų versija be 3D |
 | `npx tsx scripts/perf.ts` | Greitis trims kokybės lygiams ir 10 partijų iš eilės |

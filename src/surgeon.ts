@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import liver from './cases/liver-knife.json';
 import spleenJson from './cases/spleen-trauma.json';
+import stabJson from './cases/stab-abdomen.json';
+import { describeEntry } from './game/stab';
 import { GAME_NAME, VERSION } from './config';
 import type { CaseData } from './game/caseTypes';
 import { TARGET_BY_ID, TOOLS, TOOL_BY_ID, type TargetId, type ToolId } from './game/data';
@@ -21,6 +23,8 @@ import { setTextureSize } from './scene/textures';
 
 const LIVER = liver as unknown as CaseData;
 const SPLEEN = spleenJson as unknown as CaseData;
+const STAB = stabJson as unknown as CaseData;
+let spleenLoading = false;
 /** Žaidžiamas atvejis: kepenys (įprastai) arba blužnis (meistro lygyje – atsitiktinai). */
 let C: CaseData = LIVER;
 document.title = GAME_NAME;
@@ -129,8 +133,8 @@ function renderStart() {
     <h1>${GAME_NAME}</h1>
     <p class="dim">Mokomasis 3D operacijų žaidimas · versija ${VERSION}</p>
     <div class="warn"><b>Įspėjimas.</b> ${WARNING}<br><span class="small">Žaidime rodomos operacijos ir kraujas.</span></div>
-    <h3>Atvejis: ${C.title.lt}</h3>
-    <p>${C.story.lt}</p>
+    <h3>Atvejis: durtinė pilvo žaizda</h3>
+    <p>Peilis įsmigęs pilve. Kiekviena partija – vienas iš 1000 skirtingų dūrių: kas pažeista (kepenys, blužnis, skrandis, žarnos, inkstai, didelės kraujagyslės ar tik pilvo siena), lemia tikra anatomija.</p>
     <label><input type="radio" name="real" value="clinical" checked> Klinikinis realizmas</label>
     <label><input type="radio" name="real" value="gentle"> Švelnus (mažiau kraujo)</label>
     <label><input type="checkbox" id="mute"> Be garso</label>
@@ -188,6 +192,11 @@ function renderStart() {
   });
 }
 
+function actsKeyReset() {
+  const a = document.getElementById('acts');
+  if (a) a.dataset.html = '';
+}
+
 function begin(c: GameClient) {
   client?.dispose();
   client = c;
@@ -195,6 +204,18 @@ function begin(c: GameClient) {
   lastHint = '';
   lastLogLen = -1;
   c.onSnapshot = (s) => {
+    // Atvejis ir peilio vieta – iš dūrio
+    const nc = s.caseId === 'spleen-trauma' ? SPLEEN : s.caseId === 'stab-abdomen' ? STAB : LIVER;
+    if (nc !== C) {
+      C = nc;
+      actsKeyReset();
+    }
+    world.setCase(C === SPLEEN ? 'spleen' : 'liver');
+    if ((C === SPLEEN || s.stab?.hits.some((h) => h[0] === 'spleen')) && !spleenLoading) {
+      spleenLoading = true;
+      void organsReady.then(() => world.loadSpleen(`${import.meta.env.BASE_URL}models/spleen.glb`)).then(() => snap && world.applySnapshot(snap));
+    }
+    world.setStab(s.stab);
     const key = `${s.phase}|${s.flags.table.join(',')}`;
     const toolsChanged = key !== lastToolsKey;
     lastToolsKey = key;
@@ -252,12 +273,8 @@ function startSolo() {
   const seed = fixed > 0 ? fixed : Math.floor(Math.random() * 1e9);
   // Meistro lygis: atvejis nežinomas – kepenys arba blužnis (testams ?case=)
   const want = new URLSearchParams(location.search).get('case');
-  const caseId: 'liver' | 'spleen' = !masterMode ? 'liver' : want === 'spleen' || want === 'liver' ? want : seed % 2 ? 'spleen' : 'liver';
-  C = caseId === 'spleen' ? SPLEEN : LIVER;
-  world.setCase(caseId);
-  if (caseId === 'spleen') {
-    void organsReady.then(() => world.loadSpleen(`${import.meta.env.BASE_URL}models/spleen.glb`)).then(() => snap && world.applySnapshot(snap));
-  }
+  // Bet kuris iš 1000 dūrių (anatomija lemia atvejį); ?case= – tik tam tikra klasė (testams)
+  const caseId = want === 'spleen' || want === 'liver' || want === 'organ' ? want : 'any';
   begin(new LocalClient(seed, Number(new URLSearchParams(location.search).get('speed')) || 1, masterMode, caseId));
 }
 
@@ -410,9 +427,9 @@ function renderHud() {
   }
 
   if (s.phase === 'prep' && mode === 'solo' && masterMode) {
-    $('brief').innerHTML = `<div class="warn small">${WARNING}</div><h3>Meistro lygis</h3><p class="small">${C === SPLEEN ? 'Vyras, 28 m., peilis įsmigęs kairėje viršutinėje pilvo dalyje.' : 'Vyras, 34 m., durtinė pilvo žaizda, peilis žaizdoje.'} Daugiau nieko nežinoma. Patarimų, žingsnių sąrašo ir struktūrų pavadinimų nėra.</p>`;
+    $('brief').innerHTML = `<div class="warn small">${WARNING}</div><h3>Meistro lygis</h3><p class="small">Vyras, peilis įsmigęs pilve${s.stab ? ` (${describeEntry(s.stab)})` : ''}. Daugiau nieko nežinoma. Patarimų, žingsnių sąrašo ir struktūrų pavadinimų nėra.</p>`;
   } else if (s.phase === 'prep' && mode === 'solo') {
-    $('brief').innerHTML = `<div class="warn small">${WARNING}</div><h3>${C.title.lt}</h3><p class="small">${C.story.lt}</p><p class="small dim">Įranga: ${C.equipment.join(', ')}</p>`;
+    $('brief').innerHTML = `<div class="warn small">${WARNING}</div><h3>Durtinė pilvo žaizda</h3><p class="small">Peilis įsmigęs ${s.stab ? describeEntry(s.stab) : 'pilve'}. Peilis paliktas žaizdoje.</p><p class="small dim">Įranga: ${C.equipment.join(', ')}</p>`;
   } else if (s.phase !== 'prep' && mode === 'solo') $('brief').innerHTML = '';
 
   if (s.events.length !== lastLogLen || s.phase === 'ended') {
@@ -498,8 +515,8 @@ function showDebrief() {
     recordedFor = snap;
     const crit = ms ? ms.critical.length > 0 : !!snap.score.deductions.find((d) => /tamponas|Sužalota sveika struktūra: (Pilvinė aorta|Apatinė tuščioji|Kepenų ir dvylikapirštės)/.test(d.reason)) || !snap.outcome?.survived;
     // Meistro rezultatas įrašomas tik atsakius į klausimus
-    if (!ms) recordCase('kepenys', snap.score.total, crit, snap.vitals.lostMl - C.patient.initialLossMl);
-    else if (ms && (snap as MSnap).master!.why.every((x) => x !== null)) recordCase(C === SPLEEN ? 'meistras-bluznis' : 'meistras-kepenys', ms.total, crit, snap.vitals.lostMl - C.patient.initialLossMl);
+    if (!ms) recordCase(C === LIVER ? 'kepenys' : C === SPLEEN ? 'bluznis' : 'organai', snap.score.total, crit, snap.vitals.lostMl - C.patient.initialLossMl);
+    else if (ms && (snap as MSnap).master!.why.every((x) => x !== null)) recordCase(C === SPLEEN ? 'meistras-bluznis' : C === STAB ? 'meistras-organai' : 'meistras-kepenys', ms.total, crit, snap.vitals.lostMl - C.patient.initialLossMl);
     else recordedFor = null;
   }
   const d = $('debrief');

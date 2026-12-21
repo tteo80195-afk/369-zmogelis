@@ -8,6 +8,8 @@ import { execSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { correctPlay } from '../src/game/script';
 import { spleenPlay } from '../src/game/spleenBot';
+import { createStabGame } from '../src/game/factory';
+import { playAnyStab } from '../src/game/stabBot';
 import { QUADRANTS } from '../src/game/data';
 
 const require = createRequire(import.meta.url);
@@ -80,6 +82,13 @@ const react = async () => {
     if (comp('lineStop') && !f.paused) { await act({ t: 'pause' }); await waitIdle(); }
     if (comp('tieSlip')) { await act({ t: 'use', tool: 'needle', target: 'splenichilum' }); await waitIdle(); }
     if (comp('sgBleed')) { await act({ t: 'use', tool: 'needle', target: 'shortgastric' }); await waitIdle(); }
+    // Kiti organai: susiūta vieta vėl kraujuoja – siūti dar kartą
+    for (const t of (v.secondaries ?? []) as string[]) {
+      if (M.complications.some((c: any) => c.id === 'rebleed' && c.at !== null && !c.handled) && f.secFound.includes(t) && !f.secRepaired.includes(t)) {
+        await act({ t: 'use', tool: 'needle', target: t });
+        await waitIdle();
+      }
+    }
   }
 };
 const doIt = async (a: any) => {
@@ -91,8 +100,24 @@ const doIt = async (a: any) => {
   await react();
 };
 let shot = false;
-if (caseId === 'spleen') {
-  for (const a of spleenPlay(v.secondary, !!v.pancreas)) {
+if (caseId === 'organ') {
+  // Veiksmų seka – tas pats dūris Node aplinkoje (be komplikacijų), komplikacijos sutvarkomos naršyklėje
+  const local = createStabGame(Number(seed), false, ['organ', 'vessel', 'wall']);
+  const seq: any[] = [];
+  const orig = local.game.apply.bind(local.game);
+  (local.game as any).apply = (a: any) => { seq.push(a); return orig(a); };
+  playAnyStab(local.game, local.kind);
+  for (const a of seq) {
+    if ((await snap()).phase === 'ended') break;
+    if (a.t === 'begin' && (await snap()).phase !== 'prep') continue;
+    await doIt(a);
+    if (a.t === 'use' && a.tool === 'hands' && a.target === 'knife' && !shot) {
+      await page.screenshot({ path: 'shots/master-2-operacija.png' });
+      shot = true;
+    }
+  }
+} else if (caseId === 'spleen') {
+  for (const a of spleenPlay(v.secondaries ?? v.secondary, !!v.pancreas)) {
     if ((await snap()).phase === 'ended') break;
     if (a.t === 'begin' && (await snap()).phase !== 'prep') continue;
     await doIt(a);

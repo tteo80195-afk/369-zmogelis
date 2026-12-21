@@ -129,6 +129,8 @@ export interface Snapshot {
   variant: CaseVariant;
   /** Durtinė žaizda: įdūrio vieta, kryptis ir pažeisti organai (vaizdui). */
   stab: StabPoint | null;
+  /** Atvejo failo id (kepenys, blužnis, kiti organai). */
+  caseId: string;
   stepsDone: number;
   hintLevel: number;
   hintStep: number;
@@ -1102,6 +1104,7 @@ export class Game {
       flags: structuredClone(this.f),
       variant: this.variant,
       stab: this.stab,
+      caseId: this.c.id,
       stepsDone: this.stepAt.filter((x) => x !== null).length,
       hintLevel: idx < 0 ? 0 : this.hintLevels[idx]!,
       hintStep: idx + 1,

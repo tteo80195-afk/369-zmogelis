@@ -36,7 +36,7 @@ async function openGame(q: string, w = 1920, h = 1080) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(`${url}?q=${q}&autores=0&speed=10`);
+  await page.goto(`${url}?case=liver&q=${q}&autores=0&speed=10`);
   await page.waitForTimeout(800);
   if (!renderer.name) {
     renderer.name = await page.evaluate(() => {
@@ -54,7 +54,7 @@ const rows: Record<string, unknown>[] = [];
 for (const q of ['low', 'medium', 'high']) {
   const { page, errors } = await openGame(q);
   const s0 = await page.evaluate(() => (window as any).__game.snap());
-  const acts = correctPlay(s0.variant.secondary, 'definitive');
+  const acts = correctPlay(s0.variant.secondaries ?? s0.variant.secondary, s0.variant.contamination ? 'damage' : 'definitive');
   // Iki kepenų suspaudimo: atvertas pilvas, visi organai, instrumentai
   for (const a of acts.slice(0, 20)) {
     await page.evaluate((a) => (window as any).__game.act(a), a as any);
@@ -85,7 +85,7 @@ const games: { n: number; outcome: string; score: number; heapMB: number }[] = [
 let heapAfterFirst = 0;
 for (let n = 1; n <= 10; n++) {
   const s0 = await page.evaluate(() => (window as any).__game.snap());
-  const acts = correctPlay(s0.variant.secondary, s0.variant.id === 'duodenum' ? 'damage' : 'definitive');
+  const acts = correctPlay(s0.variant.secondaries ?? s0.variant.secondary, s0.variant.contamination ? 'damage' : 'definitive');
   for (const a of acts) {
     await page.evaluate((a) => (window as any).__game.act(a), a as any);
     for (let k = 0; k < 400; k++) {

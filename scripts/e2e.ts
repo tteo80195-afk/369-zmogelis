@@ -27,7 +27,7 @@ page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => {
   if (m.type() === 'error') errors.push(m.text());
 });
-await page.goto(url + '?speed=8');
+await page.goto(url + '?speed=8&case=liver');
 await page.waitForTimeout(800);
 await page.screenshot({ path: `${out}/1-pradzia.png` });
 await page.click('#solo');
@@ -43,8 +43,8 @@ const waitIdle = async () => {
 };
 const snap = () => page.evaluate(() => (window as any).__game.snap() as Snapshot);
 const s0 = await snap();
-const secondary = s0.variant.secondary;
-const choice = s0.variant.id === 'duodenum' ? 'damage' : 'definitive';
+const secondary = s0.variant.secondaries ?? s0.variant.secondary;
+const choice = s0.variant.contamination ? 'damage' : 'definitive';
 const actions = correctPlay(secondary, choice);
 // Tikri pelės paspaudimai: pradėti operaciją mygtuku, pasirinkti skalpelį klavišu, paspausti odą.
 await page.evaluate(() => (window as any).__game.act({ t: 'prep', id: 'fixKnife' }));

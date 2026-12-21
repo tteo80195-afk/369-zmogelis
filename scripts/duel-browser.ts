@@ -38,7 +38,7 @@ if (!oppA || oppA.name !== 'Jonas' || errors.length) process.exit(1);
 const { correctPlay } = await import('../src/game/script');
 const playAll = async (P: typeof A, skipChecklist: boolean) => {
   const s = await P.evaluate(() => (window as any).__game.snap());
-  const acts = correctPlay(s.variant.secondary, s.variant.id === 'duodenum' ? 'damage' : 'definitive')
+  const acts = correctPlay(s.variant.secondaries ?? s.variant.secondary, s.variant.contamination ? 'damage' : 'definitive')
     .filter((a: any) => !(skipChecklist && a.t === 'prep' && a.id === 'checklist'));
   for (const a of acts) {
     const r = await P.evaluate((a) => (window as any).__game.act(a), a as any);

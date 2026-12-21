@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Snapshot } from '../game/engine';
+import { hitPoint, type StabPoint } from '../game/stab';
 import type { TargetId } from '../game/data';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -688,7 +689,7 @@ export class OperatingScene {
    * imamas taškas virš jos. Ten dedama nematoma paspaudimo zona. Skaičiuojama vieną kartą įkėlus.
    */
   placeMarkers(): void {
-    const ids: TargetId[] = ['liver', 'gallbladder', 'stomach', 'duodenum', 'bowel', 'kidney', 'diaphragm', 'hepatoduodenal', 'bileduct'];
+    const ids: TargetId[] = ['liver', 'gallbladder', 'stomach', 'duodenum', 'bowel', 'kidney', 'diaphragm', 'hepatoduodenal', 'bileduct', 'pancreas', 'kidneyL', 'aorta', 'ivc'];
     const fixed: [TargetId, number, number][] = [
       ['quad_RUQ', -0.095, -0.27], ['quad_LUQ', 0.095, -0.29], ['quad_RLQ', -0.08, -0.14], ['quad_LLQ', 0.08, -0.14], ['pelvis', 0, -0.09], ['abdomen', 0.06, -0.2],
     ];
@@ -1142,6 +1143,51 @@ export class OperatingScene {
     }
   }
 
+  // ---------- Durtinė žaizda (1000 dūrių) ----------
+  private stab: StabPoint | null = null;
+  /** Ar peilis pasiekė kepenis (rodoma kepenų žaizda). */
+  private liverHit = true;
+  private readonly injuryMarks: THREE.Mesh[] = [];
+
+  private injuryMark(i: number): THREE.Mesh {
+    while (this.injuryMarks.length <= i) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), new THREE.MeshPhysicalMaterial({ color: 0x5a0808, emissive: 0x200000, roughness: 0.15, clearcoat: 1 }));
+      m.scale.set(1.5, 0.45, 1.1);
+      m.visible = false;
+      this.cavity.add(m);
+      this.injuryMarks.push(m);
+    }
+    return this.injuryMarks[i]!;
+  }
+
+  /** Peilis įstatomas į įdūrio vietą pagal dūrio kryptį; pažeisto organo žaizdos – peilio kanale. */
+  setStab(st: StabPoint | null): void {
+    if (st === this.stab || (st && this.stab && st.i === this.stab.i)) return;
+    this.stab = st;
+    if (!st) return;
+    const e = new THREE.Vector3(...st.e);
+    const d = new THREE.Vector3(...st.d).normalize();
+    this.knife.position.copy(e);
+    this.knife.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), d);
+    this.knifeFix.position.copy(e).addScaledVector(d, -0.004);
+    this.knifeFix.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.clone().negate());
+    const lh = hitPoint(st, 'liver');
+    this.liverHit = !!lh;
+    if (lh && this.liverWound) {
+      const p = new THREE.Vector3(...lh);
+      this.liverWound.position.copy(p).addScaledVector(d, -0.002);
+      this.liverWound.lookAt(p.clone().sub(d));
+      this.bleedSpot.position.set(p.x, p.y + 0.003, p.z);
+      this.balloon.position.set(p.x, p.y + 0.004, p.z);
+      this.sutures.children.forEach((sm, i) => sm.position.set(p.x - 0.018 + i * 0.012, p.y + 0.002, p.z));
+    } else {
+      // Pagrindinis kraujavimas – pirmame pažeistame organe (arba pilvo sienoje)
+      const first = st.hits[0];
+      const hp = first ? hitPoint(st, first[0]) : null;
+      if (hp) this.bleedSpot.position.set(hp[0], hp[1] + 0.003, hp[2]);
+    }
+  }
+
   // ---------- Blužnies atvejis (T22) ----------
   private caseId: 'liver' | 'spleen' = 'liver';
   private spleenRig: THREE.Group | null = null;
@@ -1231,7 +1277,13 @@ export class OperatingScene {
   }
 
   private showSpleen(s: Snapshot | null): void {
-    if (!this.spleenRig || this.caseId !== 'spleen') return;
+    if (!this.spleenRig) return;
+    if (this.caseId !== 'spleen') {
+      // Kitas atvejis, bet peilis pasiekė blužnį: blužnis matoma savo vietoje
+      const hit = !!this.stab?.hits.some((h) => h[0] === 'spleen');
+      this.spleenRig.visible = hit && !!s?.flags.peritoneumOpen;
+      return;
+    }
     const sp = (s as (Snapshot & { master?: { spleen?: Record<string, boolean> } }) | null)?.master?.spleen ?? {};
     const open = !!s?.flags.peritoneumOpen;
     this.spleenRig.visible = open;
@@ -1249,9 +1301,7 @@ export class OperatingScene {
       this.hilumClamp.visible = !!sp.hilumClamped;
       this.hilumClamp.position.set(hz.x, hz.y + 0.01, hz.z);
     }
-    // Kepenų atvejo objektai nerodomi
-    this.knife.visible = false;
-    this.knifeFix.visible = false;
+    // Kepenų atvejo objektai nerodomi (peilis – pagal dūrį)
     if (this.liverWound) this.liverWound.visible = false;
     this.pringleClamp.visible = false;
     this.sutures.visible = false;
@@ -1329,7 +1379,7 @@ export class OperatingScene {
     (this.fascia.material as THREE.MeshStandardMaterial).color.setHex(fasciaShut ? 0xe8e0cc : 0xf0ead8);
     this.fasciaShut = fasciaShut;
     this.knife.visible = !f?.knifeOut;
-    if (this.liverWound) this.liverWound.visible = !!f?.knifeOut && !f.sutured;
+    if (this.liverWound) this.liverWound.visible = this.liverHit && !!f?.knifeOut && !f.sutured;
     this.knifeFix.visible = !!f?.knifeFixed && !f?.knifeOut;
     for (const [id, m] of this.packs) m.visible = !!f?.packed.includes(id);
     this.liverPacks.visible = !!f?.liverPacked;
@@ -1342,9 +1392,22 @@ export class OperatingScene {
     this.staples.visible = closedDef;
     this.npwt.visible = !!f?.tempClosed;
     const sec = s?.variant.secondary;
-    this.secondaryMark.visible = !!(sec && f?.secondaryFound && !f.secondaryRepaired);
-    if (sec === 'gallbladder') this.secondaryMark.position.set(-0.03, 1.025, -0.28);
-    else this.secondaryMark.position.set(0.05, 1.005, -0.22);
+    if (this.stab) {
+      // Durtinė žaizda: kiekvienas rastas, bet dar nesusiūtas organas – žaizda peilio kanale
+      this.secondaryMark.visible = false;
+      const secs = (s?.variant.secondaries ?? []) as TargetId[];
+      secs.forEach((t, i) => {
+        const m = this.injuryMark(i);
+        const hp = hitPoint(this.stab!, t);
+        m.visible = !!hp && !!f?.secFound.includes(t) && !f.secRepaired.includes(t) && this.cavity.visible;
+        if (hp) m.position.set(hp[0], hp[1], hp[2]);
+      });
+      for (let i = secs.length; i < this.injuryMarks.length; i++) this.injuryMarks[i]!.visible = false;
+    } else {
+      this.secondaryMark.visible = !!(sec && f?.secondaryFound && !f.secondaryRepaired);
+      if (sec === 'gallbladder') this.secondaryMark.position.set(-0.03, 1.025, -0.28);
+      else this.secondaryMark.position.set(0.05, 1.005, -0.22);
+    }
     // Blužnies atvejo vaizdas taikomas pabaigoje (perrašo kepenų objektus)
     this.showSpleen(s);
   }

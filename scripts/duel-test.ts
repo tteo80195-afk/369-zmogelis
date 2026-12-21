@@ -81,7 +81,7 @@ console.log(`Kambarys ${a.code}, variantas ${a.snap.variant.id}`);
 
 async function play(bot: Bot, disconnectAt: number) {
   const s = bot.snap!;
-  const acts = correctPlay(s.variant.secondary, s.variant.id === 'duodenum' ? 'damage' : 'definitive');
+  const acts = correctPlay(s.variant.secondaries ?? s.variant.secondary, s.variant.contamination ? 'damage' : 'definitive');
   for (let i = 0; i < acts.length; i++) {
     if (i === disconnectAt) {
       console.log(`${bot.name}: atsijungia 8 s`);

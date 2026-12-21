@@ -3,6 +3,7 @@ import type { WebSocket } from 'ws';
 import liver from '../src/cases/liver-knife.json';
 import type { CaseData } from '../src/game/caseTypes';
 import { Game, isValidAction, type ActionResult } from '../src/game/engine';
+import { createStabGame } from '../src/game/factory';
 
 /**
  * Dvikovos kambariai. Serveris yra vienintelis teisėjas: abu pacientai skaičiuojami čia,
@@ -50,7 +51,8 @@ function startRoom(room: Room): void {
   room.started = true;
   room.seed = randomBytes(4).readUInt32LE(0);
   for (const p of room.players) {
-    p.game = new Game(C, room.seed);
+    // Dvikova: kepenų dūriai (174 trajektorijos), tas pats dūris abiem žaidėjams
+    p.game = createStabGame(room.seed, false, ['liver']).game;
     p.lastActionId = 0;
     p.lastResult = null;
     p.wantsRematch = false;
