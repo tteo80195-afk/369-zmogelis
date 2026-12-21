@@ -9,7 +9,10 @@
     "build": "tsc --noEmit && vite build",
     "serve": "tsx server/index.ts",
     "test": "vitest run",
-    "e2e": "tsx scripts/e2e.ts"
+    "e2e": "tsx scripts/e2e.ts",
+    "test:duel": "tsx scripts/duel-test.ts",
+    "test:duel-browser": "tsx scripts/duel-browser.ts",
+    "build:organs": "tsx scripts/build-organs.ts"
   },
   "dependencies": {
     "three": "^0.188.0",

@@ -2,6 +2,8 @@ import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
+import { handleConnection, roomCount, startTicker } from './rooms';
 
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '..', 'dist');
 const PORT = Number(process.env.PORT ?? 8080);
@@ -23,7 +25,7 @@ export const httpServer = createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', 'http://x');
   if (url.pathname === '/health') {
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ ok: true }));
+    res.end(JSON.stringify({ ok: true, rooms: roomCount() }));
     return;
   }
   const rel = normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, '');
@@ -42,6 +44,10 @@ export const httpServer = createServer(async (req, res) => {
     res.writeHead(404).end('Nerasta. Paleiskite „npm run build“.');
   }
 });
+
+const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+wss.on('connection', (ws) => handleConnection(ws));
+startTicker();
 
 httpServer.listen(PORT, () => {
   console.log(`Skalpelis: http://localhost:${PORT}`);

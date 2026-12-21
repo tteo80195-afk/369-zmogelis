@@ -37,7 +37,7 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: 11px ui-
 #log li { padding: 2px 0; border-bottom: 1px solid #16232a; }
 #log li.error { color: #ff8a8a; } #log li.step { color: #7dffa6; } #log li.hint { color: #ffd27a; } #log li.end { color: #fff; font-weight: 600; }
 .t { color: #6d8794; font: 11px ui-monospace, monospace; margin-right: 4px; }
-#opp { bottom: 8px; left: 8px; width: 260px; }
+#opp { bottom: 8px; left: 240px; width: 260px; }
 .row3 { display: flex; gap: 4px; margin: 4px 0; }
 #toast { position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%); z-index: 20; background: #12313a; border: 1px solid #2a9c80;
   padding: 8px 14px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 600px; text-align: center; }

@@ -143,6 +143,11 @@ function begin(c: GameClient) {
     snap = s;
     world.applySnapshot(s);
     world.setAssistant(s.flags.assistant);
+    if (s.phase !== 'ended' && !$('debrief').classList.contains('hidden')) {
+      $('debrief').classList.add('hidden');
+      lastLogLen = -1;
+      lastHint = '';
+    }
     renderHud();
   };
   c.onOpponent = (o) => {
