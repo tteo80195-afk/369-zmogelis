@@ -44,7 +44,14 @@ world.setQuality(quality);
 world
   .loadOrgans(`${import.meta.env.BASE_URL}models/abdomen.glb`)
   .then((t) => console.info(`Organų modeliai įkelti: ${t} trikampių`))
-  .catch((e) => console.warn('Organų modeliai neįkelti, naudojamos paprastos formos', e));
+  .catch((e) => {
+    console.warn('Organų modeliai neįkelti, naudojamos paprastos formos', e);
+    setTimeout(() => toast('Organų modeliai neįsikėlė – rodomos paprastos formos. Žaisti galima.', true), 500);
+  });
+renderer.domElement.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  toast('Vaizdo plokštė nutraukė piešimą. Perkraukite puslapį arba pasirinkite žemesnę kokybę.', true);
+});
 const stats = new HudStats(document.body);
 const sound = new Sound();
 const ecg = new EcgStrip();

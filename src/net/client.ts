@@ -40,6 +40,11 @@ export class LocalClient implements GameClient {
         this.pending.delete(m.id);
       }
     };
+    this.w.onerror = (e) => {
+      console.error('Skaičiavimo srauto klaida', e);
+      for (const [, res] of this.pending) res({ ok: false, msg: 'Skaičiavimo klaida: perkraukite puslapį' });
+      this.pending.clear();
+    };
     this.w.postMessage({ type: 'start', seed, speed });
   }
 
