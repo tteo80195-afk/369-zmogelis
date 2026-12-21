@@ -3,7 +3,9 @@ import type { CaseData } from '../game/caseTypes';
 import { CATEGORY_LT, CATEGORY_MAX, fmtTime, type Snapshot } from '../game/engine';
 import { WARNING } from '../warning';
 
-const C = liver as unknown as CaseData;
+const LIVER = liver as unknown as CaseData;
+/** Aptariamas atvejis (kepenys arba blužnis). */
+let C = LIVER;
 
 function esc(s: string): string {
   return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -16,7 +18,8 @@ function sourceLink(src?: string): string {
 }
 
 /** Aptarimas po operacijos: taškai pagal dalis, klaidų laiko juosta, teisinga eiga su šaltiniais. */
-export function renderDebrief(s: Snapshot, opponent?: { score: number | null; lossMl: number; survived: boolean | null; name: string } | null): string {
+export function renderDebrief(s: Snapshot, opponent?: { score: number | null; lossMl: number; survived: boolean | null; name: string } | null, caseData: CaseData = LIVER): string {
+  C = caseData;
   const sc = s.score!;
   const parts = (Object.keys(CATEGORY_MAX) as (keyof typeof CATEGORY_MAX)[])
     .map((k) => `<tr><td>${CATEGORY_LT[k]}</td><td>${sc.parts[k].toFixed(1)} / ${CATEGORY_MAX[k]}</td></tr>`)

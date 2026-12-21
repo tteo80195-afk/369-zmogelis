@@ -30,7 +30,7 @@ export class LocalClient implements GameClient {
   private seq = 0;
   private readonly pending = new Map<number, (r: ActionResult) => void>();
 
-  constructor(seed: number, speed = 1, master = false) {
+  constructor(seed: number, speed = 1, master = false, caseId: 'liver' | 'spleen' = 'liver') {
     this.w = new Worker(new URL('../game/worker.ts', import.meta.url), { type: 'module' });
     this.w.onmessage = (ev: MessageEvent) => {
       const m = ev.data as { type: string; snap?: Snapshot; id?: number; result?: ActionResult };
@@ -45,7 +45,7 @@ export class LocalClient implements GameClient {
       for (const [, res] of this.pending) res({ ok: false, msg: 'Skaičiavimo klaida: perkraukite puslapį' });
       this.pending.clear();
     };
-    this.w.postMessage({ type: 'start', seed, speed, master });
+    this.w.postMessage({ type: 'start', seed, speed, master, caseId });
   }
 
   send(action: Action): Promise<ActionResult> {

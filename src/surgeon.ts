@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import liver from './cases/liver-knife.json';
+import spleenJson from './cases/spleen-trauma.json';
 import { GAME_NAME, VERSION } from './config';
 import type { CaseData } from './game/caseTypes';
 import { TARGET_BY_ID, TOOLS, TOOL_BY_ID, type TargetId, type ToolId } from './game/data';
@@ -10,7 +11,7 @@ import { DuelClient } from './net/duel';
 import { HudStats } from './perf/HudStats';
 import { OperatingScene } from './scene/OperatingScene';
 import { renderDebrief } from './ui/debrief';
-import { WHY, type MasterInfo, type MasterScore } from './game/master';
+import { type MasterInfo, type MasterScore } from './game/master';
 import { WARNING } from './warning';
 import { practiceTick, recordCase, openProgram } from './program/ui';
 import { Sound } from './ui/audio';
@@ -18,7 +19,10 @@ import { EcgStrip } from './ui/ecg';
 import { DynamicResolution, QUALITY, type QualityLevel } from './perf/Quality';
 import { setTextureSize } from './scene/textures';
 
-const C = liver as unknown as CaseData;
+const LIVER = liver as unknown as CaseData;
+const SPLEEN = spleenJson as unknown as CaseData;
+/** Žaidžiamas atvejis: kepenys (įprastai) arba blužnis (meistro lygyje – atsitiktinai). */
+let C: CaseData = LIVER;
 document.title = GAME_NAME;
 
 // ---------- Vaizdas ----------
@@ -44,7 +48,7 @@ app.appendChild(renderer.domElement);
 const world = new OperatingScene(window.innerWidth / window.innerHeight);
 world.initEnvironment(renderer);
 world.setQuality(quality);
-world
+const organsReady = world
   .loadOrgans(`${import.meta.env.BASE_URL}models/abdomen.glb`)
   .then((t) => console.info(`Organų modeliai įkelti: ${t} trikampių`))
   .catch((e) => {
@@ -245,12 +249,23 @@ function startSolo() {
   mode = 'solo';
   opponent = null;
   const fixed = Number(new URLSearchParams(location.search).get('seed'));
-  begin(new LocalClient(fixed > 0 ? fixed : Math.floor(Math.random() * 1e9), Number(new URLSearchParams(location.search).get('speed')) || 1, masterMode));
+  const seed = fixed > 0 ? fixed : Math.floor(Math.random() * 1e9);
+  // Meistro lygis: atvejis nežinomas – kepenys arba blužnis (testams ?case=)
+  const want = new URLSearchParams(location.search).get('case');
+  const caseId: 'liver' | 'spleen' = !masterMode ? 'liver' : want === 'spleen' || want === 'liver' ? want : seed % 2 ? 'spleen' : 'liver';
+  C = caseId === 'spleen' ? SPLEEN : LIVER;
+  world.setCase(caseId);
+  if (caseId === 'spleen') {
+    void organsReady.then(() => world.loadSpleen(`${import.meta.env.BASE_URL}models/spleen.glb`)).then(() => snap && world.applySnapshot(snap));
+  }
+  begin(new LocalClient(seed, Number(new URLSearchParams(location.search).get('speed')) || 1, masterMode, caseId));
 }
 
 function startDuel(name: string, room: string | null) {
   mode = 'duel';
   masterMode = false;
+  C = LIVER;
+  world.setCase('liver');
   const d = new DuelClient(name, room, (msg) => {
     $('brief').innerHTML = msg;
   });
@@ -348,7 +363,7 @@ function renderHud() {
   } else if (s.phase === 'prep') {
     acts =
       `<h3>Pasiruošimas</h3>` +
-      b('prep:fixKnife', 'Įtvirtinti peilį', f.knifeFixed) +
+      (C === SPLEEN ? '' : b('prep:fixKnife', 'Įtvirtinti peilį', f.knifeFixed)) +
       b('prep:checklist', 'Saugos patikra', f.checklist) +
       b('prep:orderBlood', `Užsakyti kraują (${C.bloodUnits} vnt.)`, f.bloodOrdered) +
       b('prep:antibiotic', 'Antibiotikas', f.antibiotic) +
@@ -366,7 +381,7 @@ function renderHud() {
       (!f.warming ? b('prep:warming', 'Šildymas', false) : '') +
       (!f.antibiotic ? b('prep:antibiotic', 'Antibiotikas', false) : '') +
       b('pause', 'Pauzė: perpilti kraują', f.paused) +
-      (f.decision
+      (C === SPLEEN ? '' : f.decision
         ? `<div class="decided">Sprendimas: ${f.decision === 'damage' ? 'žalos kontrolė' : 'galutinis sutvarkymas'}</div>`
         : `<button data-act="decide:definitive" ${lock}>Galutinis sutvarkymas</button><button data-act="decide:damage" ${lock}>Žalos kontrolė</button>`) +
       `<button data-act="count" ${lock}>Skaičiuoti servetėles ir instrumentus${f.counted ? ' ✓' : ''}</button>` +
@@ -395,7 +410,7 @@ function renderHud() {
   }
 
   if (s.phase === 'prep' && mode === 'solo' && masterMode) {
-    $('brief').innerHTML = `<div class="warn small">${WARNING}</div><h3>Meistro lygis</h3><p class="small">Vyras, 34 m., durtinė pilvo žaizda, peilis žaizdoje. Daugiau nieko nežinoma. Patarimų, žingsnių sąrašo ir struktūrų pavadinimų nėra.</p>`;
+    $('brief').innerHTML = `<div class="warn small">${WARNING}</div><h3>Meistro lygis</h3><p class="small">${C === SPLEEN ? 'Vyras, 28 m., eismo įvykis, skundžiasi kairio šono skausmu.' : 'Vyras, 34 m., durtinė pilvo žaizda, peilis žaizdoje.'} Daugiau nieko nežinoma. Patarimų, žingsnių sąrašo ir struktūrų pavadinimų nėra.</p>`;
   } else if (s.phase === 'prep' && mode === 'solo') {
     $('brief').innerHTML = `<div class="warn small">${WARNING}</div><h3>${C.title.lt}</h3><p class="small">${C.story.lt}</p><p class="small dim">Įranga: ${C.equipment.join(', ')}</p>`;
   } else if (s.phase !== 'prep' && mode === 'solo') $('brief').innerHTML = '';
@@ -458,12 +473,14 @@ const COMP_LT: Record<string, string> = {
   newBleed: 'Nuslydo pjautuvinio raiščio ligatūra – naujas kraujavimas',
   bile: 'Tulžies nutekėjimas iš kepenų žaizdos',
   lineStop: 'Nutrūko kraujo perpylimas – krito spaudimas',
+  tieSlip: 'Nuslydo blužnies vartų ligatūra – kraujavimas grįžo',
+  sgBleed: 'Kraujuoja trumpoji skrandžio kraujagyslė',
 };
 function masterBlock(s: MSnap): string {
   const ms = s.masterScore!;
   const M = s.master!;
   const comps = M.complications.map((c) => `<li>${COMP_LT[c.id]}: ${c.at === null ? 'neįvyko' : `${fmtTime(c.at)} – ${c.handled ? '<span class="st ok">pastebėta ir sutvarkyta</span>' : '<span class="st miss">nepastebėta</span>'}`}</li>`).join('');
-  const why = WHY.map((w, i) => `<div class="why"><b>${i + 1}. ${w.q}</b>${w.options.map((o, j) => {
+  const why = M.questions.map((w, i) => `<div class="why"><b>${i + 1}. ${w.q}</b>${w.options.map((o, j) => {
     const chosen = M.why[i];
     const cls = chosen === null ? '' : j === w.correct ? 'ok' : chosen === j ? 'bad' : '';
     return `<button class="whyopt ${cls}" data-i="${i}" data-j="${j}" ${chosen !== null ? 'disabled' : ''}>${o}</button>`;
@@ -482,14 +499,14 @@ function showDebrief() {
     const crit = ms ? ms.critical.length > 0 : !!snap.score.deductions.find((d) => /tamponas|Sužalota sveika struktūra: (Pilvinė aorta|Apatinė tuščioji|Kepenų ir dvylikapirštės)/.test(d.reason)) || !snap.outcome?.survived;
     // Meistro rezultatas įrašomas tik atsakius į klausimus
     if (!ms) recordCase('kepenys', snap.score.total, crit, snap.vitals.lostMl - C.patient.initialLossMl);
-    else if (ms && (snap as MSnap).master!.why.every((x) => x !== null)) recordCase('meistras-kepenys', ms.total, crit, snap.vitals.lostMl - C.patient.initialLossMl);
+    else if (ms && (snap as MSnap).master!.why.every((x) => x !== null)) recordCase(C === SPLEEN ? 'meistras-bluznis' : 'meistras-kepenys', ms.total, crit, snap.vitals.lostMl - C.patient.initialLossMl);
     else recordedFor = null;
   }
   const d = $('debrief');
   const shown: Snapshot = ms
     ? { ...snap, score: { ...snap.score, total: ms.total, deductions: [...snap.score.deductions, ...ms.masterDeductions.map((x) => ({ category: 'penalty' as const, points: x.points, reason: x.reason, source: x.source }))] } }
     : snap;
-  d.innerHTML = renderDebrief(shown, mode === 'duel' && opponent ? opponent : null);
+  d.innerHTML = renderDebrief(shown, mode === 'duel' && opponent ? opponent : null, C);
   if (ms) (d.firstElementChild ?? d).insertAdjacentHTML('afterbegin', masterBlock(snap as MSnap));
   d.classList.remove('hidden');
   d.querySelectorAll<HTMLButtonElement>('.whyopt').forEach((btn) => btn.addEventListener('click', async () => {

@@ -1142,6 +1142,131 @@ export class OperatingScene {
     }
   }
 
+  // ---------- Blužnies atvejis (T22) ----------
+  private caseId: 'liver' | 'spleen' = 'liver';
+  private spleenRig: THREE.Group | null = null;
+  private spleenBody: THREE.Group | null = null;
+  private spleenParts = new Map<string, THREE.Object3D>();
+  private hilumClamp: THREE.Group | null = null;
+  private spleenBase = new THREE.Vector3();
+
+  /** Kepenų arba blužnies atvejis: kas rodoma ir kur žiūri kamera. */
+  setCase(id: 'liver' | 'spleen'): void {
+    this.caseId = id;
+    if (this.spleenRig) this.spleenRig.visible = id === 'spleen';
+  }
+
+  /** Įkelia blužnį (HuBMAP, CC BY 4.0) ir sukuria raiščius, trumpąsias kraujagysles ir paspaudimo zonas. */
+  async loadSpleen(url: string): Promise<void> {
+    if (this.spleenRig) return;
+    const gltf = await new GLTFLoader().loadAsync(url);
+    const rig = new THREE.Group();
+    rig.name = 'spleenRig';
+    const body = new THREE.Group();
+    const box = new THREE.Box3();
+    gltf.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const hil = (m.name || m.parent?.name || '').includes('hilum');
+      m.geometry.computeVertexNormals();
+      addTriplanarUv(m.geometry, 9);
+      const mesh = new THREE.Mesh(m.geometry, tissue(hil ? TISSUE.vein : TISSUE.spleen).clone());
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.name = hil ? 'splenichilum' : 'spleen';
+      box.expandByObject(mesh);
+      body.add(mesh);
+    });
+    rig.add(body);
+    this.cavity.add(rig);
+    this.spleenRig = rig;
+    this.spleenBody = body;
+    for (const m of body.children) this.addTarget(m, m.name as TargetId, false);
+    const c = box.getCenter(new THREE.Vector3());
+    this.spleenBase.copy(body.position);
+    // Raiščiai ir kraujagyslės – paprastos formos (žr. ASSETS.md)
+    const band = (id: TargetId, from: THREE.Vector3, to: THREE.Vector3, r: number, mat: THREE.Material) => {
+      const d = to.clone().sub(from);
+      const g = new THREE.CylinderGeometry(r, r * 1.3, d.length(), 10, 1);
+      const m = new THREE.Mesh(g, mat);
+      m.position.copy(from).addScaledVector(d, 0.5);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+      m.name = id;
+      return m;
+    };
+    const lig = tissue(TISSUE.ligament).clone();
+    const ves = tissue(TISSUE.vein).clone();
+    const parts: [TargetId, THREE.Object3D][] = [
+      ['splenorenal', band('splenorenal', new THREE.Vector3(c.x - 0.02, c.y - 0.015, c.z + 0.03), new THREE.Vector3(0.07, 0.94, -0.31), 0.006, lig)],
+      ['splenocolic', band('splenocolic', new THREE.Vector3(c.x - 0.005, c.y, c.z + 0.05), new THREE.Vector3(0.085, 0.985, -0.27), 0.006, lig)],
+      ['splenophrenic', band('splenophrenic', new THREE.Vector3(c.x + 0.005, c.y + 0.01, c.z - 0.045), new THREE.Vector3(0.11, 1.0, -0.41), 0.006, lig)],
+    ];
+    const sg = new THREE.Group();
+    sg.name = 'shortgastric';
+    for (let i = 0; i < 3; i++) sg.add(band('shortgastric', new THREE.Vector3(c.x - 0.03, c.y + 0.02, c.z - 0.03 + i * 0.012), new THREE.Vector3(0.06, 1.02, -0.385 + i * 0.012), 0.0022, ves));
+    parts.push(['shortgastric', sg]);
+    for (const [id, o] of parts) {
+      rig.add(o);
+      this.addTarget(o, id, false);
+      this.spleenParts.set(id, o);
+    }
+    this.hilumClamp = buildInstrument('vascular');
+    this.hilumClamp.rotation.set(-Math.PI / 2 + 0.3, 0, Math.PI - 0.9);
+    this.hilumClamp.visible = false;
+    rig.add(this.hilumClamp);
+    // Paspaudimo zonos: matomos vietos žaizdoje (blužnis giliai po šonkaulių lanku)
+    const zoneAt = (id: TargetId, x: number, z: number) => {
+      this.ray.set(new THREE.Vector3(x, 2, z), new THREE.Vector3(0, -1, 0));
+      const h = this.ray.intersectObject(this.cavity, true).find((q) => (q.object as THREE.Mesh).isMesh && q.object.visible);
+      this.addZone(id, h ? h.point.clone() : new THREE.Vector3(x, 1.0, z));
+    };
+    zoneAt('spleen', 0.07, -0.335);
+    zoneAt('splenichilum', 0.05, -0.322);
+    zoneAt('splenorenal', 0.075, -0.305);
+    zoneAt('splenocolic', 0.07, -0.275);
+    zoneAt('splenophrenic', 0.06, -0.355);
+    zoneAt('shortgastric', 0.04, -0.345);
+    zoneAt('kidneyL', 0.06, -0.29);
+    zoneAt('pancreas', 0.03, -0.31);
+    rig.visible = this.caseId === 'spleen';
+  }
+
+  private showSpleen(s: Snapshot | null): void {
+    if (!this.spleenRig || this.caseId !== 'spleen') return;
+    const sp = (s as (Snapshot & { master?: { spleen?: Record<string, boolean> } }) | null)?.master?.spleen ?? {};
+    const open = !!s?.flags.peritoneumOpen;
+    this.spleenRig.visible = open;
+    this.spleenBody!.visible = !sp.removed;
+    // Atpalaidavus raiščius blužnis patraukiama į žaizdą
+    const mob = sp.srDivided && sp.spDivided && !sp.removed;
+    // Atvėrus pilvą matomas blužnies kraštas; atpalaidavus raiščius ji iškeliama į žaizdą
+    this.spleenBody!.position.copy(this.spleenBase).add(mob ? new THREE.Vector3(-0.05, 0.075, 0.065) : new THREE.Vector3(-0.01, 0.025, 0.01));
+    this.spleenParts.get('splenorenal')!.visible = !sp.srDivided;
+    this.spleenParts.get('splenocolic')!.visible = !sp.scDivided;
+    this.spleenParts.get('splenophrenic')!.visible = !sp.spDivided;
+    this.spleenParts.get('shortgastric')!.visible = !sp.removed;
+    const hz = this.markers.get('splenichilum');
+    if (this.hilumClamp && hz) {
+      this.hilumClamp.visible = !!sp.hilumClamped;
+      this.hilumClamp.position.set(hz.x, hz.y + 0.01, hz.z);
+    }
+    // Kepenų atvejo objektai nerodomi
+    this.knife.visible = false;
+    this.knifeFix.visible = false;
+    if (this.liverWound) this.liverWound.visible = false;
+    this.pringleClamp.visible = false;
+    this.sutures.visible = false;
+    this.balloon.visible = false;
+    this.liverPacks.visible = false;
+    // Rankos laiko blužnį
+    this.hands.visible = !!sp.compressed && this.cavity.visible;
+    const sz = this.markers.get('spleen');
+    if (sz) {
+      this.hands.children.forEach((h, i) => h.position.set(sz.x + (i === 0 ? -0.03 : 0.04), sz.y + 0.025, sz.z + 0.01));
+      // Kraujavimo vieta: blužnies vartai, pašalinus – guolis
+      this.bleedSpot.position.set(sz.x - 0.01, sz.y + 0.004, sz.z + 0.005);
+    }
+  }
+
   /** Meistro lygio komplikacijų vaizdas: tulžis prie kepenų žaizdos, kraujas iš raiščio. */
   private bileFilm: THREE.Mesh | null = null;
   private falciBleed: THREE.Mesh | null = null;
@@ -1187,7 +1312,7 @@ export class OperatingScene {
     const fasciaShut = !!f?.fasciaClosed && !closedDef;
     this.skinClosed.visible = !incised || closedDef || fasciaShut;
     (this.skinClosed.material as THREE.MeshStandardMaterial).color.setHex(closedDef ? 0x8a5a4a : 0x4a2a6a);
-    this.camGoal = s && s.phase !== 'prep' ? CAM_CLOSE : CAM_WIDE;
+    this.camGoal = s && s.phase !== 'prep' ? (this.caseId === 'spleen' ? CAM_CLOSE_SPLEEN : CAM_CLOSE) : CAM_WIDE;
     this.woundEdges.visible = incised && !closedDef && !f?.tempClosed;
     this.incisionBand.visible = !incised || (!!f?.fasciaClosed && !closedDef);
     if (!incised) {
@@ -1220,6 +1345,8 @@ export class OperatingScene {
     this.secondaryMark.visible = !!(sec && f?.secondaryFound && !f.secondaryRepaired);
     if (sec === 'gallbladder') this.secondaryMark.position.set(-0.03, 1.025, -0.28);
     else this.secondaryMark.position.set(0.05, 1.005, -0.22);
+    // Blužnies atvejo vaizdas taikomas pabaigoje (perrašo kepenų objektus)
+    this.showSpleen(s);
   }
 
   update(dt: number): void {
@@ -1325,6 +1452,8 @@ function insideWound(x: number, z: number): boolean {
 
 const CAM_WIDE = { pos: new THREE.Vector3(0.42, 1.72, 0.62), look: new THREE.Vector3(0, 1.0, -0.25) };
 const CAM_CLOSE = { pos: new THREE.Vector3(0, 1.62, 0.42), look: new THREE.Vector3(0, 1.0, -0.24) };
+/** Blužnies atvejis: žiūrima į kairįjį viršutinį kvadrantą. */
+const CAM_CLOSE_SPLEEN = { pos: new THREE.Vector3(0.03, 1.6, 0.36), look: new THREE.Vector3(0.04, 1.0, -0.28) };
 
 function isVisible(o: THREE.Object3D): boolean {
   let c: THREE.Object3D | null = o;

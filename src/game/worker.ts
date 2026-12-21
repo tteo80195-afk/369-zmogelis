@@ -3,6 +3,8 @@ import liver from '../cases/liver-knife.json';
 import type { CaseData } from './caseTypes';
 import { Game, type Action } from './engine';
 import { MasterGame } from './master';
+import { SpleenGame } from './spleen';
+import spleen from '../cases/spleen-trauma.json';
 
 /** Fiziologija ir partijos logika atskirame sraute: 20 žingsnių per sekundę, vaizdas jų nelaukia. */
 let game: Game | null = null;
@@ -11,12 +13,14 @@ let timer: ReturnType<typeof setInterval> | null = null;
 /** Laiko pagreitis tik testams (?speed=). */
 let speed = 1;
 
-type In = { type: 'start'; seed: number; speed?: number; master?: boolean } | { type: 'action'; id: number; action: Action } | { type: 'stop' };
+type In = { type: 'start'; seed: number; speed?: number; master?: boolean; caseId?: 'liver' | 'spleen' } | { type: 'action'; id: number; action: Action } | { type: 'stop' };
 
 self.onmessage = (ev: MessageEvent<In>) => {
   const m = ev.data;
   if (m.type === 'start') {
-    game = m.master ? new MasterGame(liver as unknown as CaseData, m.seed) : new Game(liver as unknown as CaseData, m.seed);
+    game = m.caseId === 'spleen'
+      ? new SpleenGame(spleen as unknown as CaseData, m.seed)
+      : m.master ? new MasterGame(liver as unknown as CaseData, m.seed) : new Game(liver as unknown as CaseData, m.seed);
     speed = Math.max(1, Math.min(20, m.speed ?? 1));
     last = performance.now();
     if (timer) clearInterval(timer);
