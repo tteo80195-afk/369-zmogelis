@@ -24,7 +24,7 @@ Kitos komandos:
 ## Kaip žaisti
 
 1. Pradžios ekrane pasirinkite realizmo lygį („Klinikinis“ arba „Švelnus“), grafikos kokybę ir režimą: **Treniruotė** (vienas) arba **Dvikova** (sukuriamas kambarys, nuorodą nusiunčiate varžovui).
-2. **Pasiruošimas (60 s):** įtvirtinkite peilį, atlikite saugos patikrą, užsakykite kraują, suleiskite antibiotiką, įjunkite šildymą, paruoškite lauką. „Pradėti operaciją“ – anksčiau.
+2. **Pasiruošimas (60 s):** sudėkite instrumentus ant stalo (arba standartinis rinkinys), įtvirtinkite peilį, atlikite saugos patikrą, užsakykite kraują, suleiskite antibiotiką, įjunkite šildymą, paruoškite lauką. „Pradėti operaciją“ – anksčiau.
 3. **Operacija (iki 15 min):** pasirinkite instrumentą kairėje arba klavišu, tada spauskite struktūrą ant paciento. Užvedus pelę rodomas pavadinimas lietuviškai, angliškai ir lotyniškai.
 4. Veiksmai trunka (pvz., kepenų siuvimas 25 s, apžiūra 6 s): ekrane rodoma eigos juosta, tuo metu pacientas toliau kraujuoja.
 5. **Aptarimas:** taškai pagal dalis, kodėl atimta, laiko juosta, teisinga eiga su šaltiniais, revanšas.
@@ -45,7 +45,7 @@ Komandos veiksmai (kraujo perpylimas, sprendimas, skaičiavimas, drenas, laikina
 
 | Komanda | Ką tikrina |
 | --- | --- |
-| `npm test` | 37 logikos testai: ATLS klasės, partijos eiga, taškai, eilės tvarka, trukmės, instrumentai |
+| `npm test` | 39 logikos testai: ATLS klasės, partijos eiga, taškai, eilės tvarka, trukmės, instrumentai |
 | `npx tsx scripts/e2e.ts` | Visa partija naršyklėje, ekrano nuotraukos `shots/` |
 | `npx tsx scripts/e2e-mouse.ts http://localhost:8080/ shots 7` | Visa partija **tik pele ir klaviatūra** (sėkla 7 – kepenų variantas, 1 – tulžies pūslės, 2 – dvylikapirštės) |
 | `npx tsx scripts/pick-test.ts` | Kiekviena struktūra pasiekiama pele |
@@ -61,7 +61,7 @@ Testų pagreitinimas: `?speed=8` (naršyklėje, tik operacijos metu) ir `SPEED=8
 - Minkštų audinių deformacija (T3) ir laisvas pjovimas neįgyvendinti: pjūvis tik paruošta linija.
 - Instrumentai, rankos, operacinė – paprastos formos (žr. ASSETS.md). Pilvo sienos raumenų nėra.
 - Patarimų paryškinimas rodo žiedą struktūros vietoje; paslėptos struktūros (inkstas, dvylikapirštė, raištis) pažymėtos blankiu žiedu.
-- Instrumentų stalo parinkimas pasiruošimo metu dar nedaromas (visi 12 instrumentų visada po ranka).
+- Instrumentų stalas: pasiruošimo metu instrumentai dedami ant stalo; jei jo nėra, slaugytoja atneša per 15 s.
 - Kalba tik lietuvių (struktūrų pavadinimai ir anglų bei lotynų).
 - Medicininį turinį dar turi patvirtinti chirurgas; žingsniai su `needs_review: true` pažymėti aptarime.
 

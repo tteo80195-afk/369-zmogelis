@@ -1,7 +1,7 @@
 import { PHYSIO_DT, Physiology, type Vitals } from '../sim/physiology';
 import { mulberry32 } from '../sim/rng';
 import type { CaseData, CaseVariant } from './caseTypes';
-import { INSPECT, QUADRANTS, TARGET_BY_ID, TOOL_BY_ID, type TargetId, type ToolId } from './data';
+import { INSPECT, QUADRANTS, TARGET_BY_ID, TOOLS, TOOL_BY_ID, type TargetId, type ToolId } from './data';
 
 export type PrepId = 'fixKnife' | 'checklist' | 'orderBlood' | 'antibiotic' | 'warming' | 'prepWide' | 'prepNarrow';
 
@@ -15,7 +15,9 @@ export type Action =
   | { t: 'drain' }
   | { t: 'tempClose' }
   | { t: 'hint' }
-  | { t: 'assist'; tool: ToolId | null };
+  | { t: 'assist'; tool: ToolId | null }
+  /** Pasiruošimo metu: padėti instrumentą ant stalo arba nuimti; 'set' – standartinis rinkinys. */
+  | { t: 'table'; tool: ToolId | 'set'; on: boolean };
 
 export type Phase = 'prep' | 'op' | 'ended';
 export type Category = 'steps' | 'bleeding' | 'technique' | 'instruments' | 'safety' | 'time' | 'penalty';
@@ -108,6 +110,8 @@ export interface Flags {
   tempClosed: boolean;
   /** Ką laiko asistentas. */
   assistant: ToolId | null;
+  /** Instrumentai ant stalo. */
+  table: ToolId[];
 }
 
 export interface Snapshot {
@@ -182,6 +186,9 @@ export const DURATION: Record<string, number> = {
   'stapler@skin': 12,
 };
 
+/** Kiek laiko slaugytoja atneša instrumentą, kurio nebuvo ant stalo (s). */
+export const FETCH_S = 15;
+
 export function durationOf(tool: ToolId, target: TargetId): number {
   if (tool === 'suction') return DURATION['suction@*']!;
   if (tool === 'sponges' && QUADRANTS.includes(target)) return DURATION['sponges@quad']!;
@@ -224,7 +231,7 @@ export class Game {
   lastSuction = -999;
   outcome: Outcome | null = null;
   /** Vykstantis veiksmas: įsigalios pasibaigus laikui. */
-  busy: { label: string; until: number; total: number; tool: ToolId; target: TargetId; extent: number } | null = null;
+  busy: { label: string; until: number; total: number; tool: ToolId; target: TargetId; extent: number; fetch?: boolean } | null = null;
   private finalScore: ScoreResult | null = null;
   private acc = 0;
 
@@ -244,7 +251,7 @@ export class Game {
       capsuleTear: false, handCompression: false, pringle: false, knifeOut: false, knifeEarly: false,
       coagulated: false, sutured: false, liverPacked: false, balloon: false, inspected: [], secondaryFound: false,
       secondaryRepaired: false, decision: null, damageIndicatedAtDecision: false, counted: false, drain: false,
-      fasciaClosed: false, skinClosed: false, tempClosed: false, assistant: null,
+      fasciaClosed: false, skinClosed: false, tempClosed: false, assistant: null, table: ['hands'],
     };
     this.log('info', `Atvejis: ${c.title.lt}. ${c.story.lt}`);
   }
@@ -267,8 +274,10 @@ export class Game {
     if (this.busy && this.time >= this.busy.until - 1e-9) {
       const b = this.busy;
       this.busy = null;
-      this.use(b.tool, b.target, b.extent);
-      this.updateSteps();
+      if (!b.fetch) {
+        this.use(b.tool, b.target, b.extent);
+        this.updateSteps();
+      }
     }
     if (this.f.assistant === 'suction' && this.f.peritoneumOpen) {
       this.lastSuction = this.time;
@@ -350,6 +359,7 @@ export class Game {
       case 'tempClose': r = this.tempClose(); break;
       case 'hint': r = this.hint(); break;
       case 'assist': r = this.assist(a.tool); break;
+      case 'table': r = this.tableAct(a.tool, a.on); break;
     }
     this.updateSteps();
     return r;
@@ -394,6 +404,13 @@ export class Game {
   private startUse(tool: ToolId, target: TargetId, extent = 1): ActionResult {
     if (this.busy) {
       return this.no(`Dar vyksta: ${this.busy.label} (liko ${Math.ceil(this.busy.until - this.time)} s).`);
+    }
+    if (this.phase === 'op' && !this.f.table.includes(tool)) {
+      // Instrumento nėra ant stalo: slaugytoja atneša, tuo metu dirbti negalima
+      this.f.table.push(tool);
+      this.busy = { label: `Slaugytoja atneša: ${TOOL_BY_ID[tool].lt}`, until: this.time + FETCH_S, total: FETCH_S, tool, target, extent, fetch: true };
+      this.log('error', `${TOOL_BY_ID[tool].lt} nebuvo ant stalo: slaugytoja atneša (${FETCH_S} s).`);
+      return { ok: false, msg: `${TOOL_BY_ID[tool].lt} nėra ant stalo – slaugytoja atneša per ${FETCH_S} s.` };
     }
     const d = durationOf(tool, target);
     if (d <= 0 || this.phase !== 'op') return this.use(tool, target, extent);
@@ -618,6 +635,18 @@ export class Game {
       return this.yes(`${T.lt} tamponuotas.`);
     }
     return this.waste('Nieko nepakito.');
+  }
+
+  private tableAct(tool: ToolId | 'set', on: boolean): ActionResult {
+    if (this.phase !== 'prep') return this.no('Stalas ruošiamas pasiruošimo metu; operacijos metu instrumentą atneša slaugytoja.');
+    const t = this.f.table;
+    if (tool === 'set') {
+      for (const x of TOOLS) if (!t.includes(x.id)) t.push(x.id);
+      return this.yes('Ant stalo padėtas standartinis laparotomijos rinkinys (12 instrumentų).');
+    }
+    if (on && !t.includes(tool)) t.push(tool);
+    if (!on) this.f.table = t.filter((x) => x !== tool);
+    return { ok: true, msg: `${TOOL_BY_ID[tool].lt}: ${on ? 'ant stalo' : 'nuimta'}` };
   }
 
   private assist(tool: ToolId | null): ActionResult {

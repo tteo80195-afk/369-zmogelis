@@ -41,7 +41,8 @@ const playAll = async (P: typeof A, skipChecklist: boolean) => {
   const acts = correctPlay(s.variant.secondary, s.variant.id === 'duodenum' ? 'damage' : 'definitive')
     .filter((a: any) => !(skipChecklist && a.t === 'prep' && a.id === 'checklist'));
   for (const a of acts) {
-    await P.evaluate((a) => (window as any).__game.act(a), a as any);
+    const r = await P.evaluate((a) => (window as any).__game.act(a), a as any);
+    if (r && !r.ok) console.log('atmesta', JSON.stringify(a), r.msg);
     for (let k = 0; k < 300; k++) {
       const b = await P.evaluate(() => { const s = (window as any).__game.snap(); return s?.busy && s.phase !== 'ended'; });
       if (!b) break;
@@ -51,6 +52,10 @@ const playAll = async (P: typeof A, skipChecklist: boolean) => {
 };
 await Promise.all([playAll(A, false), playAll(B, true)]);
 await A.waitForTimeout(3000);
+for (const [n, P] of [['A', A], ['B', B]] as const) {
+  const d = await P.evaluate(() => { const s = (window as any).__game.snap(); return { phase: s?.phase, steps: s?.stepsDone, busy: s?.busy, out: s?.outcome, ev: s?.events.slice(-6).map((e: any) => `${e.t} ${e.text}`) }; });
+  console.log(n, JSON.stringify(d));
+}
 const verdictA = await A.evaluate(() => document.querySelector('.duel-result')?.textContent ?? null);
 const verdictB = await B.evaluate(() => document.querySelector('.duel-result')?.textContent ?? null);
 await A.screenshot({ path: 'shots/10-dvikovos-aptarimas.png' });

@@ -48,6 +48,9 @@ const choice = s0.variant.id === 'duodenum' ? 'damage' : 'definitive';
 const actions = correctPlay(secondary, choice);
 // Tikri pelės paspaudimai: pradėti operaciją mygtuku, pasirinkti skalpelį klavišu, paspausti odą.
 await page.evaluate(() => (window as any).__game.act({ t: 'prep', id: 'fixKnife' }));
+await page.click('button[data-act="table:set"]');
+await page.waitForTimeout(300);
+await page.screenshot({ path: `${out}/2-pasiruosimas.png` });
 await page.click('button[data-act="begin"]');
 await page.waitForTimeout(1800);
 await page.keyboard.press('1');

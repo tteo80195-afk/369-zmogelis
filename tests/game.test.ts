@@ -137,6 +137,7 @@ describe('Partija „Peilis kepenyse“', () => {
 describe('Pjūvis paruošta linija', () => {
   it('per mažas pjūvis (< 80 % linijos) – technikos bauda −3 su paaiškinimu', () => {
     const g = new Game(C, 5);
+    g.apply({ t: 'table', tool: 'set', on: true });
     g.apply({ t: 'begin' });
     g.apply({ t: 'use', tool: 'scalpel', target: 'skin', extent: 0.4 });
     expect(g.f.incision).toBe(true);
@@ -145,6 +146,7 @@ describe('Pjūvis paruošta linija', () => {
   });
   it('visas pjūvis – be baudos', () => {
     const g = new Game(C, 5);
+    g.apply({ t: 'table', tool: 'set', on: true });
     g.apply({ t: 'begin' });
     g.apply({ t: 'use', tool: 'scalpel', target: 'skin', extent: 1 });
     expect(g.score().deductions.some((x) => x.reason.includes('Per mažas pjūvis'))).toBe(false);
@@ -192,5 +194,29 @@ describe('Veiksmų trukmė', () => {
     play(g, correctPlay(null, 'definitive'), 1);
     expect(g.outcome?.survived).toBe(true);
     expect(g.opTime).toBeGreaterThan(180);
+  });
+});
+
+describe('Instrumentų stalas', () => {
+  it('instrumento nėra ant stalo: slaugytoja atneša per 15 s, veiksmas neatliekamas', () => {
+    const g = new Game(C, 5);
+    g.apply({ t: 'table', tool: 'scalpel', on: true });
+    g.apply({ t: 'begin' });
+    g.apply({ t: 'use', tool: 'scalpel', target: 'skin' });
+    expect(g.f.incision).toBe(true);
+    const r = g.apply({ t: 'use', tool: 'scissors', target: 'peritoneum' });
+    expect(r.ok).toBe(false);
+    expect(g.busy?.label).toContain('Slaugytoja');
+    g.tick(16);
+    expect(g.f.peritoneumOpen).toBe(false);
+    expect(g.f.table).toContain('scissors');
+    g.apply({ t: 'use', tool: 'scissors', target: 'peritoneum' });
+    while (g.busy) g.tick(0.5);
+    expect(g.f.peritoneumOpen).toBe(true);
+  });
+  it('operacijos metu stalo keisti negalima', () => {
+    const g = new Game(C, 5);
+    g.apply({ t: 'begin' });
+    expect(g.apply({ t: 'table', tool: 'set', on: true }).ok).toBe(false);
   });
 });

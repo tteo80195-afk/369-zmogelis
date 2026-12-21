@@ -78,6 +78,7 @@ let gentle = false;
 let mode: 'solo' | 'duel' = 'solo';
 let lastHint = '';
 let lastLogLen = -1;
+let lastToolsKey = '';
 
 function toast(msg: string, bad = false) {
   const t = $('toast');
@@ -163,7 +164,11 @@ function begin(c: GameClient) {
   lastHint = '';
   lastLogLen = -1;
   c.onSnapshot = (s) => {
+    const key = `${s.phase}|${s.flags.table.join(',')}`;
+    const toolsChanged = key !== lastToolsKey;
+    lastToolsKey = key;
     snap = s;
+    if (toolsChanged) renderTools();
     world.applySnapshot(s);
     world.setAssistant(s.flags.assistant);
     if (s.phase !== 'ended' && !$('debrief').classList.contains('hidden')) {
@@ -205,11 +210,16 @@ function renderTools() {
   const T = TOOL_BY_ID[tool];
   const allowed = T.allowed.map((a) => TARGET_BY_ID[a].lt).join(', ');
   $('toolList').innerHTML =
-    TOOLS.map(
-      (t) => `<button class="tool ${t.id === tool ? 'sel' : ''}" data-tool="${t.id}" title="${t.en}: ${t.purpose}"><kbd>${t.key}</kbd> ${t.lt}</button>`,
-    ).join('') +
+    TOOLS.map((t) => {
+      const onTable = !snap || snap.flags.table.includes(t.id);
+      const box = snap?.phase === 'prep' && t.id !== 'hands' ? `<input type="checkbox" class="tbl" data-tbl="${t.id}" ${onTable ? 'checked' : ''} title="Ant stalo">` : '';
+      return `<div class="toolrow">${box}<button class="tool ${t.id === tool ? 'sel' : ''} ${onTable ? '' : 'off'}" data-tool="${t.id}" title="${t.en}: ${t.purpose}${onTable ? '' : ' (nėra ant stalo)'}"><kbd>${t.key}</kbd> ${t.lt}</button></div>`;
+    }).join('') +
     `<div class="toolinfo"><b>${T.lt}</b> <span class="dim">${T.en}</span><br>${T.purpose}.<br><span class="dim">Laikymas:</span> ${T.grip}.<br><span class="dim">Tinka:</span> ${allowed}.<br><span class="bad">Klaidingai:</span> ${T.misuse}.${T.assist ? `<br><span class="dim">Tarpas – paduoti asistentui:</span> ${T.assist}.` : ''}</div>` +
     `<div class="dim small">Ratukas – pasukti · dešinys klavišas – padėti · Tarpas – paduoti asistentui · X – atsiimti · H – patarimas</div>`;
+  $('toolList').querySelectorAll<HTMLInputElement>('input.tbl').forEach((cb) =>
+    cb.addEventListener('change', () => act({ t: 'table', tool: cb.dataset.tbl as ToolId, on: cb.checked })),
+  );
   $('toolList').querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
     b.addEventListener('click', () => {
       tool = b.dataset.tool as ToolId;
@@ -277,6 +287,7 @@ function renderHud() {
       b('prep:warming', 'Šildymas', f.warming) +
       b('prep:prepWide', 'Paruošti lauką plačiai (smakras–keliai)', f.prepWide === true, f.prepWide === false ? 'disabled' : '') +
       b('prep:prepNarrow', 'Paruošti tik pilvą', f.prepWide === false, f.prepWide === true ? 'disabled' : '') +
+      b('table:set', `Instrumentų stalas: standartinis rinkinys (${f.table.length - 1}/12)`, f.table.length >= 13) +
       `<button data-act="begin" class="primary">Pradėti operaciją</button>`;
   } else if (s.phase === 'op') {
     acts =
@@ -305,6 +316,7 @@ function renderHud() {
       btn.addEventListener('click', () => {
         const [k, arg] = btn.dataset.act!.split(':');
         if (k === 'prep') act({ t: 'prep', id: arg as PrepId });
+        else if (k === 'table') act({ t: 'table', tool: 'set', on: true });
         else if (k === 'decide') act({ t: 'decide', choice: arg as 'definitive' | 'damage' });
         else act({ t: k as 'begin' | 'pause' | 'count' | 'drain' | 'tempClose' | 'hint' } as Action);
       }),

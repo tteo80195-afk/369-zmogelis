@@ -36,6 +36,7 @@ const fails: string[] = [];
 let shot = 0;
 for (const a of acts) {
   if (a.t === 'prep') await page.click(`button[data-act="prep:${a.id}"]`);
+  else if (a.t === 'table') await page.click('button[data-act="table:set"]');
   else if (a.t === 'begin') { await page.click('button[data-act="begin"]'); await page.waitForTimeout(1800); }
   else if (a.t === 'decide') await page.click(`button[data-act="decide:${a.choice}"]`);
   else if (a.t === 'pause' || a.t === 'count' || a.t === 'drain' || a.t === 'tempClose') await page.click(`button[data-act="${a.t}"]`);

@@ -10,6 +10,7 @@ export function correctPlay(secondary: string | null, choice: 'definitive' | 'da
     { t: 'prep', id: 'antibiotic' },
     { t: 'prep', id: 'warming' },
     { t: 'prep', id: 'prepWide' },
+    { t: 'table', tool: 'set', on: true },
     { t: 'begin' },
     { t: 'use', tool: 'scalpel', target: 'skin' },
     { t: 'use', tool: 'scissors', target: 'peritoneum' },

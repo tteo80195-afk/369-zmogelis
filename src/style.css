@@ -78,3 +78,8 @@ a { color: #7fd3ff; }
 #monitor { flex-wrap: nowrap; align-items: center; }
 #vitals { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 canvas.ecg { border-radius: 6px; border: 1px solid #1a3a2a; flex: none; }
+
+.toolrow { display: flex; gap: 4px; align-items: center; }
+.toolrow .tool { flex: 1; }
+.tool.off { opacity: .45; }
+input.tbl { width: 16px; height: 16px; accent-color: #2a9c80; }
