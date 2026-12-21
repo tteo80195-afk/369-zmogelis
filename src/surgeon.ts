@@ -776,6 +776,17 @@ window.addEventListener('resize', () => {
     };
     return { a: toScreen(world.lz0 + 0.005), b: toScreen(world.lz1 - 0.005) };
   },
+  /** Kuris 3D objektas matomas ekrano taške (vaizdo derinimui). */
+  objectAt: (x: number, y: number) => {
+    const rc = new THREE.Raycaster();
+    rc.setFromCamera(new THREE.Vector2((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1), world.camera);
+    const h = rc.intersectObjects(world.scene.children, true).find((i) => i.object.visible && (i.object as THREE.Mesh).isMesh);
+    if (!h) return null;
+    const path: string[] = [];
+    for (let o: THREE.Object3D | null = h.object; o; o = o.parent) path.push(o.name || o.type);
+    const m = (h.object as THREE.Mesh).material as THREE.MeshStandardMaterial;
+    return { path: path.join(' < '), color: m?.color?.getHexString?.(), drape: h.object === (world as unknown as { drape: THREE.Object3D }).drape, point: h.point.toArray().map((v) => +v.toFixed(3)) };
+  },
   /** Kuri struktūra parenkama ekrano taške (testams). */
   pickAt: (x: number, y: number) => world.pick(new THREE.Vector2((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1)),
   markerOf: (id: TargetId) => {

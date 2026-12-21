@@ -32,6 +32,9 @@ export class OperatingScene {
   private torso!: THREE.Mesh;
   private tableTop!: THREE.Mesh;
   private heightGrid: Float32Array | null = null;
+  /** 1 – tinklelio taške yra oda (0 – už kūno ribų). */
+  private skinMask: Uint8Array | null = null;
+  private drapeUnder: THREE.Mesh | null = null;
   private woundShapeKey = '';
   private readonly peritoneum: THREE.Mesh;
   private readonly cavity: THREE.Group;
@@ -439,6 +442,15 @@ export class OperatingScene {
   }
 
   /** Odos paviršiaus aukštis (y) taške x, z. */
+  /** Odos aukštis arba NaN, jei taške odos nėra (apklotui). */
+  skinOrNaN(x: number, z: number): number {
+    const m = this.skinMask;
+    if (!m) return this.heightAt(x, z);
+    const i = Math.round((x - HG_X0) / HG_DX), j = Math.round((z - HG_Z0) / HG_DZ);
+    if (i < 0 || j < 0 || i >= HG_NX || j >= HG_NZ || !m[j * HG_NX + i]) return NaN;
+    return this.heightAt(x, z);
+  }
+
   heightAt(x: number, z: number): number {
     const g = this.heightGrid;
     if (!g) return 0.97 + 0.105 * Math.sqrt(Math.max(0, 1 - (x / 0.18) ** 2));
@@ -459,6 +471,7 @@ export class OperatingScene {
     this.torso.visible = false;
     mesh.updateMatrixWorld(true);
     const grid = new Float32Array(HG_NX * HG_NZ);
+    const mask = new Uint8Array(HG_NX * HG_NZ);
     const rc = new THREE.Raycaster();
     for (let j = 0; j < HG_NZ; j++) {
       for (let i = 0; i < HG_NX; i++) {
@@ -466,9 +479,11 @@ export class OperatingScene {
         rc.set(new THREE.Vector3(x, 2, z), new THREE.Vector3(0, -1, 0));
         const h = rc.intersectObject(mesh, false)[0];
         grid[j * HG_NX + i] = h ? h.point.y : 1.0;
+        mask[j * HG_NX + i] = h ? 1 : 0;
       }
     }
     this.heightGrid = grid;
+    this.skinMask = mask;
     const box = new THREE.Box3().setFromObject(mesh);
     this.tableTop.position.y = box.min.y - 0.03;
     // Pjūvio linija, juosta ir vedamas pjūvis seka odos paviršių visu ilgiu
@@ -1183,8 +1198,9 @@ export class OperatingScene {
   private sternumHalves: THREE.Mesh[] = [];
   private drainTubes: Record<'R' | 'L', THREE.Mesh> | null = null;
   private chestLoading = false;
-  private static readonly CHEST_Z0 = -0.665;
-  private static readonly CHEST_Z1 = -0.445;
+  // Krūtinkaulis: nuo jungo duobės (1 šonkaulio viršus, z ≈ −0,61) iki krūtinkaulio ataugos (pilvo pjūvio pradžia)
+  private static readonly CHEST_Z0 = -0.6;
+  private static readonly CHEST_Z1 = -0.425;
 
   /** Sritis: pilvas (vidurio laparotomija) arba krūtinė (krūtinkaulio perpjovimas). */
   setRegion(r: 'abdomen' | 'chest'): void {
@@ -1194,16 +1210,72 @@ export class OperatingScene {
     this.lz0 = chest ? OperatingScene.CHEST_Z0 : OperatingScene.LINE_Z0;
     this.lz1 = chest ? OperatingScene.CHEST_Z1 : OperatingScene.LINE_Z1;
     this.drape.geometry.dispose();
-    this.drape.geometry = chest ? drapeGeometry(0.17, -0.71, -0.4) : drapeGeometry(0.135, -0.43, -0.01);
+    this.drape.geometry = chest ? drapeGeometry(0.17, -0.63, -0.405, (x, z) => this.skinOrNaN(x, z)) : drapeGeometry(0.135, -0.43, -0.01);
+    // Po pečiais ir kaklu – antras apklotas (pro tarpą tarp odos ir apkloto nesimato stalo)
+    if (!this.drapeUnder) {
+      this.drapeUnder = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.2).rotateX(-Math.PI / 2), this.drape.material as THREE.Material);
+      this.drapeUnder.position.set(0, 0.93, -0.72);
+      this.scene.add(this.drapeUnder);
+    }
+    this.drapeUnder.visible = chest;
+    this.retractor.visible = false;
+    if (this.sternRetractor) this.sternRetractor.visible = false;
     // Su lauku susiję daiktai perkeliami į naujos srities centrą
     const dz = (this.lz0 + this.lz1) / 2 - (OperatingScene.LINE_Z0 + OperatingScene.LINE_Z1) / 2;
-    this.retractor.position.z = dz;
-    this.retractor.scale.set(chest ? 0.55 : 1, 1, chest ? 0.7 : 1);
+    this.retractor.position.z = chest ? 0 : dz;
     this.staples.position.z = dz;
     this.npwt.position.z = -0.22 + dz;
     if (this.cutFitted) this.fitIncisionToSkin();
     this.woundShapeKey = '';
     if (this.chestRig) this.chestRig.visible = false;
+  }
+
+  /** Krūtinkaulio pusė: 9 mm pločio, 12 mm storio juosta, einanti odos lenkimu (žemiau odos 4 mm). */
+  private sternumGeometry(z0: number, z1: number): THREE.BufferGeometry {
+    const N = 16, W = 0.009, T = 0.012;
+    const pos: number[] = [], idx: number[] = [];
+    for (let i = 0; i <= N; i++) {
+      const z = z0 + ((z1 - z0) * i) / N;
+      const y = this.heightAt(0, z) - 0.004;
+      for (const [x, yy] of [[-W, y], [W, y], [W, y - T], [-W, y - T]] as const) pos.push(x, yy, z);
+    }
+    for (let i = 0; i < N; i++) for (let k = 0; k < 4; k++) {
+      const a = i * 4 + k, b = i * 4 + ((k + 1) % 4), c = a + 4, d = b + 4;
+      idx.push(a, c, b, b, c, d);
+    }
+    const last = N * 4;
+    idx.push(0, 1, 2, 0, 2, 3, last, last + 2, last + 1, last, last + 3, last + 2);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  }
+
+  /** Krūtinkaulio skėtiklis (Finochietto tipo): dvi mentės už krūtinkaulio kraštų ir dantytas skersinis žaizdos apačioje. */
+  private sternRetractor: THREE.Group | null = null;
+  private buildSternRetractor(): THREE.Group {
+    const steel = new THREE.MeshPhysicalMaterial({ color: 0xb8c0c8, metalness: 0.9, roughness: 0.25 });
+    const g = new THREE.Group();
+    const zc = (OperatingScene.CHEST_Z0 + OperatingScene.CHEST_Z1) / 2, len = 0.09;
+    const y = this.heightAt(0, zc);
+    const zBar = OperatingScene.CHEST_Z0 - 0.004;
+    const yBar = this.heightAt(0, zBar) + 0.012;
+    for (const sx of [-1, 1]) {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.035, len), steel);
+      blade.position.set(sx * 0.058, y - 0.012, zc);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.005, zc - len / 2 - zBar), steel);
+      arm.position.set(sx * 0.06, yBar, (zc - len / 2 + zBar) / 2);
+      g.add(blade, arm);
+    }
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.006, 0.01), steel);
+    bar.position.set(0.025, yBar, zBar);
+    const crank = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.035, 8), steel);
+    crank.position.set(0.1, yBar + 0.015, zBar);
+    g.add(bar, crank);
+    g.visible = false;
+    this.scene.add(g);
+    return g;
   }
 
   /** Įkelia krūtinės organus (BodyParts3D, CC BY 4.0) ir sukuria krūtinkaulį, širdiplėvę, dreno vietas. */
@@ -1215,8 +1287,8 @@ export class OperatingScene {
     rig.name = 'chestRig';
     const MAT: Record<string, { id: TargetId | null; color: number; rough: number; opacity?: number; cut?: boolean }> = {
       heart: { id: 'heart', color: 0x8a2420, rough: 0.3 },
-      lungR: { id: 'lungR', color: 0xd99a9a, rough: 0.55, opacity: 0.92 },
-      lungL: { id: 'lungL', color: 0xd99a9a, rough: 0.55, opacity: 0.92 },
+      lungR: { id: 'lungR', color: 0xc76f6c, rough: 0.6 },
+      lungL: { id: 'lungL', color: 0xc76f6c, rough: 0.6 },
       ribs: { id: null, color: 0xe6dcc6, rough: 0.6, cut: true },
       aortaT: { id: 'aortaT', color: 0xd88a80, rough: 0.35 },
       pulmTrunk: { id: 'pulmTrunk', color: 0x6a4a8a, rough: 0.35 },
@@ -1257,9 +1329,8 @@ export class OperatingScene {
     }
     // Krūtinkaulis: dvi pusės, perpjovus išskėčiamos
     for (const sx of [-1, 1]) {
-      const z0 = OperatingScene.CHEST_Z0 - 0.02, z1 = OperatingScene.CHEST_Z1 + 0.02;
-      const half = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.012, z1 - z0), new THREE.MeshPhysicalMaterial({ color: 0xeadfc8, roughness: 0.5 }));
-      half.position.set(sx * 0.009, this.heightAt(0, (z0 + z1) / 2) - 0.014, (z0 + z1) / 2);
+      const z0 = OperatingScene.CHEST_Z0 + 0.005, z1 = OperatingScene.CHEST_Z1;
+      const half = new THREE.Mesh(this.sternumGeometry(z0, z1), new THREE.MeshPhysicalMaterial({ color: 0xd9c9a8, roughness: 0.55 }));
       half.userData.sx = sx;
       rig.add(half);
       this.addTarget(half, 'sternum', false);
@@ -1272,11 +1343,13 @@ export class OperatingScene {
     this.addTarget(hit, 'chest', false);
     this.scene.add(rig);
     this.chestRig = rig;
+    this.sternRetractor = this.buildSternRetractor();
     // Paspaudimo zonos: matomos vietos atvertoje krūtinėje (tik atvėrus) ir krūtinkaulis (įpjovus odą)
     const openZones = new THREE.Group();
     openZones.name = 'chestOpenZones';
     rig.add(openZones);
     this.chestParts.set('openZones', openZones);
+    rig.updateMatrixWorld(true); // širdiplėvės padėtis ir mastelis turi būti pritaikyti prieš spindulį
     const zoneAt = (id: TargetId, x: number, z: number) => {
       const objs = (this.byId.get(id) ?? []).filter((o) => o.name);
       this.ray.set(new THREE.Vector3(x, 2, z), new THREE.Vector3(0, -1, 0));
@@ -1297,6 +1370,13 @@ export class OperatingScene {
     zoneAt('pulmTrunk', 0.02, -0.56);
     zoneAt('svc', -0.02, -0.6);
     zoneAt('ita', -0.03, -0.62);
+    // Krūtinės ertmė (skėtikliui, koaguliatoriui, siurbtukui): apatinis dešinysis žaizdos kampas, toliau nuo širdies
+    {
+      this.ray.set(new THREE.Vector3(-0.045, 2, -0.455), new THREE.Vector3(0, -1, 0));
+      const objs = ['lungR', 'heart', 'ribs'].map((n) => this.chestParts.get(n)).filter((o): o is THREE.Object3D => !!o);
+      const h = this.ray.intersectObjects(objs, true)[0];
+      this.addZone('chest', h ? h.point.clone() : new THREE.Vector3(-0.045, 0.99, -0.455), openZones);
+    }
     // Pleuros dreno vietos: 5 tarpšonkaulis, šonuose (matomos ir neatvėrus krūtinės)
     const drainParent = new THREE.Group();
     this.scene.add(drainParent);
@@ -1364,9 +1444,11 @@ export class OperatingScene {
     // Krūtinkaulis: perpjovus ir įstačius skėtiklį – pusės išskečiamos
     for (const h of this.sternumHalves) {
       h.visible = !!f?.incision && !(f?.skinClosed);
-      const spread = open && f?.retractor ? 0.045 : open ? 0.006 : 0;
+      const spread = open && f?.retractor ? 0.045 : open ? 0.004 : 0;
       h.position.x = (h.userData.sx as number) * (0.009 + spread);
     }
+    this.retractor.visible = false;
+    if (this.sternRetractor) this.sternRetractor.visible = open && !!f?.retractor && !closed;
     if (this.drainTubes) {
       this.drainTubes.R.visible = !!C?.drains.R;
       this.drainTubes.L.visible = !!C?.drains.L;
@@ -1571,7 +1653,7 @@ export class OperatingScene {
     this.knifeFix.visible = !!f?.knifeFixed && !f?.knifeOut;
     for (const [id, m] of this.packs) m.visible = !!f?.packed.includes(id);
     this.liverPacks.visible = !!f?.liverPacked;
-    this.retractor.visible = !!f?.retractor && !closedDef && !f?.tempClosed;
+    this.retractor.visible = this.region !== 'chest' && !!f?.retractor && !closedDef && !f?.tempClosed;
     this.pringleClamp.visible = !!f?.pringle;
     this.hands.visible = !!f?.handCompression && this.cavity.visible;
     this.liverSoft?.setCompression(!!f?.handCompression && !!f?.peritoneumOpen && !f.sutured);
@@ -1707,7 +1789,7 @@ const CAM_CLOSE = { pos: new THREE.Vector3(0, 1.62, 0.42), look: new THREE.Vecto
 /** Blužnies atvejis: žiūrima į kairįjį viršutinį kvadrantą. */
 const CAM_CLOSE_SPLEEN = { pos: new THREE.Vector3(0.03, 1.6, 0.36), look: new THREE.Vector3(0.04, 1.0, -0.28) };
 /** Krūtinė: žiūrima į krūtinkaulį ir abi dreno vietas. */
-const CAM_CLOSE_CHEST = { pos: new THREE.Vector3(0, 1.5, -0.12), look: new THREE.Vector3(0, 1.0, -0.55) };
+const CAM_CLOSE_CHEST = { pos: new THREE.Vector3(0.015, 1.42, -0.36), look: new THREE.Vector3(0.015, 0.98, -0.5) };
 
 function isVisible(o: THREE.Object3D): boolean {
   let c: THREE.Object3D | null = o;
@@ -1719,19 +1801,35 @@ function isVisible(o: THREE.Object3D): boolean {
 }
 
 /** Apklotas su stačiakampe anga (x ±hx, z nuo z0 iki z1); prie angos nusileidžia po oda. */
-function drapeGeometry(HX: number, HZ0: number, HZ1: number): THREE.BufferGeometry {
+function drapeGeometry(HX: number, HZ0: number, HZ1: number, skinRaw?: (x: number, z: number) => number): THREE.BufferGeometry {
+  // Kur odos nėra (už pečių), apklotas guli ant stalo ir anga ten nedaroma
+  const skinH = skinRaw ? (x: number, z: number) => { const h = skinRaw(x, z); return Number.isNaN(h) ? 0.82 : h; } : undefined;
+  const hasSkin = (x: number, z: number) => !skinRaw || !Number.isNaN(skinRaw(x, z));
   const sheetGeo = new THREE.PlaneGeometry(1.5, 2.2, 75, 110);
   sheetGeo.rotateX(-Math.PI / 2);
   sheetGeo.translate(0, 0, -0.15);
   const sp = sheetGeo.getAttribute('position') as THREE.BufferAttribute;
-  const inHole = (x: number, z: number) => Math.abs(x) < HX && z > HZ0 && z < HZ1;
+  // Krūtinės lauke anga siaurėja link kaklo (pečių linija), kad neliktų tarpo virš pečių
+  const hx = (z: number) => (skinH && z < HZ0 + 0.045 ? HX - (HZ0 + 0.045 - z) * 2.4 : HX);
+  const inHole = (x: number, z: number) => Math.abs(x) < hx(z) && z > HZ0 && z < HZ1 && hasSkin(x, z);
   for (let i = 0; i < sp.count; i++) {
     const x = sp.getX(i), z = sp.getZ(i);
-    const dx = Math.max(0, Math.abs(x) - HX), dz = Math.max(0, HZ0 - z, z - HZ1);
+    const dx = Math.max(0, Math.abs(x) - hx(Math.max(HZ0, Math.min(HZ1, z)))), dz = Math.max(0, HZ0 - z, z - HZ1);
     const d = Math.hypot(dx, dz);
     // Kojų pusėje (arčiau kameros) apklotas žemesnis, kad neuždengtų žaizdos apačios
     const top = z > HZ1 ? 1.07 : 1.135;
-    const y = d < 0.025 ? 1.0 + (d / 0.025) * (top - 1.0) : top - Math.min(0.27, (d - 0.025) ** 2 * 1.6 + (d - 0.025) * 0.15);
+    // Apklotas guli tiesiai ant odos (už kūno ribų – ant stalo)
+    const base = skinH ? Math.max(0.82, skinH(x, z) + 0.002) : 1.0;
+    let y = d < 0.025 ? base + (d / 0.025) * (top - base) : top - Math.min(0.27, (d - 0.025) ** 2 * 1.6 + (d - 0.025) * 0.15);
+    // Apklotas guli ant kūno: oda niekur nepralenda pro jį (krūtinės lauke – pilvas ir kaklas po apklotu)
+    // Galvos pusėje (krūtinės lauke) apklotas lygus – ant anestezijos lanko, be raukšlių
+    if (skinH && z <= HZ0 + 0.06) {
+      // guli ant kaklo ir pečių (po juo nesimato stalo), toliau pakyla iki anestezijos lanko
+      const low = Math.max(0.82, skinH(x, z) + 0.012);
+      const t = Math.min(1, Math.max(0, (d - 0.06) / 0.12));
+      y = low + t * t * (3 - 2 * t) * Math.max(0, 1.1 - low);
+    }
+    if (skinH && d >= 0.012 && Math.abs(x) < 0.22 && z > HZ0) y = Math.max(y, Math.max(0.985, skinH(x, z)) + 0.012 + Math.min(0.02, d * 0.3));
     sp.setY(i, y);
   }
   const idx = sheetGeo.getIndex()!;
