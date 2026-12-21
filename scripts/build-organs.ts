@@ -122,6 +122,14 @@ for (const [name, g] of Object.entries(GROUPS)) {
     .setIndices(doc.createAccessor().setType('SCALAR').setArray(res.idx).setBuffer(buffer));
   const mesh = doc.createMesh(name).addPrimitive(prim);
   scene.addChild(doc.createNode(name).setMesh(mesh));
+  // Supaprastintas lygis (LOD1, ~25 % trikampių) toliau esančiai kamerai
+  const [l1] = MeshoptSimplifier.simplifySloppy(res.idx, res.pos, 3, null, 0, Math.max(300, Math.floor(res.idx.length / 4 / 3) * 3), 0.02);
+  const r1 = compact(res.pos, l1);
+  const prim1 = doc
+    .createPrimitive()
+    .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(r1.pos).setBuffer(buffer))
+    .setIndices(doc.createAccessor().setType('SCALAR').setArray(r1.idx).setBuffer(buffer));
+  scene.addChild(doc.createNode(`${name}__lod1`).setMesh(doc.createMesh(`${name}__lod1`).addPrimitive(prim1)));
 }
 doc.getRoot().getAsset().copyright = 'BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International';
 mkdirSync('public/models', { recursive: true });

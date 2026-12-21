@@ -64,6 +64,8 @@ export class OperatingScene {
   private assistantModel: THREE.Group | null = null;
   private assistantId: ToolId | null = null;
   private readonly instrumentCache = new Map<ToolId, THREE.Group>();
+  private readonly heldCache = new Map<ToolId, THREE.Group>();
+  private readonly assistCache = new Map<ToolId, THREE.Group>();
   private readonly camLook = CAM_WIDE.look.clone();
 
   constructor(aspect: number) {
@@ -343,6 +345,23 @@ export class OperatingScene {
     this.applySnapshot(null);
   }
 
+  /** Kokybės lygis: šešėliai ir aplinkos atspindžiai. */
+  setQuality(q: 'low' | 'medium' | 'high'): void {
+    this.scene.traverse((o) => {
+      const l = o as THREE.SpotLight;
+      if (l.isSpotLight) {
+        l.castShadow = q !== 'low';
+        const size = q === 'high' ? 2048 : 1024;
+        if (l.shadow.mapSize.x !== size) {
+          l.shadow.mapSize.set(size, size);
+          l.shadow.map?.dispose();
+          l.shadow.map = null;
+        }
+      }
+    });
+    this.scene.environmentIntensity = q === 'low' ? 0.25 : 0.35;
+  }
+
   /** Nerūdijančio plieno atspindžiai iš paruošto aplinkos žemėlapio. */
   initEnvironment(renderer: THREE.WebGLRenderer): void {
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -381,17 +400,44 @@ export class OperatingScene {
       const m = o as THREE.Mesh;
       if (m.isMesh) meshes.push(m);
     });
+    const lod1 = new Map<string, THREE.Mesh>();
+    for (const m of meshes) {
+      const n = m.name || m.parent?.name || '';
+      if (n.includes('__lod1')) lod1.set(n.replace(/__lod1.*$/, ''), m);
+    }
     for (const m of meshes) {
       const name = (m.name || m.parent?.name || '').replace(/_\d+$/, '');
+      if (name.includes('__lod1')) continue;
       const info = MAP[name] ?? MAP[m.parent?.name ?? ''];
       if (!info) continue;
-      const geo = m.geometry;
-      geo.computeVertexNormals();
-      addTriplanarUv(geo, 9);
+      const mat = tissue(TISSUE[info.mat]);
+      const prep = (geo: THREE.BufferGeometry) => {
+        geo.computeVertexNormals();
+        addTriplanarUv(geo, 9);
+        return geo;
+      };
+      const geo = prep(m.geometry);
       tris += (geo.index?.count ?? 0) / 3;
-      const mesh = new THREE.Mesh(geo, tissue(TISSUE[info.mat]));
-      mesh.name = name;
-      this.cavityTarget(mesh, info.id);
+      // LOD atstumas skaičiuojamas nuo organo centro
+      geo.computeBoundingBox();
+      const center = geo.boundingBox!.getCenter(new THREE.Vector3());
+      geo.translate(-center.x, -center.y, -center.z);
+      // LOD: arti – pilnas tinklelis, toliau (plati kamera) – ~25 % trikampių
+      const lod = new THREE.LOD();
+      lod.name = name;
+      const hi = new THREE.Mesh(geo, mat);
+      hi.castShadow = hi.receiveShadow = true;
+      lod.addLevel(hi, 0);
+      const low = lod1.get(name);
+      lod.position.copy(center);
+      if (low) {
+        const lg = prep(low.geometry);
+        lg.translate(-center.x, -center.y, -center.z);
+        const lo = new THREE.Mesh(lg, mat);
+        lo.castShadow = lo.receiveShadow = true;
+        lod.addLevel(lo, 1.0);
+      }
+      this.cavityTarget(lod, info.id);
       replaced.add(info.id);
     }
     // Senos formos tampa nematomomis zonomis
@@ -445,7 +491,8 @@ export class OperatingScene {
     if (this.heldId === id) return;
     if (this.held) this.scene.remove(this.held);
     this.heldId = id;
-    this.held = this.instrument(id).clone();
+    this.held = this.heldCache.get(id) ?? this.instrument(id).clone();
+    this.heldCache.set(id, this.held);
     this.held.scale.setScalar(id === 'retractor' ? 1 : 1.25);
     this.scene.add(this.held);
   }
@@ -466,7 +513,8 @@ export class OperatingScene {
     this.assistantModel = null;
     this.assistantId = id;
     if (!id) return;
-    const m = this.instrument(id).clone();
+    const m = this.assistCache.get(id) ?? this.instrument(id).clone();
+    this.assistCache.set(id, m);
     m.scale.setScalar(1.25);
     if (id === 'suction') {
       m.position.set(0.09, 1.04, -0.18);
@@ -573,7 +621,8 @@ export class OperatingScene {
       this.heldPos.lerp(this.heldGoal, 1 - Math.exp(-dt * 18));
       this.dip = Math.max(0, this.dip - dt * 4);
       const lift = 0.004 + Math.sin(this.dip * Math.PI) * -0.003 + (1 - this.dip) * 0.0;
-      this.held.position.copy(this.heldPos).add(new THREE.Vector3(0, lift, 0));
+      this.held.position.copy(this.heldPos);
+      this.held.position.y += lift;
       // Instrumentas pakreiptas į žiūrovą, sukamas ratuku
       this.held.rotation.set(-0.55, this.heldRot, 0.25);
     }

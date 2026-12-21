@@ -11,25 +11,35 @@ import { HudStats } from './perf/HudStats';
 import { OperatingScene } from './scene/OperatingScene';
 import { renderDebrief } from './ui/debrief';
 import { Sound } from './ui/audio';
+import { DynamicResolution, QUALITY, type QualityLevel } from './perf/Quality';
+import { setTextureSize } from './scene/textures';
 
 const C = liver as unknown as CaseData;
 document.title = GAME_NAME;
 
 // ---------- Vaizdas ----------
 const app = document.getElementById('app')!;
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const params0 = new URLSearchParams(location.search);
+let quality: QualityLevel = (params0.get('q') as QualityLevel) || (localStorage.getItem('quality') as QualityLevel) || 'medium';
+if (!QUALITY[quality]) quality = 'medium';
+setTextureSize(QUALITY[quality].textureSize);
+const renderer = new THREE.WebGLRenderer({ antialias: quality !== 'low', powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = QUALITY[quality].shadows;
 renderer.localClippingEnabled = true;
 renderer.toneMappingExposure = 0.9;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = QUALITY[quality].shadowType;
+const dynRes = new DynamicResolution(renderer, QUALITY[quality].maxPixelRatio);
+dynRes.setMax(QUALITY[quality].maxPixelRatio);
+const autoRes = new URLSearchParams(location.search).get('autores') !== '0';
 app.appendChild(renderer.domElement);
 
 const world = new OperatingScene(window.innerWidth / window.innerHeight);
 world.initEnvironment(renderer);
+world.setQuality(quality);
 world
   .loadOrgans(`${import.meta.env.BASE_URL}models/abdomen.glb`)
   .then((t) => console.info(`Organų modeliai įkelti: ${t} trikampių`))
@@ -102,6 +112,7 @@ function renderStart() {
     <label><input type="radio" name="real" value="clinical" checked> Klinikinis realizmas</label>
     <label><input type="radio" name="real" value="gentle"> Švelnus (mažiau kraujo)</label>
     <label><input type="checkbox" id="mute"> Be garso</label>
+    <label>Grafikos kokybė: <select id="quality"><option value="low">Žema (integruota plokštė)</option><option value="medium">Vidutinė</option><option value="high">Aukšta</option></select></label>
     <div class="row">
       <input id="pname" placeholder="Jūsų vardas" maxlength="20" value="${localStorage.getItem('pname') ?? ''}">
     </div>
@@ -115,10 +126,19 @@ function renderStart() {
     gentle = (document.querySelector('input[name=real]:checked') as HTMLInputElement).value === 'gentle';
     world.setGentle(gentle);
     sound.muted = ($('mute') as HTMLInputElement).checked;
+    const q = ($('quality') as HTMLSelectElement).value as QualityLevel;
+    if (q !== quality) {
+      localStorage.setItem('quality', q);
+      const u = new URL(location.href);
+      u.searchParams.set('q', q);
+      location.href = u.toString();
+      throw new Error('reload');
+    }
     const name = ($('pname') as HTMLInputElement).value.trim() || 'Chirurgas';
     localStorage.setItem('pname', name);
     return name;
   };
+  ($('quality') as HTMLSelectElement).value = quality;
   $('solo')?.addEventListener('click', () => {
     readOpts();
     startSolo();
@@ -389,6 +409,7 @@ window.addEventListener('resize', () => {
 
 // Testams ir matavimams
 (window as unknown as Record<string, unknown>).__perf = stats;
+(window as unknown as Record<string, unknown>).__quality = () => ({ quality, pixelRatio: dynRes.current(), info: { ...renderer.info.memory } });
 (window as unknown as Record<string, unknown>).__game = {
   act: (a: Action) => client?.send(a),
   snap: () => snap,
@@ -403,11 +424,12 @@ window.addEventListener('resize', () => {
 let prev = performance.now();
 renderer.setAnimationLoop(() => {
   const now = performance.now();
+  if (autoRes) dynRes.frame(now - prev);
   world.update(Math.min(0.1, (now - prev) / 1000));
   if (snap) sound.monitor(now / 1000, snap.vitals.hr, snap.vitals.spo2, snap.phase !== 'ended' || !snap.vitals.dead);
   prev = now;
   renderer.render(world.scene, world.camera);
-  stats.tick(renderer, `${GAME_NAME} ${VERSION}`);
+  stats.tick(renderer, `Kokybė ${quality} · raiška ×${dynRes.current().toFixed(2)}`);
 });
 
 renderStart();
