@@ -98,7 +98,8 @@
       "text": "Tik žaidime! Ant draugo nebandyk. Palenk į priekį ir iki 5 kartų smūgiuok delnu tarp menčių.",
       "sources": [
         "erc-fa-2025"
-      ]
+      ],
+      "call112": true
     }
   ],
   "sources": [

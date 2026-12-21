@@ -1,44 +1,130 @@
 {
-  "id": "vaikai-01-nudegimas", "audience": "vaikams", "n": 1,
+  "id": "vaikai-01-nudegimas",
+  "audience": "vaikams",
+  "n": 1,
   "title": "Nudegė ranką",
   "intro": "Draugas palietė karštą puodą. Ranka parausta. Labai skauda.",
   "art": "burn",
   "call112": "none",
   "moreHelp": "Jei nudegimas didelis, ant veido arba atsirado pūslių – suaugęs turi kreiptis į gydytoją.",
-  "declinePerS": 0.25, "harmHit": 20,
+  "declinePerS": 0.25,
+  "harmHit": 20,
   "actions": [
-    { "id": "butter", "text": "Patepti sviestu ar grietine", "harmful": true,
-      "consequence": "Riebalai uždaro šilumą odoje. Nudegimas skauda ilgiau ir sunkiau gyja.",
-      "reason": "Riebalai neleidžia odai atvėsti.",
+    {
+      "id": "butter",
+      "text": "Patepti sviestu, grietine ar dantų pasta",
+      "harmful": true,
+      "consequence": "Tepalas uždaro šilumą odoje. Nudegimas skauda ilgiau ir sunkiau gyja.",
+      "reason": "Ant nudegimo nieko netepama: nei sviesto, nei dantų pastos.",
       "alternative": "Laikyk ranką po vėsiu tekančiu vandeniu 20 minučių.",
-      "lesson": "tepti nudegimo sviestu ar grietine",
-      "sources": ["nwc-mistakes", "stjohn-myths", "nhs-burns"] },
-    { "id": "blister", "text": "Pradurti pūslę", "harmful": true,
+      "lesson": "tepti nudegimo sviestu ar dantų pasta",
+      "sources": [
+        "schn-burns",
+        "rch-burns",
+        "nhs-burns",
+        "stjohn-myths"
+      ]
+    },
+    {
+      "id": "blister",
+      "text": "Pradurti pūslę",
+      "harmful": true,
       "consequence": "Atsiveria žaizdelė, kuri gyja ilgiau.",
       "reason": "Pūslių pradurti negalima – taip sako gydytojų patarimai.",
       "alternative": "Pūslę palik ramybėje ir parodyk suaugusiajam.",
       "lesson": "durti pūslių",
-      "sources": ["nhs-burns"] },
-    { "id": "peel", "text": "Nuplėšti prie rankos prilipusią rankovę", "harmful": true,
+      "sources": [
+        "nhs-burns"
+      ]
+    },
+    {
+      "id": "peel",
+      "text": "Nuplėšti prie rankos prilipusią rankovę",
+      "harmful": true,
       "consequence": "Kartu su audiniu gali nusiplėšti ir nudegusi oda.",
       "reason": "Prilipusio audinio nuimti negalima.",
       "alternative": "Nuimk tik tai, kas neprilipę, pavyzdžiui, laikrodį. Prilipusį palik.",
       "lesson": "plėšti prilipusių drabužių",
-      "sources": ["nhs-burns"] },
-    { "id": "ice", "text": "Uždėti ledo gabalą", "harmful": true,
-      "consequence": "Ledas gali dar labiau pažeisti odą.",
-      "reason": "Vėsinama vėsiu vandeniu, ne ledu.",
-      "alternative": "Vėsink tekančiu vandeniu.",
+      "sources": [
+        "nhs-burns"
+      ]
+    },
+    {
+      "id": "ice",
+      "text": "Uždėti ledo gabalą",
+      "harmful": true,
+      "consequence": "Ledas per šaltas – jis gali dar labiau pažeisti odą.",
+      "reason": "Vaikų ligoninių patarimai: ant nudegimo niekada nedėti ledo ir ledinio vandens.",
+      "alternative": "Vėsink vėsiu tekančiu vandeniu 20 minučių.",
       "lesson": "dėti ledo ant nudegimo",
-      "sources": [], "needs_review": true },
-    { "id": "water", "text": "Laikyti ranką po vėsiu tekančiu vandeniu", "harmful": false, "sources": ["nhs-burns", "stjohn-myths"] },
-    { "id": "adult", "text": "Pašaukti suaugusįjį", "harmful": false, "sources": ["erc-lay-2025"] }
+      "sources": [
+        "schn-burns",
+        "rch-burns"
+      ]
+    },
+    {
+      "id": "water",
+      "text": "Laikyti ranką po vėsiu tekančiu vandeniu",
+      "harmful": false,
+      "sources": [
+        "nhs-burns",
+        "schn-burns",
+        "rch-burns"
+      ]
+    },
+    {
+      "id": "adult",
+      "text": "Pašaukti suaugusįjį",
+      "harmful": false,
+      "sources": [
+        "erc-lay-2025"
+      ]
+    }
   ],
   "tasks": [
-    { "id": "safe", "kind": "tap", "choice": "Patraukti draugą nuo karštos viryklės", "text": "Ar saugu? Pirma pasitraukite nuo karšto puodo.", "sources": ["erc-lay-2025"] },
-    { "id": "call", "kind": "tap", "choice": "Pašaukti suaugusįjį", "text": "Šauk garsiai: „Reikia pagalbos!“", "sources": ["erc-lay-2025"] },
-    { "id": "cool", "kind": "hold", "minutes": 20, "choice": "Laikyti ranką po vėsiu tekančiu vandeniu", "text": "Laikyk ranką po vandeniu 20 minučių. Žaidime 1 sekundė = 1 minutė. Nepaleisk!", "sources": ["nhs-burns", "stjohn-myths"] },
-    { "id": "jewel", "kind": "tap", "choice": "Nuimti laikrodį šalia nudegimo", "text": "Nuimk laikrodį, kol ranka neištino. Prilipusio nieko nenuimk.", "sources": ["nhs-burns"] }
+    {
+      "id": "safe",
+      "kind": "tap",
+      "choice": "Patraukti draugą nuo karštos viryklės",
+      "text": "Ar saugu? Pirma pasitraukite nuo karšto puodo.",
+      "sources": [
+        "erc-lay-2025"
+      ]
+    },
+    {
+      "id": "call",
+      "kind": "tap",
+      "choice": "Pašaukti suaugusįjį",
+      "text": "Šauk garsiai: „Reikia pagalbos!“",
+      "sources": [
+        "erc-lay-2025"
+      ]
+    },
+    {
+      "id": "cool",
+      "kind": "hold",
+      "minutes": 20,
+      "choice": "Laikyti ranką po vėsiu tekančiu vandeniu",
+      "text": "Laikyk ranką po vandeniu 20 minučių. Žaidime 1 sekundė = 1 minutė. Nepaleisk!",
+      "sources": [
+        "nhs-burns",
+        "stjohn-myths"
+      ]
+    },
+    {
+      "id": "jewel",
+      "kind": "tap",
+      "choice": "Nuimti laikrodį šalia nudegimo",
+      "text": "Nuimk laikrodį, kol ranka neištino. Prilipusio nieko nenuimk.",
+      "sources": [
+        "nhs-burns"
+      ]
+    }
   ],
-  "sources": ["nhs-burns", "stjohn-myths", "nwc-mistakes", "erc-lay-2025"]
+  "sources": [
+    "nhs-burns",
+    "stjohn-myths",
+    "nwc-mistakes",
+    "erc-lay-2025"
+  ]
 }

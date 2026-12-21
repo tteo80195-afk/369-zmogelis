@@ -38,5 +38,13 @@
   "nhs-stroke": {
     "title": "NHS: insulto požymiai (FAST)",
     "url": "https://www.nhs.uk/conditions/stroke/symptoms/"
+  },
+  "schn-burns": {
+    "title": "Sydney Children's Hospitals Network: First aid for burns",
+    "url": "https://www.schn.health.nsw.gov.au/kids-health-hub/safety-and-injury-prevention/burns-and-fire/first-aid-burns"
+  },
+  "rch-burns": {
+    "title": "The Royal Children's Hospital Melbourne: Burns – prevention and first aid",
+    "url": "https://www.rch.org.au/kidsinfo/fact_sheets/Burns_prevention_and_first_aid/"
   }
 }

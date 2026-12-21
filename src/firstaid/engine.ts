@@ -123,5 +123,24 @@ export function validateSituation(s: FaSituation, knownSources: Set<string>): st
     for (const src of t.sources) if (!knownSources.has(src)) e.push(`${s.id}/${t.id}: nežinomas šaltinis ${src}`);
   }
   if (s.tasks.length === 0) e.push(`${s.id}: nėra teisingų veiksmų`);
+  for (const v of s.variants ?? []) {
+    if (v.sources.length === 0) e.push(`${s.id}/${v.id}: variantas be šaltinio`);
+    for (const src of v.sources) if (!knownSources.has(src)) e.push(`${s.id}/${v.id}: nežinomas šaltinis ${src}`);
+  }
   return e;
+}
+
+/** Parenka atsitiktinį variantą (jei yra): įžanga ir 112 taisyklė. */
+export function applyVariant(s: FaSituation, rnd: number): FaSituation & { variant?: string } {
+  if (!s.variants?.length) return s;
+  const v = s.variants[Math.min(s.variants.length - 1, Math.floor(rnd * s.variants.length))]!;
+  return { ...s, intro: v.intro, call112: v.call112, variant: v.id };
+}
+
+/** Ar dabar reikia pirma paskambinti 112, kol neatsivers kitas veiksmas. */
+export function needs112Gate(s: FaSituation, taskIdx: number, called: boolean, kids: boolean): boolean {
+  if (called) return false;
+  if (s.tasks[taskIdx]?.call112) return true;
+  // Vaikams pirmas žingsnis – pašaukti suaugusįjį, todėl 112 reikalaujama nuo antro
+  return s.call112 === 'immediate' && (!kids || taskIdx >= 1);
 }

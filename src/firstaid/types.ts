@@ -40,8 +40,18 @@ export interface FaTask {
   /** watch: kiek sekundžių trunka įvykis ir riba (pvz., traukuliai > 5 min.). */
   lastsMin?: number;
   limitMin?: number;
+  /** Šiame žingsnyje iškart rodomas ir reikalaujamas 112 (pvz., užspringęs nebegali kosėti). */
+  call112?: boolean;
   sources: string[];
   needs_review?: boolean;
+}
+
+/** Atsitiktinis situacijos variantas (pvz., ar traukuliai pirmą kartą). */
+export interface FaVariant {
+  id: string;
+  intro: string;
+  call112: 'immediate' | 'when-worse' | 'none';
+  sources: string[];
 }
 
 export interface FaSituation {
@@ -67,6 +77,8 @@ export interface FaSituation {
   actions: FaAction[];
   /** Teisingi veiksmai eilės tvarka (atliekami ranka). */
   tasks: FaTask[];
+  /** Atsitiktiniai variantai: pakeičia įžangą ir 112 taisyklę. */
+  variants?: FaVariant[];
   sources: string[];
 }
 

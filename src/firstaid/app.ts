@@ -2,7 +2,7 @@ import './firstaid.css';
 import sourcesJson from './sources.json';
 import { WARNING, WARNING_CHILD } from '../warning';
 import { art, type ArtState } from './art';
-import { dueItems, judgeStop, scheduleHit, scheduleMiss, scoreSituation, visibleActions, type ReviewItem, type FaScore } from './engine';
+import { applyVariant, dueItems, judgeStop, needs112Gate, scheduleHit, scheduleMiss, scoreSituation, visibleActions, type ReviewItem, type FaScore } from './engine';
 import type { Audience, FaAction, FaSituation, FaSource, FaTask } from './types';
 
 const SOURCES = sourcesJson as Record<string, FaSource>;
@@ -171,8 +171,9 @@ function hud(): string {
   </div>`;
 }
 
-function play(s: FaSituation) {
+function play(s0: FaSituation) {
   clearTimers();
+  const s = applyVariant(s0, Math.random());
   run = {
     s, actions: visibleActions(s), cond: 80, harmfulChosen: 0, quality: [], stopMarked: new Set(), called112: false,
     callShown: s.call112 === 'immediate', startedAt: performance.now(), timeUsed: 0, taskIdx: 0, missedLessons: new Set(),
@@ -252,6 +253,7 @@ function wireHud() {
     run.called112 = true;
     toast(kids ? 'Suaugęs skambina 112. Tu padedi toliau.' : '112: garsiakalbis įjungtas, dispečeris klauso. Dirbkite toliau.');
     renderHudOnly();
+    if (root.querySelector('#callGate')) choose();
   });
 }
 
@@ -332,6 +334,18 @@ function choose() {
   const r = run!;
   if (r.taskIdx >= r.s.tasks.length) return end();
   const task = r.s.tasks[r.taskIdx]!;
+  if (needs112Gate(r.s, r.taskIdx, r.called112, kids)) {
+    // Gyvybei pavojinga: kitas veiksmas neatsiveria, kol nepaskambinta 112 (taškų už tai neduodama)
+    if (!r.callShown) {
+      r.callShown = true;
+      renderHudOnly();
+    }
+    const msg = task.call112
+      ? kids ? 'Draugas nebegali kosėti! Tuo pat metu suaugęs turi skambinti 112. Spausk viršuje esantį mygtuką.' : 'Būklė pavojinga gyvybei: skambinkite 112 dabar, tada tęskite.'
+      : 'Gyvybei pavojinga. Kol nepaskambinta 112, toliau tęsti negalima: įjunkite garsiakalbį ir dirbkite su dispečeriu.';
+    screen(`<h2>${kids ? 'Ką darai dabar?' : 'Ką darote dabar?'}</h2><div id="callGate" class="fb bad"><b>${esc(msg)}</b> ${sayBtn(msg)}</div>`);
+    return;
+  }
   const harmful = shuffle(r.actions.filter((a) => a.harmful)).slice(0, kids ? 2 : 3);
   const opts = shuffle([{ id: '__task', text: task.choice }, ...harmful.map((a) => ({ id: a.id, text: a.text }))]);
   screen(`<h2>${kids ? 'Ką darai dabar?' : 'Ką darote dabar?'}</h2>

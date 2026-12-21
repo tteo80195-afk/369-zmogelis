@@ -1,40 +1,157 @@
 {
-  "id": "vaikai-07-traukuliai", "audience": "vaikams", "n": 7,
+  "id": "vaikai-07-traukuliai",
+  "audience": "vaikams",
+  "n": 7,
   "title": "Traukuliai",
   "intro": "Draugas staiga parkrito ir visas trūkčioja. Jis nieko neatsako.",
   "art": "seizure",
   "call112": "when-worse",
   "moreHelp": "Jei traukuliai trunka ilgiau nei 5 minutes, tai pirmas kartas arba sunku kvėpuoti – suaugęs skambina 112.",
-  "declinePerS": 0.15, "harmHit": 20,
+  "declinePerS": 0.15,
+  "harmHit": 20,
   "actions": [
-    { "id": "hold", "text": "Stipriai laikyti, kad netrūkčiotų", "harmful": true,
+    {
+      "id": "hold",
+      "text": "Stipriai laikyti, kad netrūkčiotų",
+      "harmful": true,
       "consequence": "Laikant gali susižeisti ir draugas, ir tu.",
       "reason": "Traukulių sustabdyti jėga negalima.",
       "alternative": "Netrukdyk judėti, tik patrauk daiktus aplinkui.",
       "lesson": "laikyti traukuliuojančio žmogaus",
-      "sources": ["cdc-seizure"] },
-    { "id": "spoon", "text": "Įkišti šaukštą į burną", "harmful": true,
+      "sources": [
+        "cdc-seizure"
+      ]
+    },
+    {
+      "id": "spoon",
+      "text": "Įkišti šaukštą į burną",
+      "harmful": true,
       "consequence": "Gali nulūžti dantys arba susižeisti žandikaulis.",
       "reason": "Į burną nieko kišti negalima.",
       "alternative": "Nieko nekišk į burną, pakišk minkštą daiktą po galva.",
       "lesson": "kišti daiktų į burną per traukulius",
-      "sources": ["cdc-seizure", "stjohn-myths"] },
-    { "id": "drink", "text": "Duoti atsigerti vandens", "harmful": true,
+      "sources": [
+        "cdc-seizure",
+        "stjohn-myths"
+      ]
+    },
+    {
+      "id": "drink",
+      "text": "Duoti atsigerti vandens",
+      "harmful": true,
       "consequence": "Jis gali užspringti.",
       "reason": "Gerti ir valgyti galima tik visiškai atsigavus.",
       "alternative": "Palauk, kol jis visai atsigaus.",
       "lesson": "duoti gerti, kol žmogus neatsigavęs",
-      "sources": ["cdc-seizure"] },
-    { "id": "clear", "text": "Patraukti aplinkui esančius daiktus", "harmful": false, "sources": ["cdc-seizure"] },
-    { "id": "pillow", "text": "Pakišti minkštą daiktą po galva", "harmful": false, "sources": ["cdc-seizure"] },
-    { "id": "adult", "text": "Pašaukti suaugusįjį", "harmful": false, "sources": ["erc-lay-2025"] }
+      "sources": [
+        "cdc-seizure"
+      ]
+    },
+    {
+      "id": "clear",
+      "text": "Patraukti aplinkui esančius daiktus",
+      "harmful": false,
+      "sources": [
+        "cdc-seizure"
+      ]
+    },
+    {
+      "id": "pillow",
+      "text": "Pakišti minkštą daiktą po galva",
+      "harmful": false,
+      "sources": [
+        "cdc-seizure"
+      ]
+    },
+    {
+      "id": "adult",
+      "text": "Pašaukti suaugusįjį",
+      "harmful": false,
+      "sources": [
+        "erc-lay-2025"
+      ]
+    }
   ],
   "tasks": [
-    { "id": "call", "kind": "tap", "choice": "Pašaukti suaugusįjį", "text": "Šauk garsiai: „Reikia pagalbos!“", "sources": ["erc-lay-2025"] },
-    { "id": "clear", "kind": "tap", "choice": "Patraukti aplinkui esančius daiktus", "text": "Patrauk kėdę ir kitus kietus daiktus toliau.", "sources": ["cdc-seizure"] },
-    { "id": "pillow", "kind": "tap", "choice": "Pakišti minkštą daiktą po galva", "text": "Pakišk striukę ar pagalvėlę po galva.", "sources": ["cdc-seizure"] },
-    { "id": "time", "kind": "watch", "lastsMin": 3, "limitMin": 5, "choice": "Skaičiuoti, kiek laiko trunka", "text": "Žiūrėk į laikrodį. Jei traukuliai trunka ilgiau nei 5 minutes – suaugęs turi skambinti 112.", "sources": ["cdc-seizure"] },
-    { "id": "side", "kind": "tap", "choice": "Kai traukuliai baigėsi – paversti ant šono", "text": "Atsargiai paversk ant šono, burna žemyn.", "sources": ["cdc-seizure"] }
+    {
+      "id": "call",
+      "kind": "tap",
+      "choice": "Pašaukti suaugusįjį",
+      "text": "Šauk garsiai: „Reikia pagalbos!“",
+      "sources": [
+        "erc-lay-2025"
+      ]
+    },
+    {
+      "id": "clear",
+      "kind": "tap",
+      "choice": "Patraukti aplinkui esančius daiktus",
+      "text": "Patrauk kėdę ir kitus kietus daiktus toliau.",
+      "sources": [
+        "cdc-seizure"
+      ]
+    },
+    {
+      "id": "pillow",
+      "kind": "tap",
+      "choice": "Pakišti minkštą daiktą po galva",
+      "text": "Pakišk striukę ar pagalvėlę po galva.",
+      "sources": [
+        "cdc-seizure"
+      ]
+    },
+    {
+      "id": "time",
+      "kind": "watch",
+      "lastsMin": 3,
+      "limitMin": 5,
+      "choice": "Skaičiuoti, kiek laiko trunka",
+      "text": "Žiūrėk į laikrodį. Jei traukuliai trunka ilgiau nei 5 minutes – suaugęs turi skambinti 112.",
+      "sources": [
+        "cdc-seizure"
+      ]
+    },
+    {
+      "id": "breath",
+      "kind": "tap",
+      "choice": "Kai traukuliai baigėsi – patikrinti, ar kvėpuoja",
+      "text": "Pažiūrėk ir paklausyk: ar krūtinė kyla ir leidžiasi? Jei kvėpuoja sunkiai arba nekvėpuoja – suaugęs iškart skambina 112.",
+      "sources": [
+        "erc-lay-2025",
+        "cdc-seizure"
+      ]
+    },
+    {
+      "id": "side",
+      "kind": "tap",
+      "choice": "Kai traukuliai baigėsi – paversti ant šono",
+      "text": "Atsargiai paversk ant šono, burna žemyn.",
+      "sources": [
+        "cdc-seizure"
+      ]
+    }
   ],
-  "sources": ["cdc-seizure", "stjohn-myths", "erc-lay-2025"]
+  "sources": [
+    "cdc-seizure",
+    "stjohn-myths",
+    "erc-lay-2025"
+  ],
+  "variants": [
+    {
+      "id": "epilepsija",
+      "intro": "Draugas staiga parkrito ir visas trūkčioja. Jis nieko neatsako. Tu žinai, kad jis serga epilepsija – jo mama apie tai pasakojo.",
+      "call112": "when-worse",
+      "sources": [
+        "cdc-seizure"
+      ]
+    },
+    {
+      "id": "pirmas",
+      "intro": "Draugas staiga parkrito ir visas trūkčioja. Jis nieko neatsako. Anksčiau taip niekada nebuvo – traukuliai pirmą kartą, todėl suaugęs iškart skambina 112.",
+      "call112": "immediate",
+      "sources": [
+        "cdc-seizure"
+      ]
+    }
+  ]
 }

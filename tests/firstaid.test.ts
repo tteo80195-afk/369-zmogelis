@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import sourcesJson from '../src/firstaid/sources.json';
 import type { FaSituation } from '../src/firstaid/types';
-import { dueItems, judgeStop, scheduleHit, scheduleMiss, scoreSituation, validateSituation, visibleActions } from '../src/firstaid/engine';
+import { applyVariant, dueItems, judgeStop, needs112Gate, scheduleHit, scheduleMiss, scoreSituation, validateSituation, visibleActions } from '../src/firstaid/engine';
 
 const mods = import.meta.glob('../src/firstaid/situations/*.json', { eager: true }) as Record<string, { default: FaSituation }>;
 const ALL = Object.values(mods).map((m) => m.default);
@@ -69,5 +69,41 @@ describe('Kartojimas po 1, 3 ir 7 dienų', () => {
     items = scheduleMiss(items, 'x', 'a', 2 * D);
     expect(items[0]!.streak).toBe(0);
     expect(items[0]!.due).toBe(3 * D);
+  });
+});
+
+describe('4:05 pastabos', () => {
+  const byId = (id: string) => ALL.find((s) => s.id === id)!;
+  it('suaugusiems, kai call112 = immediate, kitas veiksmas neatsiveria be 112', () => {
+    for (const s of ALL.filter((x) => x.audience === 'suaugusiems' && x.call112 === 'immediate')) {
+      expect(needs112Gate(s, 0, false, false)).toBe(true);
+      expect(needs112Gate(s, 0, true, false)).toBe(false);
+    }
+    const mild = ALL.find((x) => x.audience === 'suaugusiems' && x.call112 !== 'immediate' && !x.tasks.some((t) => t.call112))!;
+    expect(needs112Gate(mild, 0, false, false)).toBe(false);
+  });
+  it('vaikų užspringimas: žingsnyje „Nebegali kosėti“ reikalaujamas 112', () => {
+    const s = byId('vaikai-06-uzspringo');
+    const i = s.tasks.findIndex((t) => t.id === 'back');
+    expect(s.tasks[i]!.choice).toContain('Nebegali kosėti');
+    expect(needs112Gate(s, i, false, true)).toBe(true);
+    expect(needs112Gate(s, 0, false, true)).toBe(false);
+  });
+  it('vaikų traukuliai: įžanga sako apie epilepsiją, pirmą kartą – 112 iškart; pabaigoje tikrinamas kvėpavimas', () => {
+    const s = byId('vaikai-07-traukuliai');
+    const first = applyVariant(s, 0.99);
+    const epi = applyVariant(s, 0);
+    expect(epi.intro).toContain('epilepsija');
+    expect(first.intro).toContain('pirmą kartą');
+    expect(first.call112).toBe('immediate');
+    expect(needs112Gate(first, 1, false, true)).toBe(true);
+    const ids = s.tasks.map((t) => t.id);
+    expect(ids.indexOf('breath')).toBeGreaterThan(ids.indexOf('time'));
+  });
+  it('ledas ir dantų pasta ant nudegimo – su šaltiniu ir rodoma vaikams', () => {
+    const s = byId('vaikai-01-nudegimas');
+    const vis = visibleActions(s).map((a) => a.id);
+    expect(vis).toContain('ice');
+    expect(s.actions.find((a) => a.id === 'butter')!.text).toContain('dantų pasta');
   });
 });

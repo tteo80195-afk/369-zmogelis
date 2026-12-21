@@ -16,7 +16,7 @@
     { "id": "liedown", "text": "Atsigulti ant nugaros", "harmful": true,
       "consequence": "Gulint kraujas teka atgal į gerklę.",
       "reason": "Reikia sėdėti ir palinkti į priekį.",
-      "alternative": "Atsisėsk ir palinkk į priekį.",
+      "alternative": "Atsisėsk ir pasilenk į priekį.",
       "lesson": "gulti ant nugaros, kai bėga kraujas iš nosies",
       "sources": ["nhs-nosebleed"] },
     { "id": "blow", "text": "Kai sustoja – iškart stipriai išsipūsti nosį", "harmful": true,
@@ -31,7 +31,7 @@
   ],
   "tasks": [
     { "id": "call", "kind": "tap", "choice": "Pašaukti suaugusįjį", "text": "Šauk garsiai: „Reikia pagalbos!“", "sources": ["erc-lay-2025"] },
-    { "id": "sit", "kind": "tap", "choice": "Atsisėsti ir palenkti galvą į priekį", "text": "Atsisėsk, palinkk į priekį, burna atvira.", "sources": ["nhs-nosebleed", "stjohn-myths"] },
+    { "id": "sit", "kind": "tap", "choice": "Atsisėsti ir palenkti galvą į priekį", "text": "Atsisėsk, pasilenk į priekį, burna atvira.", "sources": ["nhs-nosebleed", "stjohn-myths"] },
     { "id": "pinch", "kind": "hold", "minutes": 10, "choice": "Suspausti minkštąją nosies dalį", "text": "Spausk minkštąją nosies dalį ir kvėpuok pro burną. 10 minučių (žaidime 1 sekundė = 1 minutė). Nepaleisk!", "sources": ["nhs-nosebleed", "stjohn-myths"] }
   ],
   "sources": ["nhs-nosebleed", "stjohn-myths", "erc-lay-2025"]

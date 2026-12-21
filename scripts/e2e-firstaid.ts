@@ -27,6 +27,7 @@ for (const aud of ['vaikams', 'suaugusiems'] as const) {
   await page.goto(`${url}?mode=${aud}`);
   await page.waitForTimeout(600);
   let bystanders = 0;
+  const gates: string[] = [];
   const dismiss = async () => {
     if (await page.locator('#byNo').count()) {
       bystanders++;
@@ -50,6 +51,10 @@ for (const aud of ['vaikams', 'suaugusiems'] as const) {
     await tap('#next');
     for (const t of s.tasks) {
       await dismiss();
+      if (await page.locator('#callGate').count()) {
+        gates.push(`${s.id}/${t.id}`);
+        await tap('#call112');
+      }
       await page.locator('.opt', { hasText: t.choice }).first().click();
       if (t.kind === 'tap') await tap('#tap');
       else if (t.kind === 'hold') {
@@ -95,7 +100,7 @@ for (const aud of ['vaikams', 'suaugusiems'] as const) {
   }
   const glb = requests.filter((r) => r.includes('abdomen.glb') || r.includes('surgeon'));
   const canvas = await page.locator('canvas:not(.ecg)').count();
-  results.push({ audience: aud, surgeonOrModelRequests: glb.length, webglCanvas: canvas, bystandersDismissed: bystanders });
+  results.push({ audience: aud, surgeonOrModelRequests: glb.length, webglCanvas: canvas, bystandersDismissed: bystanders, callGates: gates });
   await ctx.close();
 }
 
@@ -108,11 +113,46 @@ for (const aud of ['vaikams', 'suaugusiems'] as const) {
   await page.click('#check');
   const missedShown = await page.locator('.fb.bad').count();
   await page.click('#next');
+  // 112 privalomas: kol nepaskambinta, pasirinkimų nėra
+  const gateShown = await page.locator('#callGate').count();
+  const optsBefore = await page.locator('.opt').count();
+  await page.click('#call112');
+  await page.waitForTimeout(100);
   const harmfulOpt = page.locator('.opt').filter({ hasNotText: 'Stipriai spausti tiesiai žaizdą tvarsčiu' }).first();
   await harmfulOpt.click();
   const consequence = await page.locator('.fb.bad').innerText();
   await page.screenshot({ path: 'shots/fa-adult-harm.png' });
-  results.push({ wrongPlay: { missedShown, consequence: consequence.slice(0, 120) } });
+  results.push({ wrongPlay: { missedShown, gateShown, optsBefore, consequence: consequence.slice(0, 120) } });
+  await page.close();
+}
+
+// Vaikų klaidos paaiškinimo kontrastas (≥ 7:1)
+{
+  const page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
+  await page.goto(`${url}?mode=vaikams`);
+  await page.click('button.sit[data-id="vaikai-02-nosis"]');
+  await page.click('#go');
+  await page.click('#check');
+  // Funkcija tekstu, kad tsx nepridėtų __name pagalbinės funkcijos
+  const contrast = (await page.evaluate(`(() => {
+    function lum(c) {
+      const v3 = (c.match(/[\\d.]+/g) || []).slice(0, 3).map(function (x) {
+        const v = Number(x) / 255;
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * v3[0] + 0.7152 * v3[1] + 0.0722 * v3[2];
+    }
+    const out = [];
+    document.querySelectorAll('.fb.bad, .fb.bad b, .fb.bad .lbl, .fb.bad div').forEach(function (el) {
+      const box = el.closest('.fb.bad');
+      const l = [lum(getComputedStyle(el).color), lum(getComputedStyle(box).backgroundColor)].sort(function (x, y) { return y - x; });
+      out.push((l[0] + 0.05) / (l[1] + 0.05));
+    });
+    return out.length ? Math.min.apply(null, out) : 0;
+  })()`)) as number;
+  await page.screenshot({ path: 'shots/fa-kids-missed.png' });
+  results.push({ kidsExplainContrast: Number(contrast.toFixed(1)) });
+  if (contrast < 7) errors.push(`kontrastas ${contrast.toFixed(1)} < 7`);
   await page.close();
 }
 console.log(JSON.stringify({ results, errors }, null, 1));
