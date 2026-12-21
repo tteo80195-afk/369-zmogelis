@@ -138,3 +138,6 @@ input.tbl { width: 16px; height: 16px; accent-color: #2a9c80; }
 .pick-card.adults { background: linear-gradient(160deg, #2b3a44, #4a1c1c); border-color: #8a3a3a; }
 .pick-card.surgeons { background: linear-gradient(160deg, #10343a, #1f6f5c); border-color: #2a9c80; }
 .pick-warn { margin-top: 22px; background: #3a2a10; border: 1px solid #8a6d1f; border-radius: 10px; padding: 10px 14px; text-align: left; }
+.weeks { display: grid; grid-template-columns: repeat(13, 1fr); gap: 4px; margin: 8px 0; }
+.wk { text-align: center; padding: 4px 0; border-radius: 6px; background: #1a2a32; color: #7f9aa6; font-size: 12px; }
+.wk.ok { background: #1f6f3c; color: #fff; }

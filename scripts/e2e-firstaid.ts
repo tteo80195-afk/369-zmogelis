@@ -63,6 +63,9 @@ for (const aud of ['vaikams', 'suaugusiems'] as const) {
           await page.keyboard.press('Space');
           await page.waitForTimeout(545);
         }
+      } else if (t.kind === 'sequence') {
+        const steps = t.steps ?? [0, 1, 2];
+        for (let i = 0; i < steps.length; i++) await tap(`.spot[data-i="${i}"]`);
       } else if (t.kind === 'count') {
         for (let i = 0; i < (t.count ?? 5); i++) {
           await page.locator('#cnt').dispatchEvent('pointerdown');

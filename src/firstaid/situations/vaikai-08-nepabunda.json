@@ -1,0 +1,91 @@
+{
+  "id": "vaikai-08-nepabunda",
+  "audience": "vaikams",
+  "n": 8,
+  "title": "Nepabunda, bet kvėpuoja",
+  "intro": "Draugas guli ant žemės ir nepabunda, bet kvėpuoja.",
+  "art": "seizure",
+  "call112": "immediate",
+  "moreHelp": "Kai žmogus nepabunda – suaugęs iškart skambina 112.",
+  "declinePerS": 0.3,
+  "harmHit": 20,
+  "actions": [
+    {
+      "id": "drink",
+      "text": "Pilti vandens į burną, kad atsigaivintų",
+      "harmful": true,
+      "consequence": "Vanduo gali patekti į kvėpavimo takus.",
+      "reason": "Nepabundančiam per burną nieko neduodama.",
+      "alternative": "Paversk ant šono ir šauk suaugusįjį.",
+      "lesson": "duoti gerti nepabundančiam",
+      "sources": [
+        "erc-fa-2025",
+        "nhs-hypo"
+      ]
+    },
+    {
+      "id": "back",
+      "text": "Palikti gulėti ant nugaros",
+      "harmful": true,
+      "consequence": "Liežuvis ar seilės gali trukdyti kvėpuoti.",
+      "reason": "Nepabundantis, bet kvėpuojantis guldomas ant šono.",
+      "alternative": "Atsargiai paversk ant šono.",
+      "lesson": "palikti nepabundantį ant nugaros",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "shake",
+      "text": "Stipriai purtyti",
+      "harmful": true,
+      "consequence": "Gali sužeisti.",
+      "reason": "Purtyti nereikia.",
+      "alternative": "Garsiai pašauk ir švelniai paliesk petį.",
+      "lesson": "stipriai purtyti",
+      "sources": [],
+      "needs_review": true
+    },
+    {
+      "id": "side",
+      "text": "Paversti ant šono",
+      "harmful": false,
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "adult",
+      "text": "Šaukti suaugusįjį",
+      "harmful": false,
+      "sources": [
+        "erc-lay-2025"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "call",
+      "kind": "tap",
+      "choice": "Šaukti suaugusįjį",
+      "text": "Šauk garsiai: „Pagalbos!“",
+      "sources": [
+        "erc-lay-2025"
+      ]
+    },
+    {
+      "id": "side",
+      "kind": "sequence",
+      "choice": "Paversti ant šono",
+      "text": "Atsargiai paversk ant šono, kad laisvai kvėpuotų.",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    }
+  ],
+  "sources": [
+    "erc-fa-2025",
+    "erc-lay-2025",
+    "nhs-hypo"
+  ]
+}

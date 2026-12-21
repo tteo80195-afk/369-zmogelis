@@ -1,0 +1,73 @@
+{
+  "id": "vaikai-09-nuodai",
+  "audience": "vaikams",
+  "n": 9,
+  "title": "Rado tablečių ar valiklį",
+  "intro": "Mažasis broliukas rado buteliuką su valikliu ir atsuko kamštelį.",
+  "art": "poison",
+  "call112": "when-worse",
+  "moreHelp": "Jei kas nors nurijo – suaugęs iškart skambina pagalbos.",
+  "declinePerS": 0.2,
+  "harmHit": 20,
+  "actions": [
+    {
+      "id": "vomit",
+      "text": "Liepti išvemti",
+      "harmful": true,
+      "consequence": "Vėmimas gali dar labiau pažeisti viduje.",
+      "reason": "Sukelti vėmimo negalima.",
+      "alternative": "Pašauk suaugusįjį, jis skambins pagalbos.",
+      "lesson": "sukelti vėmimo",
+      "sources": [
+        "stjohn-myths",
+        "nwc-mistakes"
+      ]
+    },
+    {
+      "id": "silent",
+      "text": "Nieko nesakyti suaugusiajam",
+      "harmful": true,
+      "consequence": "Niekas nepadės laiku.",
+      "reason": "Reikia iškart pranešti suaugusiajam.",
+      "alternative": "Pasakyk suaugusiajam ir parodyk buteliuką.",
+      "lesson": "slėpti, kad kas nors nurijo",
+      "sources": [
+        "stjohn-myths"
+      ]
+    },
+    {
+      "id": "taste",
+      "text": "Paragauti, kas tai",
+      "harmful": true,
+      "consequence": "Gali apsinuodyti ir tu.",
+      "reason": "Nežinomų dalykų neragauti.",
+      "alternative": "Nelieskite ir pasitraukite.",
+      "lesson": "ragauti nežinomų medžiagų",
+      "sources": [],
+      "needs_review": true
+    },
+    {
+      "id": "adult",
+      "text": "Iškart pašaukti suaugusįjį",
+      "harmful": false,
+      "sources": [
+        "stjohn-myths"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "call",
+      "kind": "tap",
+      "choice": "Iškart pašaukti suaugusįjį",
+      "text": "Šauk: „Jis kažką rado!“",
+      "sources": [
+        "stjohn-myths"
+      ]
+    }
+  ],
+  "sources": [
+    "stjohn-myths",
+    "nwc-mistakes"
+  ]
+}

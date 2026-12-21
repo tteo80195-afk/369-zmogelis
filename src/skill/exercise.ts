@@ -1,3 +1,4 @@
+import { recordExercise, practiceTick } from '../program/ui';
 import { CALIBRATION, rankScore, scoreHand, sutureExercise, WEIGHTS, type Device, type Sample } from './handScore';
 
 /**
@@ -77,6 +78,7 @@ export function openExercise() {
     rec.push({ t: e.timeStamp - t0, x: p.x, y: p.y, down, hold });
   };
   cv.addEventListener('pointermove', (e) => {
+    practiceTick(true);
     if (!started && !down) return;
     add(e);
     draw();
@@ -111,6 +113,7 @@ export function openExercise() {
       <p class="small dim">Nuokrypis ${r.details.precisionMm.toFixed(2)} mm · drebėjimas ${r.details.tremorMm.toFixed(2)} mm · siūlas tinkamai patrauktas ${r.details.pullsOk}/${ex.points.length / 2} · kelias ×${r.details.pathRatio.toFixed(2)} · antra ranka ${(r.details.holdFrac * 100).toFixed(0)} % · kalibravimas: ${dev} (tikslumas ${CALIBRATION[dev].precGood}–${CALIBRATION[dev].precBad} mm)</p>
       <p class="small">Pratimų: ${hist.length}. ${rank === null ? `Rangui reikia dar ${20 - Math.min(20, hist.length)} pratimų.` : `Prasčiausias iš paskutinių 20: <b>${rank.toFixed(2)}</b> ${rank >= 9 ? '✓' : '(reikia 9,0)'}`}</p>`;
     (window as unknown as Record<string, unknown>).__handLast = r;
+    recordExercise(r.score);
   };
   const reset = () => {
     rec = [];

@@ -103,6 +103,10 @@ ${state === 'better' ? `<circle cx="250" cy="${y + 30}" r="22" fill="none" strok
 <ellipse cx="190" cy="${98}" rx="${14 * sw}" ry="${6 * sw}" fill="#c06a6a"/>${state !== 'better' ? '<g fill="#e07a7a" opacity=".8"><circle cx="175" cy="140" r="4"/><circle cx="200" cy="155" r="5"/><circle cx="185" cy="170" r="4"/></g>' : ''}
 <rect x="270" y="150" width="60" height="16" rx="8" fill="#f2b632"/><rect x="320" y="153" width="16" height="10" rx="3" fill="#2a6ad8"/>`, false, '#161b1f');
     }
+    case 'poison': {
+      return frame(`<rect x="0" y="215" width="400" height="45" fill="#c8f0c0"/>${body(150, 120)}${face(150, 85, 34, state, kids)}
+<rect x="250" y="150" width="34" height="62" rx="8" fill="#7ac0ff"/><rect x="258" y="138" width="18" height="14" rx="3" fill="#e2455a"/><text x="256" y="190" font-size="20">⚠</text>`, kids, kids ? '#fffbe6' : '#1f262b');
+    }
     case 'graze': case 'cut': case 'head': case 'electric': {
       const mark = key === 'graze' ? '<ellipse cx="235" cy="195" rx="14" ry="8" fill="#ff9a7a"/>' : key === 'cut' ? (state === 'better' ? '<rect x="250" y="150" width="30" height="18" rx="6" fill="#fff"/>' : '<path d="M255 158 l20 6" stroke="#e0405a" stroke-width="5" stroke-linecap="round"/>') : key === 'head' ? '<circle cx="225" cy="60" r="9" fill="#ff9a7a"/><text x="250" y="60" font-size="22">⚽</text>' : '<path d="M300 230 l20 -30 l-10 0 l20 -30" stroke="#ffcc00" stroke-width="5" fill="none"/><path d="M260 232 q40 -10 80 0" stroke="#333" stroke-width="5" fill="none"/>';
       return frame(`<rect x="0" y="215" width="400" height="45" fill="${kids ? '#c8f0c0' : '#2a3036'}"/>${body(200, 115)}${face(200, 80, 36, state, kids)}

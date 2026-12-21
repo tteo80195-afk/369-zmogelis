@@ -452,6 +452,22 @@ function doTask(t: FaTask) {
     const kd = (e: KeyboardEvent) => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); press(); } };
     window.addEventListener('keydown', kd);
     root.querySelector('#pump')!.addEventListener('pointerdown', (e) => { e.preventDefault(); press(); });
+  } else if (t.kind === 'sequence') {
+    // Šoninė padėtis: trys veiksmai teisinga tvarka
+    const steps = t.steps ?? ['Ranką arčiau tavęs – sulenk', 'Tolimą koją sulenk per kelį', 'Atsargiai pasuk į save ant šono'];
+    let next = 0, errs = 0;
+    screen(`${head}<div class="spots">${shuffle(steps.map((x, i) => ({ x, i }))).map((o) => `<button class="spot" data-i="${o.i}">${esc(o.x)}</button>`).join('')}</div><div id="why"></div>`);
+    root.querySelectorAll<HTMLButtonElement>('.spot').forEach((b) => b.addEventListener('click', () => {
+      if (Number(b.dataset.i) === next) {
+        b.disabled = true;
+        b.classList.add('done');
+        next++;
+        if (next >= steps.length) done(Math.max(0.3, 1 - errs * 0.2));
+      } else {
+        errs++;
+        root.querySelector('#why')!.innerHTML = '<div class="fb warn">Ne ta tvarka. Pagalvok, kas pirma.</div>';
+      }
+    }));
   } else if (t.kind === 'count') {
     const need = t.count ?? 5;
     let n = 0;

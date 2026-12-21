@@ -11,6 +11,7 @@ import { HudStats } from './perf/HudStats';
 import { OperatingScene } from './scene/OperatingScene';
 import { renderDebrief } from './ui/debrief';
 import { WARNING } from './warning';
+import { practiceTick, recordCase, openProgram } from './program/ui';
 import { Sound } from './ui/audio';
 import { EcgStrip } from './ui/ecg';
 import { DynamicResolution, QUALITY, type QualityLevel } from './perf/Quality';
@@ -86,6 +87,7 @@ let opponent: OpponentView | null = null;
 let tool: ToolId = 'scalpel';
 let gentle = false;
 let mode: 'solo' | 'duel' = 'solo';
+let masterMode = false;
 let lastHint = '';
 let lastLogLen = -1;
 let lastToolsKey = '';
@@ -131,7 +133,7 @@ function renderStart() {
       <input id="pname" placeholder="Jūsų vardas" maxlength="20" value="${localStorage.getItem('pname') ?? ''}">
     </div>
     <div class="buttons">
-      ${room ? `<button id="join" class="primary">Prisijungti prie dvikovos</button>` : `<button id="solo" class="primary">Treniruotė</button> <button id="duel">Dvikova: sukurti kambarį</button> <button id="handBtn">Rankos pratimas (siūlė)</button>`}
+      ${room ? `<button id="join" class="primary">Prisijungti prie dvikovos</button>` : `<button id="solo" class="primary">Treniruotė</button> <button id="duel">Dvikova: sukurti kambarį</button> <button id="handBtn">Rankos pratimas (siūlė)</button> <button id="progBtn">26 savaičių programa</button>`}
     </div>
     <p class="small"><a href="?">← Kitos versijos (vaikams, suaugusiems)</a></p>
     <p class="dim small">3D anatomija: BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International.</p>
@@ -161,6 +163,9 @@ function renderStart() {
   $('duel')?.addEventListener('click', () => {
     const name = readOpts();
     startDuel(name, null);
+  });
+  $('progBtn')?.addEventListener('click', () => {
+    openProgram();
   });
   $('handBtn')?.addEventListener('click', () => {
     void import('./skill/exercise').then((m) => m.openExercise());
@@ -418,8 +423,14 @@ function renderOpponent() {
     (o.ended ? `<div class="small"><b>${o.survived ? 'Pacientas gyvas' : 'Pacientas mirė'}</b>${o.score !== null ? ` · ${o.score.toFixed(1)} tšk.` : ''}</div>` : '');
 }
 
+let recordedFor: Snapshot | null = null;
 function showDebrief() {
   if (!snap?.score) return;
+  if (recordedFor !== snap && mode === 'solo') {
+    recordedFor = snap;
+    const crit = !!snap.score.deductions.find((d) => /tamponas|Sužalota sveika struktūra: (Pilvinė aorta|Apatinė tuščioji|Kepenų ir dvylikapirštės)/.test(d.reason)) || !snap.outcome?.survived;
+    recordCase(masterMode ? 'meistras-kepenys' : 'kepenys', snap.score.total, crit, snap.vitals.lostMl - C.patient.initialLossMl);
+  }
   const d = $('debrief');
   d.innerHTML = renderDebrief(snap, mode === 'duel' && opponent ? opponent : null);
   d.classList.remove('hidden');
@@ -567,6 +578,7 @@ renderer.setAnimationLoop(() => {
   const now = performance.now();
   if (autoRes) dynRes.frame(now - prev);
   processHover();
+  practiceTick(!!snap && snap.phase === 'op' && document.visibilityState === 'visible');
   world.update(Math.min(0.1, (now - prev) / 1000));
   if (snap) {
     sound.monitor(now / 1000, snap.vitals.hr, snap.vitals.spo2, snap.phase !== 'ended' || !snap.vitals.dead);
