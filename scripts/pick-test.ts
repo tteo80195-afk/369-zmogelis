@@ -5,12 +5,13 @@ const require = createRequire(import.meta.url);
 let pw: typeof import('playwright');
 try { pw = require('playwright'); } catch { pw = require(execSync('npm root -g').toString().trim() + '/playwright'); }
 const browser = await pw.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+const [vw, vh] = (process.argv[3] ?? '1600x900').split('x').map(Number) as [number, number];
+const page = await browser.newPage({ viewport: { width: vw, height: vh } });
 await page.goto((process.argv[2] ?? 'http://localhost:8080/') + '?autores=0&speed=8');
 await page.waitForTimeout(1500);
 await page.click('#solo');
 const A = (a: any) => page.evaluate((a: any) => (window as any).__game.act(a), a);
-for (const a of [{ t: 'begin' }, { t: 'use', tool: 'scalpel', target: 'skin' }, { t: 'use', tool: 'scissors', target: 'peritoneum' }, { t: 'use', tool: 'suction', target: 'abdomen' }]) {
+for (const a of [{ t: 'table', tool: 'set', on: true }, { t: 'begin' }, { t: 'use', tool: 'scalpel', target: 'skin' }, { t: 'use', tool: 'scissors', target: 'peritoneum' }, { t: 'use', tool: 'suction', target: 'abdomen' }]) {
   await A(a);
   for (let k = 0; k < 200; k++) {
     if (!(await page.evaluate(() => (window as any).__game.snap()?.busy))) break;

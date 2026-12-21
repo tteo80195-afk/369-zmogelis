@@ -1004,7 +1004,8 @@ export class OperatingScene {
   pick(ndc: THREE.Vector2): TargetId | null {
     this.ray.setFromCamera(ndc, this.camera);
     // Parinkimo tvarka: peilis, oda (segikliui), fascija (siuvimui), zonos, visa kita
-    if (this.knife.visible && this.ray.intersectObject(this.knife, true).length) return 'knife';
+    // Peilis parenkamas tik už rankenos (ašmenys neturi uždengti po jais esančių struktūrų)
+    if (this.knife.visible && this.ray.intersectObjects(this.knife.children.slice(0, 2), false).length) return 'knife';
     if (this.fasciaShut && this.ray.intersectObject(this.incisionBand, false).length) return 'skin';
     if (this.fascia.visible && !this.fasciaShut && this.ray.intersectObject(this.fascia, false).length) return 'fascia';
     // Pirmenybė paspaudimo zonoms (iš anksto parinktos matomos kiekvienos struktūros vietos)
@@ -1014,6 +1015,7 @@ export class OperatingScene {
     }
     const hits = this.ray.intersectObjects(this.targets.filter((t) => isVisible(t)), true);
     for (const h of hits) {
+      if (h.object === this.knife.children[2]) continue;
       let o: THREE.Object3D | null = h.object;
       while (o && o.userData.target === undefined) o = o.parent;
       if (o) return o.userData.target as TargetId;

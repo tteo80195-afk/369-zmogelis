@@ -35,12 +35,22 @@ const choice = s0.variant.id === 'duodenum' ? 'damage' : 'definitive';
 const acts = correctPlay(s0.variant.secondary, choice);
 const fails: string[] = [];
 let shot = 0;
+const clickBtn = async (sel: string) => {
+  try {
+    await page.click(sel, { timeout: 8000 });
+  } catch {
+    const st = await page.evaluate(() => { const s = (window as any).__game.snap(); return { phase: s.phase, busy: s.busy, out: s.outcome, ev: s.events.slice(-8).map((e: any) => `${e.t} ${e.text}`), html: document.getElementById('acts')?.innerText }; });
+    console.log(JSON.stringify({ missing: sel, st }, null, 1));
+    await browser.close();
+    process.exit(1);
+  }
+};
 for (const a of acts) {
-  if (a.t === 'prep') await page.click(`button[data-act="prep:${a.id}"]`);
-  else if (a.t === 'table') await page.click('button[data-act="table:set"]');
-  else if (a.t === 'begin') { await page.click('button[data-act="begin"]'); await page.waitForTimeout(1800); }
-  else if (a.t === 'decide') await page.click(`button[data-act="decide:${a.choice}"]`);
-  else if (a.t === 'pause' || a.t === 'count' || a.t === 'drain' || a.t === 'tempClose') await page.click(`button[data-act="${a.t}"]`);
+  if (a.t === 'prep') await clickBtn(`button[data-act="prep:${a.id}"]`);
+  else if (a.t === 'table') await clickBtn('button[data-act="table:set"]');
+  else if (a.t === 'begin') { await clickBtn('button[data-act="begin"]'); await page.waitForTimeout(1800); }
+  else if (a.t === 'decide') await clickBtn(`button[data-act="decide:${a.choice}"]`);
+  else if (a.t === 'pause' || a.t === 'count' || a.t === 'drain' || a.t === 'tempClose') await clickBtn(`button[data-act="${a.t}"]`);
   else if (a.t === 'use') {
     await page.keyboard.press(TOOL_BY_ID[a.tool].key);
     if (a.tool === 'scalpel' && a.target === 'skin') {

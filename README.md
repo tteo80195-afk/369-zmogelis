@@ -39,7 +39,19 @@ Kitos komandos:
 | Tarpas / X | Paduoti asistentui (siurbtukas, rankos, skėtiklis) / atsiimti |
 | H | Patarimas (−2 taškai, trys lygiai: ką, kuo, kur) |
 
-Komandos veiksmai (kraujo perpylimas, sprendimas, skaičiavimas, drenas, laikinas uždarymas) – mygtukai dešinėje.
+Komandos veiksmai (kraujo perpylimas, sprendimas, skaičiavimas, drenas, laikinas uždarymas) – mygtukai dešinėje. Kol vyksta instrumento veiksmas, sprendimo ir uždarymo mygtukai išjungti.
+
+### Pasekmės (žaidimo parametrai, `src/cases/liver-knife.json`, reikia chirurgo patikros)
+
+| Kas | Pasekmė |
+| --- | --- |
+| Peilis ištrauktas prieš atveriant pilvą | −15, kraujavimas 400 ml/min |
+| Peilis ištrauktas be Pringle | staigiai netenkama ~700 ml, vien rankų spaudimas sumažina tik iki 250 ml/min |
+| Peilis ištrauktas su Pringle | staigiai ~100 ml, rankos + Pringle – 80 ml/min |
+| Kraujas neperpilamas | narkozėje AKS per 3 min krinta iki 14 mmHg; uždarius esant AKS < 60 pacientas miršta po operacijos |
+| AKS < 45 ilgiau nei 60 s | mirtis (hemoraginis šokas) |
+| Grynasis netekimas ≥ 55 % kraujo tūrio | mirtis |
+| Galutinis sutvarkymas šaltam, rūgštėjančiam pacientui | mirtis po operacijos |
 
 ## Testai
 
