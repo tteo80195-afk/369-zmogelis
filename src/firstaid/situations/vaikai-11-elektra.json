@@ -1,0 +1,80 @@
+{
+  "id": "vaikai-11-elektra",
+  "audience": "vaikams",
+  "n": 11,
+  "title": "Elektra",
+  "intro": "Draugas palietė nutrūkusį laidą ir guli šalia jo.",
+  "art": "electric",
+  "call112": "immediate",
+  "moreHelp": "Elektros sužalojimas – suaugęs iškart skambina 112.",
+  "declinePerS": 0.4,
+  "harmHit": 20,
+  "actions": [
+    {
+      "id": "touch",
+      "text": "Paliesti draugą, kad pakeltum",
+      "harmful": true,
+      "consequence": "Elektra gali nutrenkti ir tave.",
+      "reason": "Pirma – ar saugu? Kol laidas šalia, liesti negalima.",
+      "alternative": "Nesiartink, šauk suaugusįjį.",
+      "lesson": "liesti žmogaus prie laido",
+      "sources": [
+        "erc-lay-2025"
+      ]
+    },
+    {
+      "id": "rush",
+      "text": "Bėgti prie jo neapsidairius",
+      "harmful": true,
+      "consequence": "Gali paliesti laidą.",
+      "reason": "Pirma įvertinti, ar saugu.",
+      "alternative": "Sustok ir apsidairyk.",
+      "lesson": "bėgti nepatikrinus, ar saugu",
+      "sources": [
+        "erc-lay-2025"
+      ]
+    },
+    {
+      "id": "stick",
+      "text": "Stumdyti laidą metaliniu daiktu",
+      "harmful": true,
+      "consequence": "Metalas praleidžia elektrą.",
+      "reason": "Laido liesti negalima.",
+      "alternative": "Nieko nelieskite – suaugęs išjungia srovę.",
+      "lesson": "liesti laido daiktais",
+      "sources": [],
+      "needs_review": true
+    },
+    {
+      "id": "away",
+      "text": "Laikytis atokiai ir šaukti suaugusįjį",
+      "harmful": false,
+      "sources": [
+        "erc-lay-2025"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "stop",
+      "kind": "tap",
+      "choice": "Sustoti: ar saugu?",
+      "text": "Sustok. Laidas – pavojus. Nesiartink.",
+      "sources": [
+        "erc-lay-2025"
+      ]
+    },
+    {
+      "id": "call",
+      "kind": "tap",
+      "choice": "Šaukti suaugusįjį",
+      "text": "Šauk: „Pagalbos! Elektra!“",
+      "sources": [
+        "erc-lay-2025"
+      ]
+    }
+  ],
+  "sources": [
+    "erc-lay-2025"
+  ]
+}

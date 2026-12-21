@@ -1,0 +1,124 @@
+{
+  "id": "suaugusiems-11-pirstas",
+  "audience": "suaugusiems",
+  "n": 11,
+  "title": "Nupjautas pirštas",
+  "intro": "Dirbtuvėse darbininkui pjūklas nupjovė pirštą. Žaizda kraujuoja.",
+  "art": "finger",
+  "call112": "immediate",
+  "moreHelp": "Nupjauta kūno dalis: 112, pirštas vežamas kartu su žmogumi.",
+  "declinePerS": 0.45,
+  "harmHit": 18,
+  "timeLimitS": 150,
+  "bystanders": [
+    "ice",
+    "findfirst"
+  ],
+  "actions": [
+    {
+      "id": "ice",
+      "text": "Dėti pirštą tiesiai ant ledo",
+      "harmful": true,
+      "consequence": "Ledas pažeidžia audinius.",
+      "reason": "ERC: vengti tiesioginio sąlyčio su ledu.",
+      "alternative": "Drėgnas audinys, maišelis, tada į kitą maišelį su ledu.",
+      "lesson": "dėti nupjautos dalies tiesiai ant ledo",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "freeze",
+      "text": "Įdėti pirštą į šaldiklį",
+      "harmful": true,
+      "consequence": "Užšalęs audinys žūva.",
+      "reason": "Laikyti šaltai, bet neužšaldyti.",
+      "alternative": "Maišelis maišelyje su ledu ir vandeniu.",
+      "lesson": "užšaldyti nupjautos dalies",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "findfirst",
+      "text": "Pirma ieškoti piršto, o kraujavimą stabdyti vėliau",
+      "harmful": true,
+      "consequence": "Žmogus netenka kraujo.",
+      "reason": "Pirma stabdomas stiprus kraujavimas.",
+      "alternative": "Pirma spausk žaizdą.",
+      "lesson": "ieškoti dalies prieš stabdant kraujavimą",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "press",
+      "text": "Spausti žaizdą",
+      "harmful": false,
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "bag",
+      "text": "Drėgnas audinys, maišelis maišelyje su ledu",
+      "harmful": false,
+      "sources": [
+        "erc-fa-2025"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "press",
+      "kind": "hold",
+      "choice": "Spausti žaizdą",
+      "text": "Stipriai spausk žaizdą.",
+      "sources": [
+        "erc-fa-2025"
+      ],
+      "minutes": 3
+    },
+    {
+      "id": "bag",
+      "kind": "place",
+      "choice": "Kaip laikyti pirštą?",
+      "text": "Kaip paruoši pirštą kelionei?",
+      "sources": [
+        "erc-fa-2025"
+      ],
+      "spots": [
+        {
+          "id": "ok",
+          "label": "Drėgnas audinys → maišelis → kitas maišelis su ledu ir vandeniu",
+          "ok": true,
+          "why": "ERC 2025."
+        },
+        {
+          "id": "ice",
+          "label": "Tiesiai ant ledo",
+          "ok": false,
+          "why": "Vengti tiesioginio sąlyčio su ledu."
+        },
+        {
+          "id": "freezer",
+          "label": "Į šaldiklį",
+          "ok": false,
+          "why": "Neužšaldyti."
+        }
+      ]
+    },
+    {
+      "id": "label",
+      "kind": "tap",
+      "choice": "Užrašyti vardą ir laiką ant maišelio",
+      "text": "Užrašyk vardą ir laiką; pirštas keliauja kartu su žmogumi.",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    }
+  ],
+  "sources": [
+    "erc-fa-2025"
+  ]
+}

@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | Vaikams („Pagalbininkai“, 7–12 m.) | `?mode=vaikams` | Pirmoji pagalba ir **ko nedaryti**: piešti personažai, be tikroviško kraujo, dideli mygtukai planšetei, 🔊 įgarsinimas, galima dviese. Nekelia 3D ir organų modelių. Kelias į kitas versijas – tik per suaugusiojo klausimą. |
 | Suaugusiems („Pirmas šalia“) | `?mode=suaugusiems` | Ta pati „Stop“ mechanika be užuominų, bėgantis laikas, praeiviai su žalingais patarimais, 112 garsiakalbiu gyvybei pavojingais atvejais. |
-| Chirurgams | `?mode=chirurgams` | 3D operacija „Peilis kepenyse“, dvikova. |
+| Chirurgams | `?mode=chirurgams` | 3D operacija „Peilis kepenyse“, dvikova, rankos pratimas (siūlė, įvertis 0–10). |
 
 „Ko nedaryti“ situacijos yra JSON failai `src/firstaid/situations/` – nauja situacija pridedama be kodo keitimo. Kiekviena eilutė turi šaltinį (`src/firstaid/sources.json`) arba žymę `needs_review`: vaikams tokios eilutės nerodomos, suaugusiems rodomos su žyme „nepatikrinta“. Pusė taškų – už žalos išvengimą. Suklystos klaidos grįžta kartoti po 1, 3 ir 7 dienų.
 
@@ -93,6 +93,7 @@ Komandos veiksmai (kraujo perpylimas, sprendimas, skaičiavimas, drenas, laikina
 | `npx tsx scripts/pick-test.ts` | Kiekviena struktūra pasiekiama pele |
 | `npm run test:duel` | Dvikova per tinklą: 150 ms vėlinimas, 2 % prarastų žinučių, atsijungimas ir grįžimas |
 | `npm run test:duel-browser` | Dvikova dviejuose naršyklės languose |
+| `npx tsx scripts/e2e-hand.ts` | Rankos pratimas (siūlė) naršyklėje: lygus judesys > 9, drebantis < 6 |
 | `npx tsx scripts/e2e-firstaid.ts` | Visos vaikų ir suaugusiųjų situacijos naršyklėje (vaikams – planšetė ir lietimas), vaikų versija be 3D |
 | `npx tsx scripts/perf.ts` | Greitis trims kokybės lygiams ir 10 partijų iš eilės |
 

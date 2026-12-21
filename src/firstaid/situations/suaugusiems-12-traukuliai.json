@@ -1,0 +1,119 @@
+{
+  "id": "suaugusiems-12-traukuliai",
+  "audience": "suaugusiems",
+  "n": 12,
+  "title": "Traukuliai",
+  "intro": "Autobusų stotelėje moteris parkrito ir ima trūkčioti.",
+  "art": "seizure",
+  "call112": "when-worse",
+  "moreHelp": "Ilgiau nei 5 min., pirmas kartas, susižeidė, sunku kvėpuoti ar pabusti – 112.",
+  "declinePerS": 0.25,
+  "harmHit": 18,
+  "timeLimitS": 150,
+  "bystanders": [
+    "hold",
+    "spoon"
+  ],
+  "actions": [
+    {
+      "id": "hold",
+      "text": "Prispausti, kad netrūkčiotų",
+      "harmful": true,
+      "consequence": "Gali susižeisti ir ji, ir jūs.",
+      "reason": "CDC: nelaikyti ir nestabdyti judesių.",
+      "alternative": "Patrauk daiktus, apsaugok galvą.",
+      "lesson": "laikyti traukuliuojančio",
+      "sources": [
+        "cdc-seizure"
+      ]
+    },
+    {
+      "id": "spoon",
+      "text": "Kišti daiktą į burną",
+      "harmful": true,
+      "consequence": "Gali lūžti dantys, susižeisti žandikaulis.",
+      "reason": "CDC: nieko nekišti į burną.",
+      "alternative": "Nieko nekišk; minkštai po galva.",
+      "lesson": "kišti daiktų į burną",
+      "sources": [
+        "cdc-seizure",
+        "stjohn-myths"
+      ]
+    },
+    {
+      "id": "drink",
+      "text": "Duoti vandens, kol dar sutrikusi",
+      "harmful": true,
+      "consequence": "Gali užspringti.",
+      "reason": "CDC: gerti ir valgyti tik visiškai atsigavus.",
+      "alternative": "Palauk, kol visai atsigaus.",
+      "lesson": "duoti gerti neatsigavusiam",
+      "sources": [
+        "cdc-seizure"
+      ]
+    },
+    {
+      "id": "breaths",
+      "text": "Pūsti į burną traukulių metu",
+      "harmful": true,
+      "consequence": "Nereikalinga: kvėpavimas paprastai atsistato pats.",
+      "reason": "CDC: traukulių metu į burną nepūsti.",
+      "alternative": "Stebėk; po traukulių – ant šono.",
+      "lesson": "pūsti į burną traukulių metu",
+      "sources": [
+        "cdc-seizure"
+      ]
+    },
+    {
+      "id": "protect",
+      "text": "Patraukti daiktus, minkštai po galva",
+      "harmful": false,
+      "sources": [
+        "cdc-seizure"
+      ]
+    },
+    {
+      "id": "time",
+      "text": "Matuoti laiką",
+      "harmful": false,
+      "sources": [
+        "cdc-seizure"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "protect",
+      "kind": "tap",
+      "choice": "Patraukti daiktus, minkštai po galva",
+      "text": "Patrauk aštrius daiktus, pakišk striukę po galva, nuimk akinius.",
+      "sources": [
+        "cdc-seizure"
+      ]
+    },
+    {
+      "id": "time",
+      "kind": "watch",
+      "choice": "Matuoti laiką",
+      "text": "Jei ilgiau nei 5 minutes – 112.",
+      "sources": [
+        "cdc-seizure"
+      ],
+      "limitMin": 5,
+      "lastsMin": 3
+    },
+    {
+      "id": "side",
+      "kind": "tap",
+      "choice": "Paversti ant šono",
+      "text": "Kai traukuliai baigiasi – ant šono, burna žemyn.",
+      "sources": [
+        "cdc-seizure"
+      ]
+    }
+  ],
+  "sources": [
+    "cdc-seizure",
+    "stjohn-myths"
+  ]
+}

@@ -131,7 +131,7 @@ function renderStart() {
       <input id="pname" placeholder="Jūsų vardas" maxlength="20" value="${localStorage.getItem('pname') ?? ''}">
     </div>
     <div class="buttons">
-      ${room ? `<button id="join" class="primary">Prisijungti prie dvikovos</button>` : `<button id="solo" class="primary">Treniruotė</button> <button id="duel">Dvikova: sukurti kambarį</button>`}
+      ${room ? `<button id="join" class="primary">Prisijungti prie dvikovos</button>` : `<button id="solo" class="primary">Treniruotė</button> <button id="duel">Dvikova: sukurti kambarį</button> <button id="handBtn">Rankos pratimas (siūlė)</button>`}
     </div>
     <p class="small"><a href="?">← Kitos versijos (vaikams, suaugusiems)</a></p>
     <p class="dim small">3D anatomija: BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International.</p>
@@ -161,6 +161,9 @@ function renderStart() {
   $('duel')?.addEventListener('click', () => {
     const name = readOpts();
     startDuel(name, null);
+  });
+  $('handBtn')?.addEventListener('click', () => {
+    void import('./skill/exercise').then((m) => m.openExercise());
   });
   $('join')?.addEventListener('click', () => {
     const name = readOpts();

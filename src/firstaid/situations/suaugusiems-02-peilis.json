@@ -1,0 +1,101 @@
+{
+  "id": "suaugusiems-02-peilis",
+  "audience": "suaugusiems",
+  "n": 2,
+  "title": "Peilis kūne",
+  "intro": "Vyrui į šlaunį įsmigęs peilis, aplink kraujuoja.",
+  "art": "glass",
+  "call112": "immediate",
+  "moreHelp": "Įstrigęs daiktas ir kraujavimas: skambinti 112 iškart.",
+  "declinePerS": 0.5,
+  "harmHit": 18,
+  "timeLimitS": 120,
+  "bystanders": [
+    "pull",
+    "presson"
+  ],
+  "actions": [
+    {
+      "id": "pull",
+      "text": "Ištraukti peilį",
+      "harmful": true,
+      "consequence": "Kraujavimas gali staiga sustiprėti.",
+      "reason": "Įstrigusio daikto netraukti.",
+      "alternative": "Palik peilį, spausk abipus.",
+      "lesson": "traukti įstrigusio peilio",
+      "sources": [
+        "nhs-cuts"
+      ]
+    },
+    {
+      "id": "presson",
+      "text": "Spausti tiesiai ant peilio",
+      "harmful": true,
+      "consequence": "Ašmenys pjauna giliau.",
+      "reason": "Ant įstrigusio daikto nespausti.",
+      "alternative": "Spausk abipus peilio.",
+      "lesson": "spausti ant įstrigusio daikto",
+      "sources": [
+        "nhs-cuts"
+      ]
+    },
+    {
+      "id": "walkit",
+      "text": "Leisti jam nueiti iki automobilio",
+      "harmful": true,
+      "consequence": "Peilis juda žaizdoje.",
+      "reason": "Sužeistas turi būti ramus.",
+      "alternative": "Paguldyk ar pasodink, laikyk ramiai.",
+      "lesson": "leisti vaikščioti su įstrigusiu daiktu",
+      "sources": [],
+      "needs_review": true
+    },
+    {
+      "id": "around",
+      "text": "Spausti abipus peilio",
+      "harmful": false,
+      "sources": [
+        "nhs-cuts"
+      ]
+    },
+    {
+      "id": "fix",
+      "text": "Įtvirtinti peilį tvarsčiais, kad nejudėtų",
+      "harmful": false,
+      "sources": [],
+      "needs_review": true
+    },
+    {
+      "id": "call",
+      "text": "Skambinti 112",
+      "harmful": false,
+      "sources": [
+        "nhs-cuts"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "around",
+      "kind": "hold",
+      "choice": "Spausti abipus peilio",
+      "text": "Spausk švariu audiniu abipus peilio, ne ant jo.",
+      "sources": [
+        "nhs-cuts"
+      ],
+      "minutes": 3
+    },
+    {
+      "id": "still",
+      "kind": "tap",
+      "choice": "Laikyti ramiai, peilio neliesti",
+      "text": "Peilio netrauk ir nejudink.",
+      "sources": [
+        "nhs-cuts"
+      ]
+    }
+  ],
+  "sources": [
+    "nhs-cuts"
+  ]
+}

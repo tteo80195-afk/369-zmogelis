@@ -1,0 +1,108 @@
+{
+  "id": "vaikai-03-nubrozdinimas",
+  "audience": "vaikams",
+  "n": 3,
+  "title": "Nubrozdino kelį",
+  "intro": "Draugas nukrito nuo dviračio ir nubrozdino kelį. Žaizdelėje smėlis.",
+  "art": "graze",
+  "call112": "none",
+  "moreHelp": "Jei žaizda gili, labai purvina ar ilgai kraujuoja – suaugęs turi kreiptis į gydytoją.",
+  "declinePerS": 0.1,
+  "harmHit": 15,
+  "actions": [
+    {
+      "id": "dirty",
+      "text": "Liesti žaizdą purvinomis rankomis",
+      "harmful": true,
+      "consequence": "Į žaizdą patenka nešvarumų.",
+      "reason": "Prieš liečiant žaizdą rankas reikia nusiplauti.",
+      "alternative": "Pirma nusiplauk rankas.",
+      "lesson": "liesti žaizdos purvinomis rankomis",
+      "sources": [
+        "nhs-cuts"
+      ]
+    },
+    {
+      "id": "noclean",
+      "text": "Uždėti pleistrą ant purvinos žaizdos",
+      "harmful": true,
+      "consequence": "Nešvarumai lieka po pleistru.",
+      "reason": "Žaizdą pirma reikia nuplauti.",
+      "alternative": "Nuplauk vandeniu, tada pleistras.",
+      "lesson": "dėti pleistro ant nenuplautos žaizdos",
+      "sources": [
+        "nhs-cuts"
+      ]
+    },
+    {
+      "id": "blow",
+      "text": "Pūsti į žaizdą",
+      "harmful": true,
+      "consequence": "Iš burnos patenka bakterijų.",
+      "reason": "Į žaizdą nepūsti.",
+      "alternative": "Nuplauk vandeniu.",
+      "lesson": "pūsti į žaizdą",
+      "sources": [],
+      "needs_review": true
+    },
+    {
+      "id": "rinse",
+      "text": "Nuplauti žaizdą vandeniu",
+      "harmful": false,
+      "sources": [
+        "nhs-cuts"
+      ]
+    },
+    {
+      "id": "plaster",
+      "text": "Uždėti pleistrą",
+      "harmful": false,
+      "sources": [
+        "nhs-cuts"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "call",
+      "kind": "tap",
+      "choice": "Pašaukti suaugusįjį",
+      "text": "Šauk: „Reikia pagalbos!“",
+      "sources": [
+        "erc-lay-2025"
+      ]
+    },
+    {
+      "id": "wash",
+      "kind": "tap",
+      "choice": "Nusiplauti rankas",
+      "text": "Pirma nusiplauk rankas.",
+      "sources": [
+        "nhs-cuts"
+      ]
+    },
+    {
+      "id": "rinse",
+      "kind": "hold",
+      "choice": "Nuplauti žaizdą vandeniu",
+      "text": "Plauk vandeniu, kol nebeliks smėlio (2 min.).",
+      "sources": [
+        "nhs-cuts"
+      ],
+      "minutes": 2
+    },
+    {
+      "id": "plaster",
+      "kind": "tap",
+      "choice": "Uždėti pleistrą",
+      "text": "Uždėk pleistrą.",
+      "sources": [
+        "nhs-cuts"
+      ]
+    }
+  ],
+  "sources": [
+    "nhs-cuts",
+    "erc-lay-2025"
+  ]
+}

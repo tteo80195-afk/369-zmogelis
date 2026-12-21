@@ -1,0 +1,93 @@
+{
+  "id": "vaikai-05-kraujuoja",
+  "audience": "vaikams",
+  "n": 5,
+  "title": "Stipriai kraujuoja",
+  "intro": "Draugas įsipjovė ranką. Kraujo daug.",
+  "art": "cut",
+  "call112": "immediate",
+  "moreHelp": "Stiprus kraujavimas – suaugęs iškart skambina 112.",
+  "declinePerS": 0.5,
+  "harmHit": 20,
+  "actions": [
+    {
+      "id": "bare",
+      "text": "Liesti kraują plikomis rankomis",
+      "harmful": true,
+      "consequence": "Svetimas kraujas gali užkrėsti.",
+      "reason": "Jei yra – užsidėk pirštines.",
+      "alternative": "Spausk per švarų audinį, jei yra – su pirštinėmis.",
+      "lesson": "liesti svetimo kraujo plika ranka",
+      "sources": [
+        "nhs-cuts"
+      ]
+    },
+    {
+      "id": "swap",
+      "text": "Nuimti permirkusį audinį ir dėti naują",
+      "harmful": true,
+      "consequence": "Spaudimas nutrūksta, kraujas bėga vėl.",
+      "reason": "Naujas audinys dedamas ant viršaus.",
+      "alternative": "Dėk naują audinį ant viršaus ir spausk.",
+      "lesson": "nuimti permirkusio tvarsčio",
+      "sources": [
+        "nhs-cuts"
+      ]
+    },
+    {
+      "id": "peek",
+      "text": "Vis pakelti audinį pažiūrėti",
+      "harmful": true,
+      "consequence": "Kraujavimas vėl sustiprėja.",
+      "reason": "Spaudimas turi būti nuolatinis.",
+      "alternative": "Spausk nepaleisdamas.",
+      "lesson": "kilnoti audinio pažiūrėti",
+      "sources": [],
+      "needs_review": true
+    },
+    {
+      "id": "press",
+      "text": "Stipriai spausti švariu audiniu",
+      "harmful": false,
+      "sources": [
+        "erc-fa-2025",
+        "nhs-cuts"
+      ]
+    },
+    {
+      "id": "adult",
+      "text": "Šaukti suaugusįjį",
+      "harmful": false,
+      "sources": [
+        "erc-lay-2025"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "call",
+      "kind": "tap",
+      "choice": "Šaukti suaugusįjį",
+      "text": "Šauk garsiai: „Pagalbos!“",
+      "sources": [
+        "erc-lay-2025"
+      ]
+    },
+    {
+      "id": "press",
+      "kind": "hold",
+      "choice": "Stipriai spausti švariu audiniu",
+      "text": "Spausk ir nepaleisk (5 min.).",
+      "sources": [
+        "erc-fa-2025",
+        "nhs-cuts"
+      ],
+      "minutes": 5
+    }
+  ],
+  "sources": [
+    "erc-fa-2025",
+    "nhs-cuts",
+    "erc-lay-2025"
+  ]
+}

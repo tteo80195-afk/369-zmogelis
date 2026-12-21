@@ -1,0 +1,126 @@
+{
+  "id": "suaugusiems-05-uzspringo",
+  "audience": "suaugusiems",
+  "n": 5,
+  "title": "Užspringo",
+  "intro": "Restorane vyras staiga griebiasi už kaklo, negali kalbėti, kosulys silpnas.",
+  "art": "choke",
+  "call112": "when-worse",
+  "moreHelp": "Jei nepavyksta ar žmogus nebeatsako – 112 ir gaivinimas.",
+  "declinePerS": 0.9,
+  "harmHit": 18,
+  "timeLimitS": 90,
+  "bystanders": [
+    "fingers",
+    "onlyback"
+  ],
+  "actions": [
+    {
+      "id": "fingers",
+      "text": "Aklai kišti pirštus į burną",
+      "harmful": true,
+      "consequence": "Kąsnis nustumiamas giliau.",
+      "reason": "ERC: aklai pirštais nešalinti.",
+      "alternative": "Smūgiai į nugarą ir pilvo spaudimai.",
+      "lesson": "aklai kišti pirštų",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "thrustcough",
+      "text": "Iškart daryti pilvo spaudimus, nors jis stipriai kosi",
+      "harmful": true,
+      "consequence": "Trukdoma veiksmingam kosuliui.",
+      "reason": "Pirma raginama kosėti.",
+      "alternative": "Ragink kosėti; kai nebegali – smūgiai į nugarą.",
+      "lesson": "pilvo spaudimai, kol žmogus kosi",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "onlyback",
+      "text": "Daužyti nugarą be pabaigos, nepereinant prie pilvo spaudimų",
+      "harmful": true,
+      "consequence": "Kąsnis neišeina.",
+      "reason": "Po 5 smūgių – 5 pilvo spaudimai, pakaitomis.",
+      "alternative": "Kaitalok 5 smūgius ir 5 pilvo spaudimus.",
+      "lesson": "daužyti tik nugaros",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "nocheck",
+      "text": "Pavykus – nesikreipti į medikus",
+      "harmful": true,
+      "consequence": "Pilvo spaudimai gali sužaloti viduje.",
+      "reason": "Po pilvo spaudimų reikia mediko apžiūros.",
+      "alternative": "Po pagalbos – medikų apžiūra.",
+      "lesson": "nesikreipti į medikus po pilvo spaudimų",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "cough",
+      "text": "Raginti kosėti",
+      "harmful": false,
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "alt",
+      "text": "5 smūgiai į nugarą, 5 pilvo spaudimai pakaitomis",
+      "harmful": false,
+      "sources": [
+        "erc-fa-2025"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "ask",
+      "kind": "tap",
+      "choice": "Paklausti: „Ar užspringote?“",
+      "text": "Jis linkteli, kosulys silpnėja.",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "back",
+      "kind": "count",
+      "choice": "Iki 5 smūgių tarp menčių",
+      "text": "Palenk į priekį ir smūgiuok delnu tarp menčių.",
+      "sources": [
+        "erc-fa-2025"
+      ],
+      "count": 5
+    },
+    {
+      "id": "thrust",
+      "kind": "count",
+      "choice": "Iki 5 pilvo spaudimų",
+      "text": "Tik žaidime! Iki 5 pilvo spaudimų.",
+      "sources": [
+        "erc-fa-2025"
+      ],
+      "count": 5
+    },
+    {
+      "id": "doc",
+      "kind": "tap",
+      "choice": "Pavyko – pasiūlyti medikų apžiūrą",
+      "text": "Po pilvo spaudimų reikia mediko apžiūros.",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    }
+  ],
+  "sources": [
+    "erc-fa-2025"
+  ]
+}

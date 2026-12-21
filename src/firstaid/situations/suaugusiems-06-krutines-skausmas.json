@@ -1,0 +1,134 @@
+{
+  "id": "suaugusiems-06-krutines-skausmas",
+  "audience": "suaugusiems",
+  "n": 6,
+  "title": "Krūtinės skausmas",
+  "intro": "Kolega skundžiasi spaudžiančiu skausmu krūtinėje, prakaituoja. Alergijos aspirinui neturi.",
+  "art": "chest2",
+  "call112": "immediate",
+  "moreHelp": "Įtariant širdies skausmą – 112.",
+  "declinePerS": 0.4,
+  "harmHit": 18,
+  "timeLimitS": 120,
+  "bystanders": [
+    "walk",
+    "alone"
+  ],
+  "actions": [
+    {
+      "id": "allergic",
+      "text": "Duoti aspirino žmogui, alergiškam aspirinui",
+      "harmful": true,
+      "consequence": "Gali sukelti sunkią alerginę reakciją.",
+      "reason": "ERC: ne asmenims, alergiškiems aspirinui.",
+      "alternative": "Paklausk apie alergiją; jei yra – aspirino neduok.",
+      "lesson": "duoti aspirino alergiškam",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "walk",
+      "text": "Liepti pavaikščioti, kad praeitų",
+      "harmful": true,
+      "consequence": "Širdžiai tenka daugiau darbo.",
+      "reason": "ERC: sodinti ar guldyti patogiai.",
+      "alternative": "Pasodink ar paguldyk patogiai.",
+      "lesson": "liepti vaikščioti esant krūtinės skausmui",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "alone",
+      "text": "Palikti vieną ir eiti ieškoti pagalbos",
+      "harmful": true,
+      "consequence": "Pablogėjus niekas nepadės.",
+      "reason": "ERC: likti šalia, kol atvyks medikai.",
+      "alternative": "Būk šalia.",
+      "lesson": "palikti vieną",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "drive",
+      "text": "Leisti pačiam vairuoti į ligoninę",
+      "harmful": true,
+      "consequence": "Gali pablogėti vairuojant.",
+      "reason": "Skambinama 112.",
+      "alternative": "Skambink 112.",
+      "lesson": "leisti vairuoti su krūtinės skausmu",
+      "sources": [],
+      "needs_review": true
+    },
+    {
+      "id": "sit",
+      "text": "Pasodinti ar paguldyti patogiai",
+      "harmful": false,
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "asp",
+      "text": "Padėti sukramtyti 150–500 mg aspirino",
+      "harmful": false,
+      "sources": [
+        "erc-fa-2025"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "sit",
+      "kind": "tap",
+      "choice": "Pasodinti ar paguldyti patogiai",
+      "text": "Nuramink ir pasodink.",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "allergy",
+      "kind": "place",
+      "choice": "Paklausti apie alergiją ir duoti aspirino",
+      "text": "Ką darai?",
+      "sources": [
+        "erc-fa-2025"
+      ],
+      "spots": [
+        {
+          "id": "chew",
+          "label": "Nėra alergijos – sukramtyti 150–500 mg aspirino",
+          "ok": true,
+          "why": "ERC 2025."
+        },
+        {
+          "id": "swallowAll",
+          "label": "Duoti visą pakuotę",
+          "ok": false,
+          "why": "Dozė 150–500 mg."
+        },
+        {
+          "id": "noask",
+          "label": "Duoti neklausus apie alergiją",
+          "ok": false,
+          "why": "Alergiškam aspirino neduodama."
+        }
+      ]
+    },
+    {
+      "id": "stay",
+      "kind": "tap",
+      "choice": "Likti šalia, kol atvyks medikai",
+      "text": "Būk šalia.",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    }
+  ],
+  "sources": [
+    "erc-fa-2025"
+  ]
+}

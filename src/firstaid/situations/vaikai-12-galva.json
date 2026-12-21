@@ -1,0 +1,100 @@
+{
+  "id": "vaikai-12-galva",
+  "audience": "vaikams",
+  "n": 12,
+  "title": "Susitrenkė galvą",
+  "intro": "Žaidžiant futbolą draugas susitrenkė galvą. Jam skauda ir svaigsta.",
+  "art": "head",
+  "call112": "none",
+  "moreHelp": "Jei vemia, labai mieguistas ar painiojasi – suaugęs iškart kreipiasi į gydytoją.",
+  "declinePerS": 0.1,
+  "harmHit": 15,
+  "actions": [
+    {
+      "id": "play",
+      "text": "Žaisti toliau",
+      "harmful": true,
+      "consequence": "Smūgis gali pasikartoti, būklė pablogėti.",
+      "reason": "Susitrenkus galvą žaidimas nutraukiamas.",
+      "alternative": "Sustok ir pasėdėk su suaugusiuoju.",
+      "lesson": "žaisti toliau susitrenkus galvą",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "secret",
+      "text": "Nieko nesakyti suaugusiajam",
+      "harmful": true,
+      "consequence": "Niekas nepastebės, jei pablogės.",
+      "reason": "Reikia suaugusiojo ir gydytojo įvertinimo.",
+      "alternative": "Pasakyk suaugusiajam.",
+      "lesson": "slėpti, kad susitrenkė galvą",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "stop",
+      "text": "Sustoti ir pasėdėti su suaugusiuoju",
+      "harmful": false,
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "tell",
+      "text": "Pasakyti suaugusiajam",
+      "harmful": false,
+      "sources": [
+        "erc-fa-2025"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "stop",
+      "kind": "tap",
+      "choice": "Sustoti žaisti",
+      "text": "Žaidimą stabdome.",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "tell",
+      "kind": "tap",
+      "choice": "Pasakyti suaugusiajam",
+      "text": "Papasakok, kas nutiko.",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "watch",
+      "kind": "place",
+      "choice": "Kada iškart pas gydytoją?",
+      "text": "Kas rodo, kad reikia gydytojo?",
+      "sources": [
+        "erc-fa-2025"
+      ],
+      "spots": [
+        {
+          "id": "vomit",
+          "label": "Vemia, labai mieguistas, painiojasi",
+          "ok": true,
+          "why": "Tai smegenų sukrėtimo požymiai (ERC 2025)."
+        },
+        {
+          "id": "hungry",
+          "label": "Nori valgyti",
+          "ok": false,
+          "why": "Tai ne pavojaus požymis."
+        }
+      ]
+    }
+  ],
+  "sources": [
+    "erc-fa-2025"
+  ]
+}

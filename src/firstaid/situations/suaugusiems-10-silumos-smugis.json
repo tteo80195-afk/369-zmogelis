@@ -1,0 +1,95 @@
+{
+  "id": "suaugusiems-10-silumos-smugis",
+  "audience": "suaugusiems",
+  "n": 10,
+  "title": "Šilumos smūgis",
+  "intro": "Karštą dieną bėgikas sutrikęs, kalba nerišliai, oda karšta.",
+  "art": "heat",
+  "call112": "immediate",
+  "moreHelp": "Šilumos smūgis: 112 ir vėsinimas iškart, vėsinti ir vežant.",
+  "declinePerS": 0.6,
+  "harmHit": 18,
+  "timeLimitS": 120,
+  "bystanders": [
+    "waitonly",
+    "driveNow"
+  ],
+  "actions": [
+    {
+      "id": "waitonly",
+      "text": "Laukti greitosios nieko nedarant",
+      "harmful": true,
+      "consequence": "Kūno temperatūra kyla toliau.",
+      "reason": "Vėsinti reikia iškart.",
+      "alternative": "Patrauk į pavėsį ir aktyviai vėsink.",
+      "lesson": "laukti nevėsinus",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "sun",
+      "text": "Palikti saulėje su visais drabužiais",
+      "harmful": true,
+      "consequence": "Kaitimas tęsiasi.",
+      "reason": "Pavėsis ir drabužių nuėmimas – pirmas žingsnis.",
+      "alternative": "Pavėsis, nuimti nereikalingus drabužius.",
+      "lesson": "palikti karštyje",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "driveNow",
+      "text": "Vežti savo automobiliu prieš pradedant vėsinti",
+      "harmful": true,
+      "consequence": "Prarandamos minutės vėsinimui.",
+      "reason": "Vėsinti pradedama iškart, kartu kviečiant pagalbą.",
+      "alternative": "Vėsink iškart ir tęsk vežant.",
+      "lesson": "vežti neatvėsinus",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "shade",
+      "text": "Patraukti į pavėsį, nuimti drabužius",
+      "harmful": false,
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "cool",
+      "text": "Aktyviai vėsinti (vanduo, ledas)",
+      "harmful": false,
+      "sources": [
+        "erc-fa-2025"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "shade",
+      "kind": "tap",
+      "choice": "Patraukti į pavėsį, nuimti drabužius",
+      "text": "Pavėsis, nuimk nereikalingus drabužius.",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "cool",
+      "kind": "hold",
+      "choice": "Aktyviai vėsinti",
+      "text": "Pilk vėsų vandenį, dėk ledą. 15 min. (1 s = 1 min.).",
+      "sources": [
+        "erc-fa-2025"
+      ],
+      "minutes": 15
+    }
+  ],
+  "sources": [
+    "erc-fa-2025"
+  ]
+}
