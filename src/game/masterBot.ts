@@ -70,7 +70,7 @@ export function playMaster(g: MasterGame, opts: { react: boolean; imprecise: num
   };
   for (const id of ['look', 'fast', 'operate'] as TriageId[]) doIt({ t: 'triage', id });
   const v = g.mv;
-  const base = correctPlay(v.secondary, 'definitive');
+  const base = correctPlay(g.secs(), 'definitive');
   for (const a of base) {
     if (g.phase === 'ended') break;
     if (a.t === 'decide') {

@@ -1,8 +1,9 @@
 import type { Action } from './engine';
-import { INSPECT, QUADRANTS } from './data';
+import { INSPECT, QUADRANTS, type TargetId } from './data';
 
 /** Teisinga eiga pagal medicinos skirtuką (naudojama testams ir demonstracijai). */
-export function correctPlay(secondary: string | null, choice: 'definitive' | 'damage'): Action[] {
+export function correctPlay(secondary: string | string[] | null, choice: 'definitive' | 'damage'): Action[] {
+  const secs = Array.isArray(secondary) ? secondary : secondary ? [secondary] : [];
   const a: Action[] = [
     { t: 'prep', id: 'fixKnife' },
     { t: 'prep', id: 'checklist' },
@@ -27,9 +28,9 @@ export function correctPlay(secondary: string | null, choice: 'definitive' | 'da
     { t: 'use', tool: 'cautery', target: 'liver' },
     { t: 'use', tool: 'needle', target: 'liver' },
   ];
-  for (const o of INSPECT) {
+  for (const o of [...INSPECT, ...(secs.filter((x) => !INSPECT.includes(x as TargetId)) as TargetId[])]) {
     a.push({ t: 'use', tool: 'forceps', target: o });
-    if (o === secondary) a.push({ t: 'use', tool: 'needle', target: o });
+    if (secs.includes(o)) a.push({ t: 'use', tool: 'needle', target: o });
   }
   a.push({ t: 'decide', choice });
   for (const q of QUADRANTS) a.push({ t: 'use', tool: 'forceps', target: q });

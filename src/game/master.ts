@@ -1,7 +1,8 @@
 import { mulberry32 } from '../sim/rng';
 import type { CaseData, CaseVariant } from './caseTypes';
-import { Game, type Action, type ActionResult, type Outcome, type ScoreResult, type Snapshot } from './engine';
+import { Game, stabVariant, type Action, type ActionResult, type Outcome, type ScoreResult, type Snapshot } from './engine';
 import { TARGET_BY_ID, TOOL_BY_ID, type TargetId, type ToolId } from './data';
+import type { StabPoint } from './stab';
 
 /**
  * T20. Meistro kepenų atvejis.
@@ -114,7 +115,7 @@ export interface MasterInfo {
   /** Vaizdui: kraujas iš naujos vietos. */
   newBleedAt: TargetId | null;
   /** Kuris meistro atvejis ir jo klausimai „kodėl“. */
-  caseId: 'liver' | 'spleen';
+  caseId: 'liver' | 'spleen' | 'organ';
   questions: WhyQuestion[];
   /** Blužnies atvejo būsena (vaizdui). */
   spleen?: Record<string, boolean>;
@@ -143,11 +144,13 @@ export class MasterGame extends Game {
   private inexact = 0;
   private mDed: { points: number; reason: string; source?: string }[] = [];
 
-  constructor(c: CaseData, seed: number) {
+  constructor(c: CaseData, seed: number, opts: { stab?: StabPoint } = {}) {
     const rng = mulberry32((seed ^ 0x5bd1e995) >>> 0);
-    const v = MASTER_VARIANTS[Math.floor(rng() * MASTER_VARIANTS.length)]!;
+    let v = MASTER_VARIANTS[Math.floor(rng() * MASTER_VARIANTS.length)]!;
+    // Durtinė žaizda: papildomi sužalojimai iš anatomijos; neįprasta arterija ir atšalimas – iš meistro varianto
+    if (opts.stab) v = { ...stabVariant(opts.stab, v), aberrant: v.aberrant, triad: v.triad };
     const patient = v.triad ? { ...c.patient, temp: 34.4, initialLossMl: c.patient.initialLossMl + 200 } : c.patient;
-    super({ ...c, variants: [v], patient, prepSeconds: MASTER_PARAMS.prepSeconds }, seed);
+    super({ ...c, variants: [v], patient, prepSeconds: MASTER_PARAMS.prepSeconds }, seed, { stab: opts.stab });
     this.mv = v;
     // Dvi skirtingos komplikacijos iš keturių, be pranešimo
     const all: ComplicationId[] = ['knot', 'newBleed', 'bile', 'lineStop'];
@@ -244,7 +247,7 @@ export class MasterGame extends Game {
       return this.yes('Pjautuvinio raiščio kraujuojanti vieta perrišta.');
     }
     // Meistro lygyje kiekvienas netikslus judesys kainuoja
-    if (!this.dry && this.phase === 'op' && !TOOL_BY_ID[tool].allowed.includes(target) && this.inexact < 30) {
+    if (!this.dry && this.phase === 'op' && !TOOL_BY_ID[tool].allowed.includes(target) && this.inexact < 30 && !(tool === 'needle' && this.secs().includes(target))) {
       const p = Math.min(4, 30 - this.inexact);
       this.inexact += p;
       this.mDed.push({ points: p, reason: `Netikslus judesys: ${TOOL_BY_ID[tool].lt} ant „${TARGET_BY_ID[target].lt}“` });

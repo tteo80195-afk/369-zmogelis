@@ -1,6 +1,7 @@
 import { PHYSIO_DT, Physiology, type Vitals } from '../sim/physiology';
 import { mulberry32 } from '../sim/rng';
 import type { CaseData, CaseVariant } from './caseTypes';
+import { describeEntry, type StabPoint } from './stab';
 import { INSPECT, QUADRANTS, TARGET_BY_ID, TOOLS, TOOL_BY_ID, type TargetId, type ToolId } from './data';
 
 export type PrepId = 'fixKnife' | 'checklist' | 'orderBlood' | 'antibiotic' | 'warming' | 'prepWide' | 'prepNarrow';
@@ -101,6 +102,9 @@ export interface Flags {
   inspected: TargetId[];
   secondaryFound: boolean;
   secondaryRepaired: boolean;
+  /** Rasti ir susiūti papildomi sužalojimai (keli organai). */
+  secFound: TargetId[];
+  secRepaired: TargetId[];
   decision: 'definitive' | 'damage' | null;
   damageIndicatedAtDecision: boolean;
   counted: boolean;
@@ -123,6 +127,8 @@ export interface Snapshot {
   vitals: Vitals;
   flags: Flags;
   variant: CaseVariant;
+  /** Durtinė žaizda: įdūrio vieta, kryptis ir pažeisti organai (vaizdui). */
+  stab: StabPoint | null;
   stepsDone: number;
   hintLevel: number;
   hintStep: number;
@@ -164,7 +170,8 @@ export function isValidAction(a: unknown): a is Action {
   }
 }
 
-const STEP_W = 40 / 15;
+/** Būtinų žingsnių taškai (40) dalijami po lygiai visiems atvejo žingsniams. */
+const STEP_TOTAL = 40;
 
 /**
  * Eilės tvarka tikrinama tik ten, kur ji svarbi: žingsnis „ne eilės tvarka“, jei jį atliekant
@@ -284,11 +291,18 @@ export class Game {
   protected finalScore: ScoreResult | null = null;
   protected acc = 0;
 
-  constructor(c: CaseData, seed: number) {
+  /** Durtinė žaizda (jei atvejis sugeneruotas iš 1000 dūrių). */
+  readonly stab: StabPoint | null;
+  protected stepW = STEP_TOTAL / 15;
+
+  constructor(c: CaseData, seed: number, opts: { stab?: StabPoint } = {}) {
     this.c = c;
     this.seed = seed;
     const rng = mulberry32(seed);
-    this.variant = c.variants[Math.floor(rng() * c.variants.length)] ?? c.variants[0]!;
+    this.stab = opts.stab ?? null;
+    const v0 = c.variants[Math.floor(rng() * c.variants.length)] ?? c.variants[0]!;
+    // Jei atvejo variantas jau sudarytas iš dūrio (meistro lygis), jis paliekamas
+    this.variant = opts.stab && !v0.secondaries ? stabVariant(opts.stab, v0) : v0;
     this.physio = new Physiology(c.patient);
     this.stepAt = c.steps.map(() => null);
     this.stepInOrder = c.steps.map(() => true);
@@ -299,7 +313,7 @@ export class Game {
       packedEver: [], paused: false, falciformClamped: false, falciformDivided: false, retractor: false,
       capsuleTear: false, handCompression: false, pringle: false, knifeOut: false, knifeEarly: false,
       coagulated: false, sutured: false, liverPacked: false, balloon: false, inspected: [], secondaryFound: false,
-      secondaryRepaired: false, decision: null, damageIndicatedAtDecision: false, counted: false, drain: false,
+      secondaryRepaired: false, secFound: [], secRepaired: [], decision: null, damageIndicatedAtDecision: false, counted: false, drain: false,
       fasciaClosed: false, skinClosed: false, tempClosed: false, assistant: null, table: ['hands'],
     };
     this.log('info', `Atvejis: ${c.title.lt}. ${c.story.lt}`);
@@ -393,8 +407,22 @@ export class Game {
       if (f.coagulated) r *= B.coagulationFactor;
     }
     if (f.capsuleTear && !f.sutured) r += B.capsuleTear;
-    if (this.variant.secondary && !f.secondaryRepaired) r += B.secondaryInjury;
+    r += B.secondaryInjury * this.secs().filter((t) => !f.secRepaired.includes(t)).length;
     return r;
+  }
+
+  /** Papildomi pažeisti organai (vienas iš variantų arba keli iš durtinės žaizdos). */
+  secs(): TargetId[] {
+    const v = this.variant;
+    return (v.secondaries ?? (v.secondary ? [v.secondary] : [])) as TargetId[];
+  }
+  /** Ar visi papildomi sužalojimai susiūti. */
+  allSecRepaired(): boolean {
+    return this.secs().every((t) => this.f.secRepaired.includes(t));
+  }
+  protected syncSec(): void {
+    this.f.secondaryFound = this.f.secFound.length > 0;
+    this.f.secondaryRepaired = this.allSecRepaired();
   }
 
   /** Žalos kontrolė indikuotina: šaltis, rūgštėjimas, blogas krešėjimas arba žarnų turinio tarša (Vanderbilt). */
@@ -535,6 +563,14 @@ export class Game {
     }
     if (T.inside && !f.peritoneumOpen) return this.no(`${T.lt}: dar nepasiekiama, pilvaplėvė neatverta.`);
     if ((target === 'peritoneum' || target === 'fascia') && !f.incision) return this.no('Pirma reikia odos pjūvio.');
+    // Papildomo sužalojimo siuvimas (bet kuriame organe, kurį pasiekė peilis)
+    if (tool === 'needle' && this.secs().includes(target) && this.phase === 'op') {
+      if (!f.secFound.includes(target)) return this.waste(`${T.lt}: žaizda dar nerasta – pirma apžiūrėkite.`);
+      if (f.secRepaired.includes(target)) return this.waste('Jau susiūta.');
+      f.secRepaired.push(target);
+      this.syncSec();
+      return this.yes(`${T.lt}: žaizda susiūta.`);
+    }
 
     if (!tool_.allowed.includes(target)) {
       const sharp: ToolId[] = ['scalpel', 'scissors', 'kelly', 'cautery', 'needle', 'stapler', 'vascular'];
@@ -642,11 +678,6 @@ export class Game {
         return this.yes('Fascija susiūta.');
       case 'needle@gallbladder':
       case 'needle@duodenum':
-        if (this.variant.secondary === target && f.secondaryFound) {
-          if (f.secondaryRepaired) return this.waste('Jau susiūta.');
-          f.secondaryRepaired = true;
-          return this.yes(`${T.lt}: žaizda susiūta.`);
-        }
         return this.waste(`${T.lt}: žaizdos nėra, siūti nereikia.`);
       case 'stapler@skin':
         if (!f.fasciaClosed) return this.no('Pirma susiūkite fasciją.');
@@ -683,12 +714,13 @@ export class Game {
     }
     // Pincetas
     if (tool === 'forceps') {
-      if (INSPECT.includes(target)) {
+      if (INSPECT.includes(target) || this.secs().includes(target)) {
         if (f.inspected.includes(target)) return this.waste(`${T.lt} jau apžiūrėta.`);
         f.inspected.push(target);
-        if (this.variant.secondary === target) {
-          f.secondaryFound = true;
-          return this.yes(`${T.lt}: RASTA ANTRA ŽAIZDA. Ją reikia susiūti.`);
+        if (this.secs().includes(target)) {
+          f.secFound.push(target);
+          this.syncSec();
+          return this.yes(`${T.lt}: RASTA ŽAIZDA. Ją reikia susiūti.`);
         }
         return this.yes(`${T.lt}: sveika.`);
       }
@@ -830,7 +862,7 @@ export class Game {
       case 9: return f.handCompression && f.pringle;
       case 10: return f.knifeOut;
       case 11: return f.knifeOut && (f.sutured || f.liverPacked || f.balloon);
-      case 12: return INSPECT.every((o) => f.inspected.includes(o)) && (!this.variant.secondary || f.secondaryRepaired);
+      case 12: return INSPECT.every((o) => f.inspected.includes(o)) && this.allSecRepaired();
       case 13: return f.decision !== null;
       case 14: return f.counted;
       case 15: return f.tempClosed || (f.drain && f.fasciaClosed && f.skinClosed);
@@ -905,8 +937,8 @@ export class Game {
     const bleed = this.baseBleed({ releaseHands: true }) * this.physio.v.coag;
     let reason = '';
     if (bleed > 20) reason = `Pilvas uždarytas nesustabdžius kraujavimo (${bleed.toFixed(0)} ml/min): pacientas mirė po operacijos.`;
-    else if (this.variant.secondary && !f.secondaryRepaired)
-      reason = 'Praleista antra žaizda: pacientas mirė po operacijos.';
+    else if (!this.allSecRepaired())
+      reason = 'Praleista žaizda kitame organe: pacientas mirė po operacijos.';
     else if (f.decision === 'definitive' && f.damageIndicatedAtDecision)
       reason = 'Ilga galutinė operacija šaltam, rūgštėjančiam pacientui: pacientas mirė.';
     else if (this.physio.v.sbp < this.c.physiologyGame.closeMinSbp)
@@ -937,14 +969,15 @@ export class Game {
     const survived = this.outcome ? this.outcome.survived : !v.dead;
 
     // Būtini žingsniai (40)
+    this.stepW = STEP_TOTAL / this.c.steps.length;
     let steps = 0;
     this.c.steps.forEach((s, i) => {
       if (this.stepAt[i] === null) {
-        ded.push({ category: 'steps', points: STEP_W, reason: `Neatliktas ${s.n} žingsnis: ${s.lt}. ${s.error}`, source: s.source });
+        ded.push({ category: 'steps', points: this.stepW, reason: `Neatliktas ${s.n} žingsnis: ${s.lt}. ${s.error}`, source: s.source });
       } else if (!this.orderOk(i)) {
-        steps += STEP_W / 2;
-        ded.push({ category: 'steps', points: STEP_W / 2, reason: `${s.n} žingsnis atliktas ne eilės tvarka: ${s.lt}`, source: s.source });
-      } else steps += STEP_W;
+        steps += this.stepW / 2;
+        ded.push({ category: 'steps', points: this.stepW / 2, reason: `${s.n} žingsnis atliktas ne eilės tvarka: ${s.lt}`, source: s.source });
+      } else steps += this.stepW;
     });
 
     // Kraujavimo valdymas (20): 12 už netektą kiekį, 8 už laiką iki sustabdymo
@@ -1068,6 +1101,7 @@ export class Game {
       vitals: { ...this.physio.v },
       flags: structuredClone(this.f),
       variant: this.variant,
+      stab: this.stab,
       stepsDone: this.stepAt.filter((x) => x !== null).length,
       hintLevel: idx < 0 ? 0 : this.hintLevels[idx]!,
       hintStep: idx + 1,
@@ -1093,4 +1127,17 @@ export function fmtTime(s: number): string {
   const m = Math.floor(s / 60);
   const ss = Math.floor(s % 60);
   return `${m}:${ss.toString().padStart(2, '0')}`;
+}
+
+/** Variantas iš durtinės žaizdos: pažeisti organai (be pagrindinio) – papildomi sužalojimai. */
+const HOLLOW = ['stomach', 'bowel', 'duodenum'];
+export function stabVariant(p: StabPoint, base: CaseVariant, main: string[] = ['liver']): CaseVariant {
+  const secs = p.hits.map((h) => h[0]).filter((t) => !main.includes(t));
+  return {
+    id: `stab-${p.i}`,
+    lt: `Durtinė žaizda ${describeEntry(p)}${secs.length ? `; taip pat pažeista: ${secs.length}` : ''}`,
+    secondary: secs[0] ?? null,
+    secondaries: secs,
+    contamination: secs.some((t) => HOLLOW.includes(t)) || !!base.contamination,
+  };
 }

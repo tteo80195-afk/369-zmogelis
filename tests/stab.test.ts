@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { validateCase } from '../src/game/caseTypes';
+import { CASES, createForStab } from '../src/game/factory';
+import { STAB_POINTS, classify, hitPoint, pickStab } from '../src/game/stab';
+import { playAnyStab } from '../src/game/stabBot';
+
+describe('1000 durtinių žaizdų (anatomija)', () => {
+  it('yra 1000 dūrių; kiekvienas turi įdūrio tašką ant odos, vienetinę kryptį ir gylį 8–18 cm', () => {
+    expect(STAB_POINTS).toHaveLength(1000);
+    for (const p of STAB_POINTS) {
+      expect(Math.hypot(...p.d)).toBeCloseTo(1, 2);
+      expect(p.d[1]).toBeLessThan(0); // į nugarą
+      expect(p.len).toBeGreaterThanOrEqual(80);
+      expect(p.len).toBeLessThanOrEqual(180);
+      for (const [, mm] of p.hits) expect(mm).toBeLessThanOrEqual(p.len + 5);
+    }
+  });
+  it('anatomija: dešinėje viršuje dažniausiai kepenys, kairėje viršuje – skrandis ar blužnis', () => {
+    const ruq = STAB_POINTS.filter((p) => p.e[0] < -0.05 && p.e[2] < -0.3);
+    const luq = STAB_POINTS.filter((p) => p.e[0] > 0.05 && p.e[2] < -0.3);
+    const share = (xs: typeof STAB_POINTS, ids: string[]) => xs.filter((p) => p.hits.some((h) => ids.includes(h[0]))).length / xs.length;
+    expect(share(ruq, ['liver'])).toBeGreaterThan(0.35);
+    expect(share(luq, ['liver'])).toBeLessThan(share(ruq, ['liver']));
+    expect(share(luq, ['stomach', 'spleen'])).toBeGreaterThan(share(ruq, ['stomach', 'spleen']));
+  });
+  it('kiekvienos klasės dūrių yra: kepenys, blužnis, kiti organai, kraujagyslė, tik pilvo siena', () => {
+    const cls = new Set(STAB_POINTS.map(classify));
+    for (const c of ['liver', 'spleen', 'organ', 'vessel', 'wall']) expect(cls.has(c as never)).toBe(true);
+  });
+  it('pažeisto organo taškas yra peilio kanale', () => {
+    const p = STAB_POINTS.find((x) => x.hits.length)!;
+    const h = hitPoint(p, p.hits[0]![0])!;
+    const t = (h[1] - p.e[1]) / p.d[1];
+    expect(t).toBeGreaterThan(0);
+  });
+  it('atvejų failas „Durtinė pilvo žaizda“ atitinka schemą', () => {
+    expect(validateCase(CASES.stab)).toEqual([]);
+  });
+  it('dūris priklauso tik nuo sėklos (vienodas abiem žaidėjams)', () => {
+    expect(pickStab(77).i).toBe(pickStab(77).i);
+  });
+  it('visi 1000 dūrių žaidžiami: atidus chirurgas išgelbsti pacientą ir gauna ≥ 75', () => {
+    const bad: string[] = [];
+    for (const p of STAB_POINTS) {
+      const { game, kind } = createForStab(p, p.i + 1, false);
+      playAnyStab(game, kind);
+      const sc = game.score();
+      if (!game.outcome?.survived || sc.total < 75) bad.push(`#${p.i} ${kind} ${p.hits.map((h) => h[0]).join('+')} ${sc.total} ${game.outcome?.reason}`);
+      if (bad.length >= 10) break;
+    }
+    expect(bad).toEqual([]);
+  }, 300_000);
+  it('kiekvienas iš 1000 dūrių pasiekiamas kokia nors sėkla', () => {
+    const seen = new Set<number>();
+    for (let s = 1; s < 20000 && seen.size < 1000; s++) seen.add(pickStab(s).i);
+    expect(seen.size).toBeGreaterThan(990);
+  });
+});

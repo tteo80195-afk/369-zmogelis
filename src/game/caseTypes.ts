@@ -15,6 +15,8 @@ export interface CaseVariant {
   id: string;
   lt: string;
   secondary: string | null;
+  /** Keli pažeisti organai (durtinė žaizda): kiekvieną reikia rasti ir susiūti. */
+  secondaries?: string[];
   contamination?: boolean;
 }
 

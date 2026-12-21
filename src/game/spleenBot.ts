@@ -7,8 +7,10 @@ import { SPLEEN_WHY, SpleenGame } from './spleen';
 type SAction = Action | { t: 'triage'; id: TriageId } | { t: 'why'; i: number; choice: number };
 
 /** Teisinga blužnies atvejo eiga (pagal žurnalo lentelę). */
-export function spleenPlay(secondary: string | null, pancreas: boolean): Action[] {
+export function spleenPlay(secondary: string | string[] | null, pancreas: boolean): Action[] {
+  const secs = Array.isArray(secondary) ? secondary : secondary ? [secondary] : [];
   const a: Action[] = [
+    { t: 'prep', id: 'fixKnife' },
     { t: 'prep', id: 'checklist' },
     { t: 'prep', id: 'orderBlood' },
     { t: 'prep', id: 'antibiotic' },
@@ -23,6 +25,7 @@ export function spleenPlay(secondary: string | null, pancreas: boolean): Action[
     { t: 'pause' },
     { t: 'use', tool: 'retractor', target: 'abdomen' },
     { t: 'use', tool: 'hands', target: 'spleen' },
+    { t: 'use', tool: 'hands', target: 'knife' },
     { t: 'use', tool: 'scissors', target: 'splenorenal' },
     { t: 'use', tool: 'scissors', target: 'splenocolic' },
     { t: 'use', tool: 'scissors', target: 'splenophrenic' },
@@ -33,9 +36,10 @@ export function spleenPlay(secondary: string | null, pancreas: boolean): Action[
     { t: 'use', tool: 'needle', target: 'splenichilum' },
     { t: 'use', tool: 'cautery', target: 'quad_LUQ' },
   ];
-  for (const o of ['stomach', 'bowel', 'diaphragm', 'kidneyL'] as TargetId[]) {
+  const look = ['stomach', 'bowel', 'diaphragm', 'kidneyL', ...secs.filter((x) => !['stomach', 'bowel', 'diaphragm', 'kidneyL'].includes(x))] as TargetId[];
+  for (const o of look) {
     a.push({ t: 'use', tool: 'forceps', target: o });
-    if (o === secondary) a.push({ t: 'use', tool: 'needle', target: o });
+    if (secs.includes(o)) a.push({ t: 'use', tool: 'needle', target: o });
   }
   for (const q of QUADRANTS) a.push({ t: 'use', tool: 'forceps', target: q });
   a.push({ t: 'count' });
@@ -85,10 +89,12 @@ export function playSpleen(g: SpleenGame, opts: { react: boolean; imprecise: num
     wait(g, 1.5);
     if (opts.react) react();
   };
-  doIt({ t: 'triage', id: 'look' });
-  doIt({ t: 'triage', id: 'fast' });
-  doIt({ t: 'triage', id: g.sv.stable ? 'ct' : 'operate' });
-  if (g.phase !== 'ended') for (const a of spleenPlay(g.sv.secondary, !!g.sv.pancreas)) doIt(a);
+  if (g.master) {
+    doIt({ t: 'triage', id: 'look' });
+    doIt({ t: 'triage', id: 'fast' });
+    doIt({ t: 'triage', id: g.sv.stable ? 'ct' : 'operate' });
+  }
+  if (g.phase !== 'ended') for (const a of spleenPlay(g.secs(), !!g.sv.pancreas)) doIt(a);
   for (let i = 0; i < 40 && g.phase !== 'ended'; i++) g.tick(30);
   if (opts.answerWhy !== false) SPLEEN_WHY.forEach((w, i) => g.apply({ t: 'why', i, choice: w.correct }));
 }

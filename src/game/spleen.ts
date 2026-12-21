@@ -1,6 +1,7 @@
 import { mulberry32 } from '../sim/rng';
 import type { CaseData, CaseVariant } from './caseTypes';
-import { Game, type Action, type ActionResult, type Outcome, type Snapshot } from './engine';
+import { Game, stabVariant, type Action, type ActionResult, type Outcome, type Snapshot } from './engine';
+import type { StabPoint } from './stab';
 import { TARGET_BY_ID, TOOL_BY_ID, type TargetId, type ToolId } from './data';
 import type { MasterInfo, MasterScore, TriageId, WhyQuestion } from './master';
 
@@ -100,16 +101,24 @@ export class SpleenGame extends Game {
   /** Stabilus pacientas teisingai gydomas neoperuojant. */
   nonOperative = false;
 
-  constructor(c: CaseData, seed: number) {
+  readonly master: boolean;
+
+  constructor(c: CaseData, seed: number, opts: { stab?: StabPoint; master?: boolean } = {}) {
     const rng = mulberry32((seed ^ 0x2c1b3c6d) >>> 0);
     const vs = c.variants as SpleenVariant[];
-    const v = vs[Math.floor(rng() * vs.length)]!;
+    let v: SpleenVariant = vs[Math.floor(rng() * vs.length)]!;
+    if (opts.stab) {
+      // Durtinė žaizda: pažeisti organai iš anatomijos; kasos uodega – blužnies atvejo logika
+      const hits = opts.stab.hits.map((h) => h[0]);
+      const sv = stabVariant(opts.stab, vs[0]!, ['spleen', 'pancreas']);
+      v = { ...sv, pancreas: hits.includes('pancreas') };
+    }
     const patient = v.stable ? { ...c.patient, hr: 92, sbp: 124, dbp: 78, rr: 18, initialLossMl: 400 } : c.patient;
-    super({ ...c, variants: [v], patient }, seed);
+    super({ ...c, variants: [v], patient }, seed, {});
     this.sv = v;
-    // Peilio šiame atvejyje nėra
-    this.f.knifeOut = true;
-    this.f.knifeFixed = true;
+    this.master = opts.master ?? !opts.stab;
+    if (!this.master) this.triage.decided = 'operate';
+    (this as unknown as { stab: StabPoint | null }).stab = opts.stab ?? null;
     const all: SpleenComplication[] = ['tieSlip', 'sgBleed', 'lineStop'];
     const pick: SpleenComplication[] = [];
     while (pick.length < 2) {
@@ -118,7 +127,7 @@ export class SpleenGame extends Game {
     }
     this.comps = pick.map((id) => ({ id, delay: id === 'lineStop' ? 40 + rng() * 60 : 15 + rng() * 35, armedAt: null, at: null, handled: false }));
     this.events.length = 0;
-    this.log('info', 'Atvejis: vyras, 28 m., eismo įvykis, skundžiasi kairio šono skausmu. Daugiau nieko nežinoma.');
+    this.log('info', 'Atvejis: vyras, 28 m., peilis įsmigęs kairėje viršutinėje pilvo dalyje. Daugiau nieko nežinoma.');
   }
 
   // ---------- Veiksmai ----------
@@ -131,9 +140,8 @@ export class SpleenGame extends Game {
       this.why[a.i] = a.choice;
       return this.yes('Atsakymas įrašytas.');
     }
-    if (a.t === 'hint') return this.no('Meistro lygyje patarimų nėra.');
+    if (this.master && a.t === 'hint') return this.no('Meistro lygyje patarimų nėra.');
     if (a.t === 'begin' && this.triage.decided !== 'operate') return this.no('Pirma įvertinkite pacientą ir nuspręskite.');
-    if (a.t === 'prep' && a.id === 'fixKnife') return this.no('Peilio nėra.');
     if (a.t === 'decide') return this.no('Šiame atvejyje sprendimas priimamas pašalinus blužnį.');
     return this.count1(super.apply(a as Action));
   }
@@ -152,8 +160,8 @@ export class SpleenGame extends Game {
       if (t.look) return this.waste('Jau apžiūrėta.');
       t.look = true;
       this.findings.push(this.sv.stable
-        ? `Apžiūra: kairio šono ir pašonės skausmas, nubrozdinimai kairėje. Oda šilta. Pulsas ${v.hr.toFixed(0)}, AKS ${v.sbp.toFixed(0)}/${v.dbp.toFixed(0)}.`
-        : `Apžiūra: kairio šono skausmas, pilvas įtemptas. Oda blyški, šalta. Pulsas ${v.hr.toFixed(0)}, AKS ${v.sbp.toFixed(0)}/${v.dbp.toFixed(0)}.`);
+        ? `Apžiūra: peilis įsmigęs kairėje viršutinėje pilvo dalyje, pilvas minkštas. Oda šilta. Pulsas ${v.hr.toFixed(0)}, AKS ${v.sbp.toFixed(0)}/${v.dbp.toFixed(0)}.`
+        : `Apžiūra: peilis įsmigęs kairėje viršutinėje pilvo dalyje, pilvas įtemptas. Oda blyški, šalta. Pulsas ${v.hr.toFixed(0)}, AKS ${v.sbp.toFixed(0)}/${v.dbp.toFixed(0)}.`);
       return this.yes('Apžiūrėta.');
     }
     if (id === 'fast') {
@@ -216,6 +224,20 @@ export class SpleenGame extends Game {
           if (f.retractor) return this.waste('Skėtiklis jau įstatytas.');
           f.retractor = true;
           return this.yes('Balfour skėtiklis įstatytas.');
+        case 'hands@knife': {
+          if (f.knifeOut) return this.waste('Peilis jau ištrauktas.');
+          f.knifeOut = true;
+          if (!f.peritoneumOpen) {
+            f.knifeEarly = true;
+            this.deduct('penalty', 15, 'Peilis ištrauktas prieš atveriant pilvą');
+            return this.err('Peilis ištrauktas prieš atveriant pilvą: staigus kraujavimas (−15).', 15);
+          }
+          if (!sp.compressed && !sp.removed && !dry) {
+            this.physio.burst((this.c.bleeding as unknown as Record<string, number>).knifeOutBurstMl!);
+            this.log('error', 'Peilis ištrauktas nesuspaudus blužnies: staigus kraujavimas.');
+          }
+          return this.yes('Peilis ištrauktas matant jo kelią.');
+        }
         case 'hands@spleen':
           if (sp.removed) return this.waste('Blužnis jau pašalinta.');
           if (sp.compressed) return this.waste('Blužnis jau laikoma.');
@@ -311,16 +333,12 @@ export class SpleenGame extends Game {
         case 'forceps@kidneyL':
           if (f.inspected.includes('kidneyL')) return this.waste('Kairysis inkstas jau apžiūrėtas.');
           f.inspected.push('kidneyL');
-          return this.yes('Kairysis inkstas: sveikas.');
-        case 'needle@diaphragm':
-        case 'needle@stomach':
-        case 'needle@bowel':
-          if (this.repairable(target)) {
-            if (f.secondaryRepaired) return this.waste('Jau susiūta.');
-            f.secondaryRepaired = true;
-            return this.yes(`${T.lt}: žaizda susiūta.`);
+          if (this.secs().includes('kidneyL')) {
+            f.secFound.push('kidneyL');
+            this.syncSec();
+            return this.yes('Kairysis inkstas: RASTA ŽAIZDA. Ją reikia susiūti.');
           }
-          break;
+          return this.yes('Kairysis inkstas: sveikas.');
         case 'needle@fascia':
           if (!sp.removed) return this.no('Blužnis dar nepašalinta.');
           if (!f.decision) f.decision = 'definitive';
@@ -348,7 +366,7 @@ export class SpleenGame extends Game {
   }
 
   private repairable(target: TargetId): boolean {
-    return this.sv.secondary === target && this.f.secondaryFound;
+    return this.secs().includes(target);
   }
 
   // ---------- Laikas ----------
@@ -360,7 +378,8 @@ export class SpleenGame extends Game {
       this.triage.decided = 'operate';
       this.mDed.push({ points: 8, reason: 'Delsta spręsti: laikas baigėsi, sprendimą priėmė kiti' });
     }
-    if (this.phase !== 'op') return;
+    // Nepranešamos komplikacijos – tik meistro lygyje
+    if (this.phase !== 'op' || !this.master) return;
     const f = this.f;
     for (const c of this.comps) {
       if (c.armedAt === null) {
@@ -388,6 +407,7 @@ export class SpleenGame extends Game {
     let r: number;
     if (sp.removed) r = sp.bedDone ? B.removed! : B.bedOozing!;
     else if (!f.peritoneumOpen) r = B.closed!;
+    else if (!f.knifeOut) r = Math.min(B.knifeIn!, sp.compressed ? B.handCompression! : B.knifeIn!);
     else {
       r = B.open!;
       if (f.packed.includes('quad_LUQ')) r = Math.min(r, B.packedLUQ!);
@@ -396,7 +416,7 @@ export class SpleenGame extends Game {
       if (sp.capsuleTear) r += B.capsuleTear!;
     }
     if (sp.removed && !sp.sgLigated) r += SPLEEN_PARAMS.sgUnligatedMlMin;
-    if (this.sv?.secondary && !f.secondaryRepaired) r += B.secondaryInjury!;
+    if (this.sv) r += B.secondaryInjury! * this.secs().filter((t) => !f.secRepaired.includes(t)).length;
     r += this.extraBleed ?? 0;
     if (this.sv?.stable) r *= B.stableFactor!;
     return r;
@@ -414,31 +434,33 @@ export class SpleenGame extends Game {
     const sp = this.sp;
     if (!sp) return false;
     switch (n) {
-      case 1: return f.checklist;
-      case 2: return f.bloodOrdered && f.antibiotic && f.warming;
-      case 3: return f.prepWide === true;
-      case 4: return f.incision;
-      case 5: return f.peritoneumOpen && f.suctioned;
-      case 6: return f.packedEver.length === 5;
-      case 7: return f.paused;
-      case 8: return f.retractor && sp.compressed;
-      case 9: return sp.srDivided;
-      case 10: return sp.scDivided;
-      case 11: return sp.spDivided && sp.sgLigated;
-      case 12: return sp.removed && sp.pancreasFreed;
-      case 13: return sp.bedDone;
-      case 14: return SPLEEN_INSPECT.every((o) => f.inspected.includes(o)) && (!this.sv.secondary || f.secondaryRepaired);
-      case 15: return f.counted && f.fasciaClosed && f.skinClosed && (!sp.pancreasInjured || f.drain);
+      case 1: return f.knifeFixed;
+      case 2: return f.checklist;
+      case 3: return f.bloodOrdered && f.antibiotic && f.warming;
+      case 4: return f.prepWide === true;
+      case 5: return f.incision;
+      case 6: return f.peritoneumOpen && f.suctioned;
+      case 7: return f.packedEver.length === 5;
+      case 8: return f.paused;
+      case 9: return f.retractor && sp.compressed;
+      case 10: return f.knifeOut;
+      case 11: return sp.srDivided;
+      case 12: return sp.scDivided;
+      case 13: return sp.spDivided && sp.sgLigated;
+      case 14: return sp.removed && sp.pancreasFreed;
+      case 15: return sp.bedDone;
+      case 16: return SPLEEN_INSPECT.every((o) => f.inspected.includes(o)) && this.allSecRepaired();
+      case 17: return f.counted && f.fasciaClosed && f.skinClosed && (!sp.pancreasInjured || f.drain);
       default: return false;
     }
   }
 
   protected override prereqOf(n: number): number[] {
-    return ({ 4: [3], 5: [4], 6: [5], 7: [5], 8: [5], 9: [8], 10: [8], 11: [8], 12: [9, 10, 11], 13: [12], 14: [5], 15: [13, 14] } as Record<number, number[]>)[n] ?? [];
+    return ({ 5: [4], 6: [5], 7: [6], 8: [6], 9: [6], 10: [9], 11: [9], 12: [9], 13: [9], 14: [11, 12, 13], 15: [14], 16: [6], 17: [15, 16] } as Record<number, number[]>)[n] ?? [];
   }
 
   protected override beforeOf(n: number): number[] {
-    return ({ 1: [4], 2: [4], 7: [12] } as Record<number, number[]>)[n] ?? [];
+    return ({ 1: [5], 2: [5], 3: [5], 8: [14] } as Record<number, number[]>)[n] ?? [];
   }
 
   protected override tryCloseEnd(): void {

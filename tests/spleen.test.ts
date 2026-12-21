@@ -12,9 +12,9 @@ function seedFor(id: string, from = 1): number {
 }
 
 describe('T22 meistro atvejis „Blužnis“', () => {
-  it('atvejo failas atitinka schemą: 15 žingsnių su šaltiniais arba needs_review', () => {
+  it('atvejo failas atitinka schemą: 17 žingsnių (su peiliu) su šaltiniais arba needs_review', () => {
     expect(validateCase(C)).toEqual([]);
-    expect(C.steps).toHaveLength(15);
+    expect(C.steps).toHaveLength(17);
   });
   it('6 variantai, tarp jų stabilus pacientas; kiekvienas pasitaiko', () => {
     expect(ids.length).toBeGreaterThanOrEqual(6);

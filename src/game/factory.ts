@@ -1,0 +1,33 @@
+import liver from '../cases/liver-knife.json';
+import spleen from '../cases/spleen-trauma.json';
+import stabCase from '../cases/stab-abdomen.json';
+import type { CaseData } from './caseTypes';
+import { Game } from './engine';
+import { MasterGame } from './master';
+import { OrganGame } from './organ';
+import { SpleenGame } from './spleen';
+import { classify, pickStab, type StabPoint } from './stab';
+
+export const CASES = {
+  liver: liver as unknown as CaseData,
+  spleen: spleen as unknown as CaseData,
+  stab: stabCase as unknown as CaseData,
+};
+
+export type CaseKind = 'liver' | 'spleen' | 'organ';
+
+/**
+ * Partija iš 1000 dūrių: sėkla parenka dūrį, anatomija – atvejį (kepenys, blužnis ar kiti organai / kraujagyslė / tik pilvo siena).
+ * `only` – tik tam tikra atvejų klasė (pvz., tik kepenys).
+ */
+export function createStabGame(seed: number, master: boolean, only?: ReturnType<typeof classify>[]): { game: Game; kind: CaseKind; stab: StabPoint } {
+  return createForStab(pickStab(seed, only), seed, master);
+}
+
+/** Partija konkrečiam dūriui. */
+export function createForStab(stab: StabPoint, seed: number, master: boolean): { game: Game; kind: CaseKind; stab: StabPoint } {
+  const cls = classify(stab);
+  if (cls === 'liver') return { game: master ? new MasterGame(CASES.liver, seed, { stab }) : new Game(CASES.liver, seed, { stab }), kind: 'liver', stab };
+  if (cls === 'spleen') return { game: new SpleenGame(CASES.spleen, seed, { stab, master }), kind: 'spleen', stab };
+  return { game: new OrganGame(CASES.stab, seed, { stab, master }), kind: 'organ', stab };
+}

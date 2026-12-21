@@ -410,7 +410,7 @@ function renderHud() {
   }
 
   if (s.phase === 'prep' && mode === 'solo' && masterMode) {
-    $('brief').innerHTML = `<div class="warn small">${WARNING}</div><h3>Meistro lygis</h3><p class="small">${C === SPLEEN ? 'Vyras, 28 m., eismo įvykis, skundžiasi kairio šono skausmu.' : 'Vyras, 34 m., durtinė pilvo žaizda, peilis žaizdoje.'} Daugiau nieko nežinoma. Patarimų, žingsnių sąrašo ir struktūrų pavadinimų nėra.</p>`;
+    $('brief').innerHTML = `<div class="warn small">${WARNING}</div><h3>Meistro lygis</h3><p class="small">${C === SPLEEN ? 'Vyras, 28 m., peilis įsmigęs kairėje viršutinėje pilvo dalyje.' : 'Vyras, 34 m., durtinė pilvo žaizda, peilis žaizdoje.'} Daugiau nieko nežinoma. Patarimų, žingsnių sąrašo ir struktūrų pavadinimų nėra.</p>`;
   } else if (s.phase === 'prep' && mode === 'solo') {
     $('brief').innerHTML = `<div class="warn small">${WARNING}</div><h3>${C.title.lt}</h3><p class="small">${C.story.lt}</p><p class="small dim">Įranga: ${C.equipment.join(', ')}</p>`;
   } else if (s.phase !== 'prep' && mode === 'solo') $('brief').innerHTML = '';

@@ -5,8 +5,8 @@
     "en": "Ruptured spleen"
   },
   "story": {
-    "lt": "Motociklininkas, 28 m., smūgis į kairį šoną. Blyškus, pilvas įtemptas.",
-    "en": "Motorcyclist, 28, blow to the left flank."
+    "lt": "Vyras, 28 m., peilis įsmigęs kairėje viršutinėje pilvo dalyje. Peilis paliktas žaizdoje.",
+    "en": "Man, 28, knife in the left upper abdomen."
   },
   "patient": {
     "weightKg": 78,
@@ -78,7 +78,9 @@
     "capsuleTear": 80,
     "secondaryInjury": 10,
     "stableFactor": 0.12,
-    "coagulationFactor": 0.85
+    "coagulationFactor": 0.85,
+    "knifeIn": 60,
+    "knifeOutBurstMl": 300
   },
   "physiologyGame": {
     "note": "Žaidimo parametrai, needs_review",
@@ -91,6 +93,22 @@
   "steps": [
     {
       "n": 1,
+      "id": "fix-knife",
+      "lt": "Peilio netraukti, jį įtvirtinti",
+      "tools": "Tvarsčiai",
+      "error": "Ištraukus dingsta užspaudimo efektas, prasideda sunkiai valdomas kraujavimas",
+      "hint": {
+        "what": "Peilio netraukite. Pirmiausia jį įtvirtinkite, kad nejudėtų.",
+        "with": "Tvarsčiai: mygtukas „Įtvirtinti peilį“ pasiruošimo skydelyje.",
+        "where": [
+          "prep:fixKnife"
+        ]
+      },
+      "source": "NZMSJ 2023: likęs peilis pilve (ištrauka)",
+      "needs_review": true
+    },
+    {
+      "n": 2,
       "id": "checklist",
       "lt": "Saugos patikra prieš pjūvį",
       "tools": "Patikros lapas",
@@ -106,7 +124,7 @@
       "needs_review": false
     },
     {
-      "n": 2,
+      "n": 3,
       "id": "blood",
       "lt": "Užsakyti kraują, antibiotikas, šildymas",
       "tools": "Kraujo komponentai, šildytuvas",
@@ -122,7 +140,7 @@
       "needs_review": true
     },
     {
-      "n": 3,
+      "n": 4,
       "id": "prep-skin",
       "lt": "Paruošti platų lauką",
       "tools": "Antiseptikas, apklotai",
@@ -138,7 +156,7 @@
       "needs_review": false
     },
     {
-      "n": 4,
+      "n": 5,
       "id": "incision",
       "lt": "Vidurinė laparotomija",
       "tools": "Skalpelis nr. 10",
@@ -154,7 +172,7 @@
       "needs_review": false
     },
     {
-      "n": 5,
+      "n": 6,
       "id": "open-peritoneum",
       "lt": "Atverti pilvaplėvę, išsiurbti kraują",
       "tools": "Žirklės, siurbtukas",
@@ -171,7 +189,7 @@
       "needs_review": false
     },
     {
-      "n": 6,
+      "n": 7,
       "id": "pack",
       "lt": "Tamponuoti keturis kvadrantus ir dubenį",
       "tools": "Pilvo servetėlės",
@@ -191,7 +209,7 @@
       "needs_review": false
     },
     {
-      "n": 7,
+      "n": 8,
       "id": "pause",
       "lt": "Pauzė anesteziologui: perpilti kraują",
       "tools": "Kraujo komponentai",
@@ -207,7 +225,7 @@
       "needs_review": false
     },
     {
-      "n": 8,
+      "n": 9,
       "id": "exposure",
       "lt": "Prieiga: skėtiklis, blužnis rankomis patraukiama į žaizdą",
       "tools": "Skėtiklis, rankos",
@@ -224,7 +242,23 @@
       "needs_review": false
     },
     {
-      "n": 9,
+      "n": 10,
+      "id": "remove-knife",
+      "lt": "Ištraukti peilį matant jo kelią (blužnis suimta ranka)",
+      "tools": "Ranka, siurbtukas",
+      "error": "Traukimas aklai arba sukant didina žaizdą",
+      "hint": {
+        "what": "Dabar ištraukite peilį, matydami jo kelią.",
+        "with": "Ranka.",
+        "where": [
+          "knife"
+        ]
+      },
+      "source": "Vanderbilt: Trauma Laparotomy; PMC11043711 (ištrauka)",
+      "needs_review": true
+    },
+    {
+      "n": 11,
       "id": "splenorenal",
       "lt": "Atpalaiduoti blužnies ir inksto raištį",
       "tools": "Žirklės",
@@ -240,7 +274,7 @@
       "needs_review": true
     },
     {
-      "n": 10,
+      "n": 12,
       "id": "splenocolic",
       "lt": "Atpalaiduoti blužnies ir gaubtinės žarnos raištį",
       "tools": "Žirklės",
@@ -256,7 +290,7 @@
       "needs_review": true
     },
     {
-      "n": 11,
+      "n": 13,
       "id": "short-gastrics",
       "lt": "Blužnies ir diafragmos raištis; trumposios skrandžio kraujagyslės rišamos po vieną",
       "tools": "Žirklės, spaustukai, siūlai",
@@ -273,7 +307,7 @@
       "needs_review": false
     },
     {
-      "n": 12,
+      "n": 14,
       "id": "hilum",
       "lt": "Vartai: atskirti kasos uodegą, perrišti vartų kraujagysles",
       "tools": "Pincetas, kraujagyslinis spaustukas, siūlai",
@@ -290,7 +324,7 @@
       "needs_review": false
     },
     {
-      "n": 13,
+      "n": 15,
       "id": "bed-hemostasis",
       "lt": "Patikrinti hemostazę blužnies guolyje",
       "tools": "Koaguliatorius, siurbtukas",
@@ -306,7 +340,7 @@
       "needs_review": true
     },
     {
-      "n": 14,
+      "n": 16,
       "id": "explore",
       "lt": "Apžiūrėti pilvą: skrandį, žarnyną, diafragmą, inkstus",
       "tools": "Pincetas",
@@ -325,7 +359,7 @@
       "needs_review": false
     },
     {
-      "n": 15,
+      "n": 17,
       "id": "close",
       "lt": "Suskaičiuoti servetėles ir uždaryti; drenas tik įtarus kasos pažeidimą",
       "tools": "Skaičiavimo lenta, siūlai, segiklis",
