@@ -124,18 +124,37 @@ export class OperatingScene {
 
     // Apklotai (žali)
     const drapeMat = new THREE.MeshStandardMaterial({ color: 0x1f5248, roughness: 0.95 });
-    // Apklotai palieka atvirą lauką x ±0.16, z nuo −0.45 iki −0.01 (krūtinė ir kojos uždengtos)
-    const drapeL = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.02, 2.0), drapeMat);
-    drapeL.position.set(-0.41, 1.0, -0.2);
-    drapeL.rotation.z = -0.18;
-    const drapeR = drapeL.clone();
-    drapeR.position.x = 0.41;
-    drapeR.rotation.z = 0.18;
-    const drapeTop = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.03, 0.6), drapeMat);
-    drapeTop.position.set(0, 1.115, -0.75);
-    const drapeBottom = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.03, 0.8), drapeMat);
-    drapeBottom.position.set(0, 1.09, 0.39);
-    s.add(drapeL, drapeR, drapeTop, drapeBottom);
+    // Apklotas: vienas lakštas su anga operaciniam laukui (x ±0.17, z nuo −0.46 iki −0.01),
+    // pakeltas virš odos ir nusileidžiantis link stalo kraštų
+    const sheetGeo = new THREE.PlaneGeometry(1.5, 2.2, 75, 110);
+    sheetGeo.rotateX(-Math.PI / 2);
+    sheetGeo.translate(0, 0, -0.15);
+    const sp = sheetGeo.getAttribute('position') as THREE.BufferAttribute;
+    const HX = 0.135, HZ0 = -0.43, HZ1 = -0.03;
+    const inHole = (x: number, z: number) => Math.abs(x) < HX && z > HZ0 && z < HZ1;
+    for (let i = 0; i < sp.count; i++) {
+      const x = sp.getX(i), z = sp.getZ(i);
+      const dx = Math.max(0, Math.abs(x) - HX), dz = Math.max(0, HZ0 - z, z - HZ1);
+      const d = Math.hypot(dx, dz);
+      // Prie angos krašto apklotas nusileidžia po oda (raukšlė), toliau – kupolas virš kūno
+      const y = d < 0.025 ? 1.0 + (d / 0.025) * 0.135 : 1.135 - Math.min(0.27, (d - 0.025) ** 2 * 1.6 + (d - 0.025) * 0.15);
+      sp.setY(i, y);
+    }
+    // Angos trikampiai pašalinami
+    const idx = sheetGeo.getIndex()!;
+    const keep: number[] = [];
+    for (let t = 0; t < idx.count; t += 3) {
+      const a = idx.getX(t), b = idx.getX(t + 1), c = idx.getX(t + 2);
+      const cx = (sp.getX(a) + sp.getX(b) + sp.getX(c)) / 3, cz = (sp.getZ(a) + sp.getZ(b) + sp.getZ(c)) / 3;
+      if (!inHole(cx, cz)) keep.push(a, b, c);
+    }
+    sheetGeo.setIndex(keep);
+    sheetGeo.computeVertexNormals();
+    const drape = new THREE.Mesh(sheetGeo, new THREE.MeshStandardMaterial({ color: 0x1f5248, roughness: 0.95, side: THREE.DoubleSide }));
+    drape.receiveShadow = true;
+    drape.castShadow = true;
+    s.add(drape);
+
 
     // Kūnas
     // Pilvo langas: atvėrus pilvą kūno paviršius šioje dėžėje nepiešiamas (clipIntersection).
