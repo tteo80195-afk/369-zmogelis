@@ -36,8 +36,9 @@
       "reason": "Insulto metu rijimas gali būti sutrikęs.",
       "alternative": "Nieko neduok per burną.",
       "lesson": "duoti valgyti ar gerti įtarus insultą",
-      "sources": [],
-      "needs_review": true
+      "sources": [
+        "sja-stroke"
+      ]
     },
     {
       "id": "drive",
@@ -47,8 +48,10 @@
       "reason": "Skambinama 112 – dispečeris patars.",
       "alternative": "Skambink 112.",
       "lesson": "vežti pačiam vietoj skambučio",
-      "sources": [],
-      "needs_review": true
+      "sources": [
+        "nhs-stroke",
+        "sja-stroke"
+      ]
     },
     {
       "id": "fast",
@@ -119,9 +122,9 @@
       "choice": "Likti šalia, kol atvyks greitoji",
       "text": "Būk šalia ir stebėk.",
       "sources": [
-        "erc-fa-2025"
-      ],
-      "needs_review": true
+        "erc-fa-2025",
+        "sja-stroke"
+      ]
     }
   ],
   "sources": [

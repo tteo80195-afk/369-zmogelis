@@ -24,14 +24,15 @@
     },
     {
       "id": "swap",
-      "text": "Nuimti permirkusį audinį ir dėti naują",
+      "text": "Kai audinys permirksta – jį nuimti ir nebespausti",
       "harmful": true,
       "consequence": "Spaudimas nutrūksta, kraujas bėga vėl.",
-      "reason": "Naujas audinys dedamas ant viršaus.",
-      "alternative": "Dėk naują audinį ant viršaus ir spausk.",
-      "lesson": "nuimti permirkusio tvarsčio",
+      "reason": "Spausti reikia be pertraukos.",
+      "alternative": "Spausk toliau: dėk naują audinį ir vėl stipriai spausk.",
+      "lesson": "nustoti spausti, kai audinys permirksta",
       "sources": [
-        "nhs-cuts"
+        "nhs-cuts",
+        "sja-bleeding"
       ]
     },
     {
@@ -40,7 +41,7 @@
       "harmful": true,
       "consequence": "Kraujavimas vėl sustiprėja.",
       "reason": "Spaudimas turi būti nuolatinis.",
-      "alternative": "Spausk nepaleisdamas.",
+      "alternative": "Spausk nepaleisdamas, kol atvyks pagalba.",
       "lesson": "kilnoti audinio pažiūrėti",
       "sources": [],
       "needs_review": true
@@ -51,7 +52,8 @@
       "harmful": false,
       "sources": [
         "erc-fa-2025",
-        "nhs-cuts"
+        "nhs-cuts",
+        "sja-bleeding"
       ]
     },
     {

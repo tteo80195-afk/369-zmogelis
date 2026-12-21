@@ -24,7 +24,8 @@
       "alternative": "Palik peilį, spausk abipus.",
       "lesson": "traukti įstrigusio peilio",
       "sources": [
-        "nhs-cuts"
+        "nhs-cuts",
+        "sja-bleeding"
       ]
     },
     {
@@ -36,7 +37,8 @@
       "alternative": "Spausk abipus peilio.",
       "lesson": "spausti ant įstrigusio daikto",
       "sources": [
-        "nhs-cuts"
+        "nhs-cuts",
+        "sja-bleeding"
       ]
     },
     {
@@ -55,7 +57,8 @@
       "text": "Spausti abipus peilio",
       "harmful": false,
       "sources": [
-        "nhs-cuts"
+        "nhs-cuts",
+        "sja-bleeding"
       ]
     },
     {

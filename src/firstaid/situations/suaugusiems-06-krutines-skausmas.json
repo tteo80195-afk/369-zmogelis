@@ -59,15 +59,18 @@
       "reason": "Skambinama 112.",
       "alternative": "Skambink 112.",
       "lesson": "leisti vairuoti su krūtinės skausmu",
-      "sources": [],
-      "needs_review": true
+      "sources": [
+        "nhs-heart",
+        "sja-heart"
+      ]
     },
     {
       "id": "sit",
       "text": "Pasodinti ar paguldyti patogiai",
       "harmful": false,
       "sources": [
-        "erc-fa-2025"
+        "erc-fa-2025",
+        "sja-heart"
       ]
     },
     {
@@ -75,7 +78,8 @@
       "text": "Padėti sukramtyti 150–500 mg aspirino",
       "harmful": false,
       "sources": [
-        "erc-fa-2025"
+        "erc-fa-2025",
+        "sja-heart"
       ]
     }
   ],

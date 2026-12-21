@@ -50,5 +50,21 @@
   "nhs-poisoning": {
     "title": "NHS: Poisoning",
     "url": "https://www.nhs.uk/conditions/poisoning/"
+  },
+  "nhs-heart": {
+    "title": "NHS: Heart attack",
+    "url": "https://www.nhs.uk/conditions/heart-attack/"
+  },
+  "sja-heart": {
+    "title": "St John Ambulance: Heart attack",
+    "url": "https://www.sja.org.uk/get-advice/first-aid-advice/heart-conditions/heart-attack/"
+  },
+  "sja-bleeding": {
+    "title": "St John Ambulance: Severe bleeding",
+    "url": "https://www.sja.org.uk/get-advice/first-aid-advice/bleeding/severe-bleeding/"
+  },
+  "sja-stroke": {
+    "title": "St John Ambulance: Stroke",
+    "url": "https://www.sja.org.uk/get-advice/first-aid-advice/stroke/"
   }
 }
