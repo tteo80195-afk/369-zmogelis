@@ -1,24 +1,54 @@
 {
   "id": "liver-knife",
-  "title": { "lt": "Peilis kepenyse", "en": "Knife in the liver" },
+  "title": {
+    "lt": "Peilis kepenyse",
+    "en": "Knife in the liver"
+  },
   "story": {
     "lt": "34 metų vyras, 75 kg, užpultas gatvėje prieš 25 minutes. Peilio rankena kyšo dešinėje pašonėje.",
     "en": "34-year-old man, 75 kg, assaulted on the street 25 minutes ago. A knife handle protrudes from the right flank."
   },
-  "patient": { "weightKg": 75, "initialLossMl": 1700, "hr": 128, "sbp": 85, "dbp": 60, "rr": 32, "spo2": 95, "temp": 35.4 },
+  "patient": {
+    "weightKg": 75,
+    "initialLossMl": 1700,
+    "hr": 128,
+    "sbp": 85,
+    "dbp": 60,
+    "rr": 32,
+    "spo2": 95,
+    "temp": 35.4
+  },
   "patientSource": "Pacientas išgalvotas. Sistolinis < 90 su šoko požymiais = nestabilus, operuojama: WSES 2020",
-  "equipment": ["Operacinė", "6 kraujo vienetai (užsakius)", "Pilvo instrumentų rinkinys", "Šildymo antklodė ir kraujo šildytuvas"],
+  "equipment": [
+    "Operacinė",
+    "6 kraujo vienetai (užsakius)",
+    "Pilvo instrumentų rinkinys",
+    "Šildymo antklodė ir kraujo šildytuvas"
+  ],
   "prepSeconds": 60,
   "operationSeconds": 900,
   "bloodUnits": 6,
   "variants": [
-    { "id": "liver", "lt": "Tik kepenų audinys", "secondary": null },
-    { "id": "gallbladder", "lt": "Kepenys ir tulžies pūslė", "secondary": "gallbladder" },
-    { "id": "duodenum", "lt": "Kepenys ir dvylikapirštė žarna", "secondary": "duodenum", "contamination": true }
+    {
+      "id": "liver",
+      "lt": "Tik kepenų audinys",
+      "secondary": null
+    },
+    {
+      "id": "gallbladder",
+      "lt": "Kepenys ir tulžies pūslė",
+      "secondary": "gallbladder"
+    },
+    {
+      "id": "duodenum",
+      "lt": "Kepenys ir dvylikapirštė žarna",
+      "secondary": "duodenum",
+      "contamination": true
+    }
   ],
   "variantSource": "Medicinos skirtukas: trys variantai, vienodas atsitiktinis skaičius abiem žaidėjams",
   "bleeding": {
-    "note": "Žaidimo pradinės reikšmės (ne medicininiai duomenys, derinti žaidžiant), ml/min",
+    "note": "Žaidimo pradinės reikšmės (ne medicininiai duomenys, derinti žaidžiant, needs_review), ml/min",
     "knifeIn": 60,
     "knifeOutNothing": 400,
     "handCompression": 80,
@@ -28,75 +58,305 @@
     "ligated": 5,
     "capsuleTear": 50,
     "secondaryInjury": 10,
-    "coagulationFactor": 0.85
+    "coagulationFactor": 0.85,
+    "handOnlyAfterKnife": 250,
+    "burstNoPringleMl": 700,
+    "burstWithPringleMl": 100,
+    "needs_review": true
   },
   "steps": [
-    { "n": 1, "id": "fix-knife", "lt": "Peilio netraukti, jį įtvirtinti", "tools": "Tvarsčiai",
+    {
+      "n": 1,
+      "id": "fix-knife",
+      "lt": "Peilio netraukti, jį įtvirtinti",
+      "tools": "Tvarsčiai",
       "error": "Ištraukus dingsta užspaudimo efektas, prasideda sunkiai valdomas kraujavimas",
-      "hint": { "what": "Peilio netraukite. Pirmiausia jį įtvirtinkite, kad nejudėtų.", "with": "Tvarsčiai: mygtukas „Įtvirtinti peilį“ pasiruošimo skydelyje.", "where": ["prep:fixKnife"] },
-      "source": "NZMSJ 2023: likęs peilis pilve (ištrauka)", "needs_review": true },
-    { "n": 2, "id": "safety", "lt": "Saugos patikra, kraujas, antibiotikas, šildymas", "tools": "Patikros lapas",
+      "hint": {
+        "what": "Peilio netraukite. Pirmiausia jį įtvirtinkite, kad nejudėtų.",
+        "with": "Tvarsčiai: mygtukas „Įtvirtinti peilį“ pasiruošimo skydelyje.",
+        "where": [
+          "prep:fixKnife"
+        ]
+      },
+      "source": "NZMSJ 2023: likęs peilis pilve (ištrauka)",
+      "needs_review": true
+    },
+    {
+      "n": 2,
+      "id": "safety",
+      "lt": "Saugos patikra, kraujas, antibiotikas, šildymas",
+      "tools": "Patikros lapas",
       "error": "Praleista patikra: prarandami saugos taškai",
-      "hint": { "what": "Atlikite saugos patikrą, užsakykite kraują, suleiskite antibiotiką ir įjunkite šildymą.", "with": "Pasiruošimo skydelio mygtukai.", "where": ["prep:checklist", "prep:orderBlood", "prep:antibiotic", "prep:warming"] },
-      "source": "PSO saugos patikra (ištrauka); Vanderbilt: Trauma Laparotomy", "needs_review": true },
-    { "n": 3, "id": "prep-skin", "lt": "Paruošti odą nuo smakro iki kelių, peilį palikti lauke", "tools": "Antiseptikas, apklotai",
+      "hint": {
+        "what": "Atlikite saugos patikrą, užsakykite kraują, suleiskite antibiotiką ir įjunkite šildymą.",
+        "with": "Pasiruošimo skydelio mygtukai.",
+        "where": [
+          "prep:checklist",
+          "prep:orderBlood",
+          "prep:antibiotic",
+          "prep:warming"
+        ]
+      },
+      "source": "PSO saugos patikra (ištrauka); Vanderbilt: Trauma Laparotomy",
+      "needs_review": true
+    },
+    {
+      "n": 3,
+      "id": "prep-skin",
+      "lt": "Paruošti odą nuo smakro iki kelių, peilį palikti lauke",
+      "tools": "Antiseptikas, apklotai",
       "error": "Per mažas laukas: vėliau nepasiekiama krūtinė ar kirkšnis",
-      "hint": { "what": "Paruoškite platų lauką: nuo smakro iki kelių.", "with": "Antiseptikas ir apklotai: „Paruošti lauką plačiai“.", "where": ["prep:prepWide"] },
-      "source": "Vanderbilt: Trauma Laparotomy", "needs_review": false },
-    { "n": 4, "id": "incision", "lt": "Vidurinis pjūvis nuo krūtinkaulio ataugos link gaktos, aplenkiant peilį", "tools": "Skalpelis nr. 10, elektrokoaguliatorius",
+      "hint": {
+        "what": "Paruoškite platų lauką: nuo smakro iki kelių.",
+        "with": "Antiseptikas ir apklotai: „Paruošti lauką plačiai“.",
+        "where": [
+          "prep:prepWide"
+        ]
+      },
+      "source": "Vanderbilt: Trauma Laparotomy",
+      "needs_review": false
+    },
+    {
+      "n": 4,
+      "id": "incision",
+      "lt": "Vidurinis pjūvis nuo krūtinkaulio ataugos link gaktos, aplenkiant peilį",
+      "tools": "Skalpelis nr. 10, elektrokoaguliatorius",
       "error": "Per mažas pjūvis: blogai matyti",
-      "hint": { "what": "Darykite vidurinį pjūvį, aplenkdami peilį.", "with": "Skalpelis.", "where": ["skin"] },
-      "source": "Vanderbilt: Trauma Laparotomy", "needs_review": false },
-    { "n": 5, "id": "open-peritoneum", "lt": "Atsargiai atverti pilvaplėvę, išsiurbti kraują", "tools": "Žirklės Metzenbaum, siurbtukas",
+      "hint": {
+        "what": "Darykite vidurinį pjūvį, aplenkdami peilį.",
+        "with": "Skalpelis.",
+        "where": [
+          "skin"
+        ]
+      },
+      "source": "Vanderbilt: Trauma Laparotomy",
+      "needs_review": false
+    },
+    {
+      "n": 5,
+      "id": "open-peritoneum",
+      "lt": "Atsargiai atverti pilvaplėvę, išsiurbti kraują",
+      "tools": "Žirklės Metzenbaum, siurbtukas",
       "error": "Pažeista žarna",
-      "hint": { "what": "Atverkite pilvaplėvę ir išsiurbkite kraują.", "with": "Žirklės, tada siurbtukas.", "where": ["peritoneum", "abdomen"] },
-      "source": "Vanderbilt: Trauma Laparotomy", "needs_review": false },
-    { "n": 6, "id": "pack-quadrants", "lt": "Tamponuoti keturis kvadrantus ir dubenį", "tools": "Didelės pilvo servetėlės",
+      "hint": {
+        "what": "Atverkite pilvaplėvę ir išsiurbkite kraują.",
+        "with": "Žirklės, tada siurbtukas.",
+        "where": [
+          "peritoneum",
+          "abdomen"
+        ]
+      },
+      "source": "Vanderbilt: Trauma Laparotomy",
+      "needs_review": false
+    },
+    {
+      "n": 6,
+      "id": "pack-quadrants",
+      "lt": "Tamponuoti keturis kvadrantus ir dubenį",
+      "tools": "Didelės pilvo servetėlės",
       "error": "Neskaičiuotos servetėlės: rizika palikti",
-      "hint": { "what": "Tamponuokite keturis kvadrantus ir dubenį.", "with": "Pilvo servetėlės.", "where": ["quad_RUQ", "quad_LUQ", "quad_RLQ", "quad_LLQ", "pelvis"] },
-      "source": "Vanderbilt: Trauma Laparotomy", "needs_review": false },
-    { "n": 7, "id": "pause", "lt": "Pauzė anesteziologui: perpilti kraują", "tools": "Kraujo komponentai",
+      "hint": {
+        "what": "Tamponuokite keturis kvadrantus ir dubenį.",
+        "with": "Pilvo servetėlės.",
+        "where": [
+          "quad_RUQ",
+          "quad_LUQ",
+          "quad_RLQ",
+          "quad_LLQ",
+          "pelvis"
+        ]
+      },
+      "source": "Vanderbilt: Trauma Laparotomy",
+      "needs_review": false
+    },
+    {
+      "n": 7,
+      "id": "pause",
+      "lt": "Pauzė anesteziologui: perpilti kraują",
+      "tools": "Kraujo komponentai",
       "error": "Tęsiant be pauzės krinta spaudimas",
-      "hint": { "what": "Sustokite ir leiskite anesteziologui perpilti kraują.", "with": "Mygtukas „Pauzė: perpilti kraują“.", "where": ["act:pause"] },
-      "source": "Vanderbilt: Trauma Laparotomy", "needs_review": false },
-    { "n": 8, "id": "falciform", "lt": "Perrišti ir perkirpti pjautuvinį raištį, įstatyti skėtiklį", "tools": "Spaustukai, siūlas, Balfour skėtiklis",
+      "hint": {
+        "what": "Sustokite ir leiskite anesteziologui perpilti kraują.",
+        "with": "Mygtukas „Pauzė: perpilti kraują“.",
+        "where": [
+          "act:pause"
+        ]
+      },
+      "source": "Vanderbilt: Trauma Laparotomy",
+      "needs_review": false
+    },
+    {
+      "n": 8,
+      "id": "falciform",
+      "lt": "Perrišti ir perkirpti pjautuvinį raištį, įstatyti skėtiklį",
+      "tools": "Spaustukai, siūlas, Balfour skėtiklis",
       "error": "Traukiant kepenis be to plyšta jų kapsulė",
-      "hint": { "what": "Suspauskite ir perkirpkite pjautuvinį raištį, tada įstatykite skėtiklį.", "with": "Kelly spaustukas, žirklės, skėtiklis.", "where": ["falciform", "abdomen"] },
-      "source": "Vanderbilt: Trauma Laparotomy", "needs_review": false },
-    { "n": 9, "id": "compress-pringle", "lt": "Suspausti kepenis rankomis, paruošti Pringle manevrą", "tools": "Rankos, kraujagyslinis spaustukas arba juosta",
+      "hint": {
+        "what": "Suspauskite ir perkirpkite pjautuvinį raištį, tada įstatykite skėtiklį.",
+        "with": "Kelly spaustukas, žirklės, skėtiklis.",
+        "where": [
+          "falciform",
+          "abdomen"
+        ]
+      },
+      "source": "Vanderbilt: Trauma Laparotomy",
+      "needs_review": false
+    },
+    {
+      "n": 9,
+      "id": "compress-pringle",
+      "lt": "Suspausti kepenis rankomis, paruošti Pringle manevrą",
+      "tools": "Rankos, kraujagyslinis spaustukas arba juosta",
       "error": "Neparuošus nėra kuo sustabdyti staigaus kraujavimo",
-      "hint": { "what": "Suspauskite kepenis rankomis ir užspauskite kepenų ir dvylikapirštės raištį (Pringle).", "with": "Rankos ir kraujagyslinis spaustukas.", "where": ["liver", "hepatoduodenal"] },
-      "source": "WSES 2020; Kanani ir kt. 2021 (ištrauka)", "needs_review": true },
-    { "n": 10, "id": "remove-knife", "lt": "Ištraukti peilį matant jo kelią", "tools": "Ranka, siurbtukas",
+      "hint": {
+        "what": "Suspauskite kepenis rankomis ir užspauskite kepenų ir dvylikapirštės raištį (Pringle).",
+        "with": "Rankos ir kraujagyslinis spaustukas.",
+        "where": [
+          "liver",
+          "hepatoduodenal"
+        ]
+      },
+      "source": "WSES 2020; Kanani ir kt. 2021 (ištrauka)",
+      "needs_review": true
+    },
+    {
+      "n": 10,
+      "id": "remove-knife",
+      "lt": "Ištraukti peilį matant jo kelią",
+      "tools": "Ranka, siurbtukas",
       "error": "Traukimas aklai arba sukant didina žaizdą",
-      "hint": { "what": "Dabar ištraukite peilį, matydami jo kelią.", "with": "Ranka.", "where": ["knife"] },
-      "source": "Vanderbilt: Trauma Laparotomy; PMC11043711 (ištrauka)", "needs_review": true },
-    { "n": 11, "id": "hemostasis", "lt": "Sustabdyti kraujavimą: spausti, koaguliuoti, perrišti kraujagysles, siūti; jei neužtenka, tamponuoti arba balionas kanale", "tools": "Bipolinis koaguliatorius, adatkotis, siūlai, balionas",
+      "hint": {
+        "what": "Dabar ištraukite peilį, matydami jo kelią.",
+        "with": "Ranka.",
+        "where": [
+          "knife"
+        ]
+      },
+      "source": "Vanderbilt: Trauma Laparotomy; PMC11043711 (ištrauka)",
+      "needs_review": true
+    },
+    {
+      "n": 11,
+      "id": "hemostasis",
+      "lt": "Sustabdyti kraujavimą: spausti, koaguliuoti, perrišti kraujagysles, siūti; jei neužtenka, tamponuoti arba balionas kanale",
+      "tools": "Bipolinis koaguliatorius, adatkotis, siūlai, balionas",
       "error": "Aklos gilios siūlės pažeidžia latakus",
-      "hint": { "what": "Sustabdykite kraujavimą: koaguliuokite ir susiūkite; jei neužtenka, tamponuokite arba įveskite balioną.", "with": "Koaguliatorius, adatkotis; servetėlės arba balionas.", "where": ["liver"] },
-      "source": "WSES 2020", "needs_review": false },
-    { "n": 12, "id": "inspect", "lt": "Patikrinti tulžies latakus ir kitus organus: tulžies pūslę, skrandį, dvylikapirštę ir visą žarnyną, diafragmą, inkstą", "tools": "Babcock spaustukas, servetėlės",
+      "hint": {
+        "what": "Sustabdykite kraujavimą: koaguliuokite ir susiūkite; jei neužtenka, tamponuokite arba įveskite balioną.",
+        "with": "Koaguliatorius, adatkotis; servetėlės arba balionas.",
+        "where": [
+          "liver"
+        ]
+      },
+      "source": "WSES 2020",
+      "needs_review": false
+    },
+    {
+      "n": 12,
+      "id": "inspect",
+      "lt": "Patikrinti tulžies latakus ir kitus organus: tulžies pūslę, skrandį, dvylikapirštę ir visą žarnyną, diafragmą, inkstą",
+      "tools": "Babcock spaustukas, servetėlės",
       "error": "Praleista antra žaizda: vėlesnis pralaimėjimas",
-      "hint": { "what": "Apžiūrėkite visus organus; radę antrą žaizdą, ją susiūkite.", "with": "Pincetas apžiūrai, adatkotis siūti.", "where": ["gallbladder", "stomach", "duodenum", "bowel", "diaphragm", "kidney"] },
-      "source": "Vanderbilt: Trauma Laparotomy", "needs_review": false },
-    { "n": 13, "id": "decide", "lt": "Nuspręsti: galutinis sutvarkymas ar žalos kontrolė", "tools": "–",
+      "hint": {
+        "what": "Apžiūrėkite visus organus; radę antrą žaizdą, ją susiūkite.",
+        "with": "Pincetas apžiūrai, adatkotis siūti.",
+        "where": [
+          "gallbladder",
+          "stomach",
+          "duodenum",
+          "bowel",
+          "diaphragm",
+          "kidney"
+        ]
+      },
+      "source": "Vanderbilt: Trauma Laparotomy",
+      "needs_review": false
+    },
+    {
+      "n": 13,
+      "id": "decide",
+      "lt": "Nuspręsti: galutinis sutvarkymas ar žalos kontrolė",
+      "tools": "–",
       "error": "Ilga operacija šaltam, rūgštėjančiam pacientui: mirtis",
-      "hint": { "what": "Nuspręskite: jei pacientas šąla, rūgštėja, blogai krešėja ar yra žarnų turinio tarša, rinkitės žalos kontrolę.", "with": "Sprendimo mygtukai.", "where": ["act:decide"] },
-      "source": "Vanderbilt: Trauma Laparotomy; PMC7141982", "needs_review": false },
-    { "n": 14, "id": "count", "lt": "Suskaičiuoti servetėles, adatas, instrumentus", "tools": "Skaičiavimo lenta",
+      "hint": {
+        "what": "Nuspręskite: jei pacientas šąla, rūgštėja, blogai krešėja ar yra žarnų turinio tarša, rinkitės žalos kontrolę.",
+        "with": "Sprendimo mygtukai.",
+        "where": [
+          "act:decide"
+        ]
+      },
+      "source": "Vanderbilt: Trauma Laparotomy; PMC7141982",
+      "needs_review": false
+    },
+    {
+      "n": 14,
+      "id": "count",
+      "lt": "Suskaičiuoti servetėles, adatas, instrumentus",
+      "tools": "Skaičiavimo lenta",
       "error": "Paliktas daiktas: −15",
-      "hint": { "what": "Suskaičiuokite servetėles ir instrumentus; nereikalingas servetėles išimkite.", "with": "Mygtukas „Skaičiuoti“, servetėles išimti pincetu.", "where": ["act:count"] },
-      "source": "PSO saugos patikra (ištrauka)", "needs_review": true },
-    { "n": 15, "id": "close", "lt": "Drenas ir užsiuvimas arba laikinas uždarymas", "tools": "Siūlai, segiklis, neigiamo slėgio tvarstis",
+      "hint": {
+        "what": "Suskaičiuokite servetėles ir instrumentus; nereikalingas servetėles išimkite.",
+        "with": "Mygtukas „Skaičiuoti“, servetėles išimti pincetu.",
+        "where": [
+          "act:count"
+        ]
+      },
+      "source": "PSO saugos patikra (ištrauka)",
+      "needs_review": true
+    },
+    {
+      "n": 15,
+      "id": "close",
+      "lt": "Drenas ir užsiuvimas arba laikinas uždarymas",
+      "tools": "Siūlai, segiklis, neigiamo slėgio tvarstis",
       "error": "Sandariai užsiūtas ištinęs pilvas: padidėja jo slėgis",
-      "hint": { "what": "Galutinis: drenas, fascija adatkočiu, oda segikliu. Žalos kontrolė: laikinas uždarymas.", "with": "Adatkotis, segiklis arba neigiamo slėgio tvarstis.", "where": ["fascia", "skin", "act:drain", "act:tempClose"] },
-      "source": "Vanderbilt: Trauma Laparotomy", "needs_review": false }
+      "hint": {
+        "what": "Galutinis: drenas, fascija adatkočiu, oda segikliu. Žalos kontrolė: laikinas uždarymas.",
+        "with": "Adatkotis, segiklis arba neigiamo slėgio tvarstis.",
+        "where": [
+          "fascia",
+          "skin",
+          "act:drain",
+          "act:tempClose"
+        ]
+      },
+      "source": "Vanderbilt: Trauma Laparotomy",
+      "needs_review": false
+    }
   ],
   "sources": [
-    { "id": "WSES 2020", "title": "WSES 2020 kepenų traumos gairės", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7106618" },
-    { "id": "Vanderbilt", "title": "Vanderbilt Global Surgical Atlas: Trauma Laparotomy", "url": "https://www.vumc.org/global-surgical-atlas/sites/default/files/public_files/PDF/Trauma-Laparotomy.pdf" },
-    { "id": "ATLS", "title": "ATLS kraujo netekimo klasės (lentelė)", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10241213/table/t0001" },
-    { "id": "PMC7141982", "title": "Damage control resuscitation: mirtinoji triada", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7141982" },
-    { "id": "OSATS", "title": "OSATS technikos vertinimo skalė", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4572744" }
-  ]
+    {
+      "id": "WSES 2020",
+      "title": "WSES 2020 kepenų traumos gairės",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7106618"
+    },
+    {
+      "id": "Vanderbilt",
+      "title": "Vanderbilt Global Surgical Atlas: Trauma Laparotomy",
+      "url": "https://www.vumc.org/global-surgical-atlas/sites/default/files/public_files/PDF/Trauma-Laparotomy.pdf"
+    },
+    {
+      "id": "ATLS",
+      "title": "ATLS kraujo netekimo klasės (lentelė)",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10241213/table/t0001"
+    },
+    {
+      "id": "PMC7141982",
+      "title": "Damage control resuscitation: mirtinoji triada",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7141982"
+    },
+    {
+      "id": "OSATS",
+      "title": "OSATS technikos vertinimo skalė",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4572744"
+    }
+  ],
+  "physiologyGame": {
+    "note": "Žaidimo parametrai, needs_review",
+    "anesthesiaSbpDrop": 14,
+    "anesthesiaDropMinutes": 3,
+    "closeMinSbp": 60,
+    "shockDeathSbp": 45,
+    "shockDeathSeconds": 60
+  }
 }

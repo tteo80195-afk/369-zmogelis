@@ -255,6 +255,10 @@ export class Game {
   readonly hintLevels: number[];
   bleedControlledAt: number | null = null;
   lastSuction = -999;
+  /** Narkozės sukeltas AKS sumažėjimas be kraujo perpylimo (mmHg). */
+  anesthesiaDrop = 0;
+  /** Kiek sekundžių AKS žemiau šoko ribos. */
+  shockSeconds = 0;
   outcome: Outcome | null = null;
   /** Vykstantis veiksmas: įsigalios pasibaigus laikui. */
   busy: { label: string; until: number; total: number; tool: ToolId; target: TargetId; extent: number; fetch?: boolean } | null = null;
@@ -310,7 +314,16 @@ export class Game {
       this.f.suctioned = true;
     }
     const base = this.baseBleed();
+    const PG = this.c.physiologyGame;
+    if (this.phase === 'op') {
+      // Narkozė plečia kraujagysles: be perpylimo AKS krinta, perpilant grįžta
+      const rate = PG.anesthesiaSbpDrop / (PG.anesthesiaDropMinutes * 60);
+      this.anesthesiaDrop = this.f.paused && this.physio.v.bloodUnitsLeft > 0
+        ? Math.max(0, this.anesthesiaDrop - rate * 2 * PHYSIO_DT)
+        : Math.min(PG.anesthesiaSbpDrop, this.anesthesiaDrop + rate * PHYSIO_DT);
+    }
     this.physio.step(PHYSIO_DT, {
+      sbpOffset: this.anesthesiaDrop,
       baseBleedMlMin: base,
       abdomenOpen: this.f.peritoneumOpen && !this.f.tempClosed && !this.f.skinClosed,
       warming: this.f.warming,
@@ -320,6 +333,11 @@ export class Game {
     if (this.bleedControlledAt === null && this.f.knifeOut && this.physio.v.bleedMlMin <= 10) {
       this.bleedControlledAt = this.opTime;
       this.log('info', 'Kraujavimas sustabdytas (≤ 10 ml/min).');
+    }
+    this.shockSeconds = this.physio.v.sbp < PG.shockDeathSbp ? this.shockSeconds + PHYSIO_DT : 0;
+    if (!this.physio.v.dead && this.shockSeconds >= PG.shockDeathSeconds) {
+      this.physio.v.dead = true;
+      this.physio.v.deathReason = `Hemoraginis šokas: AKS žemiau ${PG.shockDeathSbp} ilgiau nei ${PG.shockDeathSeconds} s`;
     }
     if (this.physio.v.dead) {
       this.finish({ survived: false, closed: false, reason: this.physio.v.deathReason ?? 'Pacientas mirė' });
@@ -347,7 +365,8 @@ export class Game {
       if (f.liverPacked) r = Math.min(r, B.packed);
     } else {
       r = B.knifeOutNothing;
-      if (f.handCompression && !opts.releaseHands) r = Math.min(r, B.handCompression);
+      // Be Pringle vien rankų spaudimo nebeužtenka (kraujas teka per vartų veną ir arteriją)
+      if (f.handCompression && !opts.releaseHands) r = Math.min(r, f.pringle ? B.handCompression : B.handOnlyAfterKnife);
       if (f.pringle && !opts.releaseHands) r = Math.min(r, B.pringle);
       if (f.liverPacked) r = Math.min(r, B.packed);
       if (f.balloon) r = Math.min(r, B.balloon);
@@ -621,6 +640,9 @@ export class Game {
       case 'hands@knife':
         if (f.knifeOut) return this.waste('Peilis jau ištrauktas.');
         f.knifeOut = true;
+        // Staigus kraujavimas iš kanalo: be paruošto Pringle – didelis
+        this.physio.burst(f.pringle ? this.c.bleeding.burstWithPringleMl : this.c.bleeding.burstNoPringleMl);
+        if (!f.pringle) this.log('error', `Peilis ištrauktas be Pringle: staigiai netekta ~${this.c.bleeding.burstNoPringleMl} ml kraujo.`);
         if (!f.peritoneumOpen) {
           f.knifeEarly = true;
           this.deduct('penalty', 15, 'Peilis ištrauktas prieš atveriant pilvą');
@@ -702,6 +724,7 @@ export class Game {
   }
 
   private decide(choice: 'definitive' | 'damage'): ActionResult {
+    if (this.busy) return this.no(`Palaukite, kol baigsis: ${this.busy.label}.`);
     if (!this.f.peritoneumOpen) return this.no('Dar per anksti spręsti.');
     if (this.f.decision) return this.no('Sprendimas jau priimtas.');
     this.f.decision = choice;
@@ -713,6 +736,7 @@ export class Game {
   }
 
   private count(): ActionResult {
+    if (this.busy) return this.no(`Palaukite, kol baigsis: ${this.busy.label}.`);
     if (!this.f.peritoneumOpen) return this.no('Pilvas dar neatvertas.');
     this.f.counted = true;
     const inside = this.f.packed.length + (this.f.liverPacked ? 1 : 0);
@@ -723,6 +747,7 @@ export class Game {
   }
 
   private drain(): ActionResult {
+    if (this.busy) return this.no(`Palaukite, kol baigsis: ${this.busy.label}.`);
     if (!this.f.peritoneumOpen) return this.no('Pilvas dar neatvertas.');
     if (this.f.decision !== 'definitive') return this.no('Drenas statomas galutinio sutvarkymo metu.');
     if (this.f.drain) return this.no('Drenas jau įstatytas.');
@@ -731,6 +756,7 @@ export class Game {
   }
 
   private tempClose(): ActionResult {
+    if (this.busy) return this.no(`Palaukite, kol baigsis: ${this.busy.label}.`);
     if (!this.f.peritoneumOpen) return this.no('Pilvas dar neatvertas.');
     if (this.f.decision !== 'damage') return this.no('Laikinas uždarymas skirtas žalos kontrolei.');
     if (this.f.tempClosed) return this.no('Jau uždaryta.');
@@ -841,6 +867,8 @@ export class Game {
       reason = 'Praleista antra žaizda: pacientas mirė po operacijos.';
     else if (f.decision === 'definitive' && f.damageIndicatedAtDecision)
       reason = 'Ilga galutinė operacija šaltam, rūgštėjančiam pacientui: pacientas mirė.';
+    else if (this.physio.v.sbp < this.c.physiologyGame.closeMinSbp)
+      reason = `Pilvas uždarytas esant AKS ${this.physio.v.sbp.toFixed(0)}: nepakankamai perpilta kraujo, pacientas mirė po operacijos.`;
     if (reason) this.finish({ survived: false, closed: true, reason });
     else this.finish({ survived: true, closed: true, reason: 'Pacientas gyvas, pilvas uždarytas.' });
   }

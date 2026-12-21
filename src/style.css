@@ -111,3 +111,13 @@ input.tbl { width: 16px; height: 16px; accent-color: #2a9c80; }
   #side { width: 260px; }
   #monitor { max-width: calc(100vw - 480px); }
 }
+/* Skydeliai be mygtukų nekliudo pelei (pjūvio linija po monitoriumi lieka pasiekiama) */
+#monitor, #opp, #busy, #toast, #tip { pointer-events: none; }
+@media (max-width: 1450px) {
+  #monitor { padding: 3px 6px; }
+  #vitals { flex-wrap: nowrap; gap: 3px; }
+  .vital { padding: 1px 4px; }
+  .vital b { font-size: 12px; }
+  .vital span { font-size: 8px; }
+  .clock { font-size: 12px; }
+}

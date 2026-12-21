@@ -162,15 +162,18 @@ describe('Eilės tvarka: tik būtinos sąlygos', () => {
     expect(s.total).toBeGreaterThan(96);
     expect(s.total).toBeLessThan(98);
   });
-  it('peilis ištrauktas prieš Pringle – tik 10 žingsnis ne eilės tvarka', () => {
+  it('peilis ištrauktas prieš Pringle: staigus kraujavimas, daug didesnis netekimas', () => {
+    const ok = new Game(C, seedFor('liver'));
+    play(ok, correctPlay(null, 'definitive'));
     const g = new Game(C, seedFor('liver'));
     const acts = correctPlay(null, 'definitive');
     const k = acts.findIndex((a) => a.t === 'use' && a.target === 'knife');
     const knife = acts[k]!;
     const reordered = [...acts.slice(0, k - 3), knife, ...acts.slice(k - 3, k), ...acts.slice(k + 1)];
     play(g, reordered);
-    const bad = g.stepAt.map((_, i) => (g.orderOk(i) ? 0 : i + 1)).filter(Boolean);
-    expect(bad).toEqual([10]);
+    expect(g.events.some((e) => e.text.includes('be Pringle'))).toBe(true);
+    expect(g.physio.v.lostMl - ok.physio.v.lostMl).toBeGreaterThan(600);
+    expect(g.score().total).toBeLessThan(ok.score().total - 8);
   });
 });
 
@@ -228,5 +231,26 @@ describe('Praleistas žingsnis negadina kitų', () => {
     expect(g.stepAt[2]).toBeNull();
     expect(g.orderOk(3)).toBe(true);
     expect(g.score().total).toBeGreaterThan(93);
+  });
+});
+
+describe('Sprendimų svoris', () => {
+  it('neperpylus kraujo krinta AKS ir uždarius pacientas miršta', () => {
+    const g = new Game(C, seedFor('liver'));
+    play(g, correctPlay(null, 'definitive').filter((a) => a.t !== 'pause'));
+    expect(g.outcome?.survived).toBe(false);
+    expect(g.score().total).toBeLessThanOrEqual(40);
+  });
+  it('kol vyksta veiksmas, skaičiuoti, drenuoti ar laikinai uždaryti negalima', () => {
+    const g = new Game(C, seedFor('liver'));
+    const acts = correctPlay(null, 'damage');
+    const k = acts.findIndex((a) => a.t === 'use' && a.tool === 'forceps' && a.target === 'pelvis');
+    play(g, acts.slice(0, k));
+    g.apply(acts[k]!);
+    expect(g.busy).not.toBeNull();
+    expect(g.apply({ t: 'count' }).ok).toBe(false);
+    expect(g.apply({ t: 'tempClose' }).ok).toBe(false);
+    while (g.busy) g.tick(0.5);
+    expect(g.f.packed).toHaveLength(0);
   });
 });

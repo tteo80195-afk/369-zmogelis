@@ -41,6 +41,21 @@ export interface CaseData {
     capsuleTear: number;
     secondaryInjury: number;
     coagulationFactor: number;
+    /** Ištraukus peilį be Pringle vien rankų spaudimas sumažina tik iki šio (ml/min). */
+    handOnlyAfterKnife: number;
+    /** Staigus netekimas ištraukus peilį (ml): be Pringle ir su juo. */
+    burstNoPringleMl: number;
+    burstWithPringleMl: number;
+  };
+  physiologyGame: {
+    /** Narkozė be kraujo perpylimo: AKS krinta tiek mmHg per anesthesiaDropMinutes. */
+    anesthesiaSbpDrop: number;
+    anesthesiaDropMinutes: number;
+    /** Uždarius pilvą esant mažesniam AKS pacientas miršta po operacijos. */
+    closeMinSbp: number;
+    /** AKS žemiau šios ribos ilgiau nei shockDeathSeconds – mirtis. */
+    shockDeathSbp: number;
+    shockDeathSeconds: number;
   };
   steps: CaseStep[];
   sources: { id: string; title: string; url: string }[];

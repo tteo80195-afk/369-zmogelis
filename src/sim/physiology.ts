@@ -34,6 +34,8 @@ export interface PhysioInputs {
   transfusing: boolean;
   /** Ar pacientas narkozėje ir ventiliuojamas. */
   ventilated: boolean;
+  /** Papildomas AKS sumažėjimas (mmHg), pvz., narkozė be pakankamo tūrio (žaidimo parametras). */
+  sbpOffset?: number;
 }
 
 export interface Vitals {
@@ -159,6 +161,11 @@ export class Physiology {
     return 1 + 0.15 * Math.max(0, 36 - temp) + 1.5 * Math.max(0, 7.3 - ph);
   }
 
+  /** Staigus kraujo netekimas (ml), pvz., ištraukus peilį. */
+  burst(ml: number): void {
+    this.v.lostMl += ml;
+  }
+
   orderBlood(units: number): void {
     this.bloodMlAvailable += units * PHYSIO_PARAMS.unitMl;
     this.v.bloodUnitsLeft = Math.round(this.bloodMlAvailable / PHYSIO_PARAMS.unitMl);
@@ -193,7 +200,7 @@ export class Physiology {
 
     const a = 1 - Math.exp(-dt / P.vitalsTauS);
     const hrT = interp(HR_CURVE, f) + this.off.hr;
-    const sbpT = interp(SBP_CURVE, f) + this.off.sbp;
+    const sbpT = interp(SBP_CURVE, f) + this.off.sbp - (inp.sbpOffset ?? 0);
     const rrT = inp.ventilated ? 14 : interp(RR_CURVE, f) + this.off.rr;
     const spo2T = inp.ventilated ? Math.min(100, interp(SPO2_CURVE, f) + 2) : interp(SPO2_CURVE, f) + this.off.spo2;
     v.hr += (hrT - v.hr) * a;

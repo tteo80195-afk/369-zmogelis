@@ -487,14 +487,14 @@ export class OperatingScene {
     this.heightGrid = grid;
     const box = new THREE.Box3().setFromObject(mesh);
     this.tableTop.position.y = box.min.y - 0.03;
-    // Odos žymės ir daiktai ant odos
+    // Pjūvio linija, juosta ir vedamas pjūvis seka odos paviršių visu ilgiu
+    this.fitIncisionToSkin();
     const ym = this.heightAt(0, -0.22);
-    for (const o of [this.skinClosed, this.incisionBand, this.cutLine]) o.position.y = ym + 0.002;
     this.staples.position.y = ym - 1.082 + 0.003;
     this.npwt.position.y = ym + 0.008;
-    const yk = this.heightAt(-0.12, -0.33);
-    this.knife.position.set(-0.12, yk + 0.005, -0.33);
-    this.knifeFix.position.set(-0.12, yk + 0.008, -0.33);
+    const yk = this.heightAt(-0.095, -0.33);
+    this.knife.position.set(-0.095, yk + 0.003, -0.33);
+    this.knifeFix.position.set(-0.095, yk + 0.006, -0.33);
     this.woundShapeKey = '';
   }
 
@@ -510,6 +510,38 @@ export class OperatingScene {
   }
   /** Kas kelis kadrus atnaujinama ekrano tekstūra (tik plačiame vaizde, kai ekranas matomas). */
   private monitorTick = 0;
+
+  private static readonly CUT_SEG = 64;
+  private static readonly CUT_RAD = 6;
+
+  /** Linija ir juosta pagal odos aukštį (x = 0, z nuo LINE_Z0 iki LINE_Z1). */
+  private fitIncisionToSkin(): void {
+    const Z0 = OperatingScene.LINE_Z0, Z1 = OperatingScene.LINE_Z1;
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i <= 32; i++) {
+      const z = Z0 + ((Z1 - Z0) * i) / 32;
+      pts.push(new THREE.Vector3(0, this.heightAt(0, z) + 0.0015, z));
+    }
+    const curve = new THREE.CatmullRomCurve3(pts);
+    for (const o of [this.skinClosed, this.cutLine]) {
+      o.geometry.dispose();
+      o.geometry = new THREE.TubeGeometry(curve, OperatingScene.CUT_SEG, o === this.cutLine ? 0.0025 : 0.0016, OperatingScene.CUT_RAD, false);
+      o.position.set(0, 0, 0);
+      o.scale.set(1, 1, 1);
+    }
+    // Nematoma juosta: 7 cm pločio, seka odą
+    const band = new THREE.PlaneGeometry(0.07, Z1 - Z0, 6, 40);
+    band.rotateX(-Math.PI / 2);
+    band.translate(0, 0, (Z0 + Z1) / 2);
+    const bp = band.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < bp.count; i++) bp.setY(i, this.heightAt(bp.getX(i), bp.getZ(i)) + 0.003);
+    band.computeBoundingSphere();
+    this.incisionBand.geometry.dispose();
+    this.incisionBand.geometry = band;
+    this.incisionBand.position.set(0, 0, 0);
+    this.cutFitted = true;
+  }
+  private cutFitted = false;
 
   /** Kokybės lygis: šešėliai ir aplinkos atspindžiai. */
   setQuality(q: 'low' | 'medium' | 'high'): void {
@@ -884,8 +916,17 @@ export class OperatingScene {
     }
     const a = Math.min(z0, z1), b = Math.max(z0, z1);
     this.cutLine.visible = true;
-    this.cutLine.scale.z = Math.max(0.002, b - a);
-    this.cutLine.position.z = (a + b) / 2;
+    if (this.cutFitted) {
+      // Vamzdelis per visą liniją, rodoma tik nupjauta dalis (drawRange)
+      const L = OperatingScene.LINE_Z1 - OperatingScene.LINE_Z0;
+      const s0 = Math.floor(((a - OperatingScene.LINE_Z0) / L) * OperatingScene.CUT_SEG);
+      const s1 = Math.max(s0 + 1, Math.ceil(((b - OperatingScene.LINE_Z0) / L) * OperatingScene.CUT_SEG));
+      const per = OperatingScene.CUT_RAD * 6;
+      this.cutLine.geometry.setDrawRange(s0 * per, (s1 - s0) * per);
+    } else {
+      this.cutLine.scale.z = Math.max(0.002, b - a);
+      this.cutLine.position.z = (a + b) / 2;
+    }
   }
 
   /**

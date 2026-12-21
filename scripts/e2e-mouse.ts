@@ -14,7 +14,8 @@ try { pw = require('playwright'); } catch { pw = require(execSync('npm root -g')
 const url = process.argv[2] ?? 'http://localhost:8080/';
 const out = process.argv[3] ?? 'shots';
 const browser = await pw.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const [vw, vh] = (process.argv[5] ?? '1280x720').split('x').map(Number) as [number, number];
+const page = await browser.newPage({ viewport: { width: vw, height: vh } });
 const errors: string[] = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(url + `?q=low&autores=0&speed=8${process.argv[4] ? `&seed=${process.argv[4]}` : ''}`);

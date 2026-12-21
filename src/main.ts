@@ -309,8 +309,11 @@ function renderHud() {
     (s.phase === 'prep' ? vital('Sąmonė', CONSCIOUSNESS[v.atlsClass]) : '');
 
   const f = s.flags;
+  const busyNow = !!s.busy && s.phase === 'op';
   const b = (id: string, label: string, done: boolean, extra = '') =>
     `<button data-act="${id}" class="${done ? 'done' : ''}" ${done ? 'disabled' : ''} ${extra}>${done ? '✓ ' : ''}${label}</button>`;
+  // Kol vyksta veiksmas, uždarymo ir sprendimo mygtukai išjungti
+  const lock = busyNow ? 'disabled title="Palaukite, kol baigsis veiksmas"' : '';
   let acts = '';
   if (s.phase === 'prep') {
     acts =
@@ -335,10 +338,10 @@ function renderHud() {
       b('pause', 'Pauzė: perpilti kraują', f.paused) +
       (f.decision
         ? `<div class="decided">Sprendimas: ${f.decision === 'damage' ? 'žalos kontrolė' : 'galutinis sutvarkymas'}</div>`
-        : `<button data-act="decide:definitive">Galutinis sutvarkymas</button><button data-act="decide:damage">Žalos kontrolė</button>`) +
-      `<button data-act="count">Skaičiuoti servetėles ir instrumentus${f.counted ? ' ✓' : ''}</button>` +
-      (f.decision === 'definitive' ? b('drain', 'Įstatyti dreną', f.drain) : '') +
-      (f.decision === 'damage' ? b('tempClose', 'Laikinas uždarymas (neigiamo slėgio tvarstis)', f.tempClosed) : '');
+        : `<button data-act="decide:definitive" ${lock}>Galutinis sutvarkymas</button><button data-act="decide:damage" ${lock}>Žalos kontrolė</button>`) +
+      `<button data-act="count" ${lock}>Skaičiuoti servetėles ir instrumentus${f.counted ? ' ✓' : ''}</button>` +
+      (f.decision === 'definitive' ? b('drain', 'Įstatyti dreną', f.drain, lock) : '') +
+      (f.decision === 'damage' ? b('tempClose', 'Laikinas uždarymas (neigiamo slėgio tvarstis)', f.tempClosed, lock) : '');
   }
   if (s.phase !== 'ended') {
     acts += `<button id="hintBtn" data-act="hint" class="hint">Patarimas: −2 taškai${s.hintLevel ? ` (lygis ${s.hintLevel + 1}/3)` : ''}</button>`;
@@ -527,7 +530,7 @@ window.addEventListener('resize', () => {
   opponent: () => opponent,
   incisionEnds: () => {
     const toScreen = (z: number) => {
-      const v = new THREE.Vector3(0, 1.078, z).project(world.camera);
+      const v = new THREE.Vector3(0, world.heightAt(0, z) + 0.002, z).project(world.camera);
       return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight };
     };
     return { a: toScreen(OperatingScene.LINE_Z0 + 0.005), b: toScreen(OperatingScene.LINE_Z1 - 0.005) };
