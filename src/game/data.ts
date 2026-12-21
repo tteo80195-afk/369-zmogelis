@@ -7,7 +7,7 @@ export type ToolId =
 export type TargetId =
   | 'skin' | 'knife' | 'peritoneum' | 'abdomen' | 'quad_RUQ' | 'quad_LUQ' | 'quad_RLQ' | 'quad_LLQ' | 'pelvis'
   | 'liver' | 'falciform' | 'hepatoduodenal' | 'gallbladder' | 'stomach' | 'duodenum' | 'bowel'
-  | 'diaphragm' | 'kidney' | 'fascia' | 'pancreas' | 'aorta' | 'ivc';
+  | 'diaphragm' | 'kidney' | 'fascia' | 'pancreas' | 'aorta' | 'ivc' | 'kidneyL' | 'bileduct';
 
 export interface ToolInfo {
   id: ToolId;
@@ -29,7 +29,7 @@ export const TOOLS: ToolInfo[] = [
   { id: 'hands', key: 'Q', lt: 'Rankos', en: 'Hands', purpose: 'Kepenų suspaudimas, peilio ištraukimas', allowed: ['liver', 'knife', 'abdomen'], misuse: 'Per stiprus spaudimas plėšia kapsulę; peilio traukimas prieš atveriant pilvą: staigus kraujavimas (−15)', grip: 'Delnai abipus kepenų', assist: 'Asistentas spaudžia kepenis, kol jūs siuvate' },
   { id: 'scalpel', key: '1', lt: 'Skalpelis nr. 10', en: 'Scalpel #10', purpose: 'Odos pjūvis', allowed: ['skin'], misuse: 'Ant organų ar pilvaplėvės: pažeidžiama žarna ar organas (nuo −3 iki −10)', grip: 'Kaip pieštukas, smilius ant nugarėlės' },
   { id: 'scissors', key: '2', lt: 'Žirklės Metzenbaum', en: 'Metzenbaum scissors', purpose: 'Pilvaplėvės atvėrimas, raiščio perkirpimas', allowed: ['peritoneum', 'falciform'], misuse: 'Ant organų: sužalojimas; nesuspaustas raištis kraujuoja (−3)', grip: 'Nykštys ir bevardis piršte žieduose' },
-  { id: 'forceps', key: '3', lt: 'Pincetas DeBakey', en: 'DeBakey forceps', purpose: 'Audinių laikymas, organų apžiūra, servetėlių išėmimas', allowed: ['pancreas', 'aorta', 'ivc', 'hepatoduodenal', 'falciform', 'gallbladder', 'stomach', 'duodenum', 'bowel', 'diaphragm', 'kidney', 'quad_RUQ', 'quad_LUQ', 'quad_RLQ', 'quad_LLQ', 'pelvis', 'liver', 'skin', 'peritoneum', 'fascia'], misuse: 'Saugus; nereikalingi judesiai mažina technikos taškus', grip: 'Kaip pieštukas' },
+  { id: 'forceps', key: '3', lt: 'Pincetas DeBakey', en: 'DeBakey forceps', purpose: 'Audinių laikymas, organų apžiūra, servetėlių išėmimas', allowed: ['bileduct', 'kidneyL', 'pancreas', 'aorta', 'ivc', 'hepatoduodenal', 'falciform', 'gallbladder', 'stomach', 'duodenum', 'bowel', 'diaphragm', 'kidney', 'quad_RUQ', 'quad_LUQ', 'quad_RLQ', 'quad_LLQ', 'pelvis', 'liver', 'skin', 'peritoneum', 'fascia'], misuse: 'Saugus; nereikalingi judesiai mažina technikos taškus', grip: 'Kaip pieštukas' },
   { id: 'kelly', key: '4', lt: 'Kelly spaustukas', en: 'Kelly clamp', purpose: 'Raiščių ir smulkių kraujagyslių suspaudimas', allowed: ['falciform'], misuse: 'Ant organų: audinio sutraiškymas (nuo −3 iki −10)', grip: 'Žieduose, užsifiksuoja krumpliais' },
   { id: 'vascular', key: '5', lt: 'Kraujagyslinis spaustukas', en: 'Vascular clamp', purpose: 'Pringle manevras: kepenų ir dvylikapirštės raiščio užspaudimas', allowed: ['hepatoduodenal'], misuse: 'Ne ant kraujagyslių raiščio: netinkamas instrumentas (−1)', grip: 'Žieduose, švelnūs dantukai' },
   { id: 'cautery', key: '6', lt: 'Koaguliatorius', en: 'Electrocautery', purpose: 'Paviršinio kraujavimo stabdymas', allowed: ['liver', 'skin', 'fascia', 'peritoneum'], misuse: 'Ant žarnos ar organų: terminis nudegimas (nuo −3 iki −10)', grip: 'Kaip pieštukas, mygtukas po smiliumi' },
@@ -77,9 +77,11 @@ export const TARGETS: TargetInfo[] = [
   { id: 'pancreas', lt: 'Kasa', en: 'Pancreas', la: 'Pancreas', inside: true, damage: 8 },
   { id: 'aorta', lt: 'Pilvinė aorta', en: 'Abdominal aorta', la: 'Aorta abdominalis', inside: true, damage: 10 },
   { id: 'ivc', lt: 'Apatinė tuščioji vena', en: 'Inferior vena cava', la: 'Vena cava inferior', inside: true, damage: 10 },
+  { id: 'kidneyL', lt: 'Kairysis inkstas', en: 'Left kidney', la: 'Ren sinister', inside: true, damage: 7 },
+  { id: 'bileduct', lt: 'Tulžies latakai', en: 'Bile ducts', la: 'Ductus hepaticus communis et ductus cysticus', inside: true, damage: 8 },
 ];
 
 export const TARGET_BY_ID = Object.fromEntries(TARGETS.map((t) => [t.id, t])) as Record<TargetId, TargetInfo>;
 
 export const QUADRANTS: TargetId[] = ['quad_RUQ', 'quad_LUQ', 'quad_RLQ', 'quad_LLQ', 'pelvis'];
-export const INSPECT: TargetId[] = ['gallbladder', 'stomach', 'duodenum', 'bowel', 'diaphragm', 'kidney'];
+export const INSPECT: TargetId[] = ['bileduct', 'gallbladder', 'stomach', 'duodenum', 'bowel', 'diaphragm', 'kidney'];

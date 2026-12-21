@@ -33,6 +33,9 @@ const GROUPS: Record<string, { files: string[]; tris: number; keep?: (x: number,
   portal: { files: ['FJ1853', 'FJ3111', 'FJ3112', 'FJ3113'], tris: 2000 },
   hepaticArtery: { files: ['FJ3114', 'FJ3115', 'FJ3116', 'FJ3117'], tris: 1200 },
   pancreas: { files: ['FJ1895', 'FJ1896', 'FJ2629', 'FJ2630'], tris: 3000 },
+  kidneyL: { files: ['FJ3145'], tris: 1500 },
+  // Tulžies latakai: bendrasis kepenų latakas (FMA14668) ir pūslės latakas (FMA14539)
+  bileDuct: { files: ['FJ3079', 'FJ3080'], tris: 1200 },
   // Liemens oda (be rankų, kaklo ir kojų): FMA7163 skin
   skin: { files: ['FJ2810'], tris: 16000, keep: (x, _y, z) => z > 700 && z < 1470 && Math.abs(x) < 185 },
 };

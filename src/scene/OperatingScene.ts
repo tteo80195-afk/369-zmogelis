@@ -598,6 +598,8 @@ export class OperatingScene {
       pancreas: { id: 'pancreas', mat: 'pancreas' },
       aorta: { id: 'aorta', mat: 'artery' },
       ivc: { id: 'ivc', mat: 'vein' },
+      kidneyL: { id: 'kidneyL', mat: 'kidney' },
+      bileDuct: { id: 'bileduct', mat: 'gallbladder' },
     };
     const proxy = new THREE.MeshBasicMaterial({ visible: false });
     const replaced = new Set<TargetId>();
@@ -686,7 +688,7 @@ export class OperatingScene {
    * imamas taškas virš jos. Ten dedama nematoma paspaudimo zona. Skaičiuojama vieną kartą įkėlus.
    */
   placeMarkers(): void {
-    const ids: TargetId[] = ['liver', 'gallbladder', 'stomach', 'duodenum', 'bowel', 'kidney', 'diaphragm', 'hepatoduodenal'];
+    const ids: TargetId[] = ['liver', 'gallbladder', 'stomach', 'duodenum', 'bowel', 'kidney', 'diaphragm', 'hepatoduodenal', 'bileduct'];
     const fixed: [TargetId, number, number][] = [
       ['quad_RUQ', -0.095, -0.27], ['quad_LUQ', 0.095, -0.29], ['quad_RLQ', -0.08, -0.14], ['quad_LLQ', 0.08, -0.14], ['pelvis', 0, -0.09], ['abdomen', 0.06, -0.2],
     ];

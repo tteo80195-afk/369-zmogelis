@@ -19,7 +19,7 @@ for (const a of [{ t: 'table', tool: 'set', on: true }, { t: 'begin' }, { t: 'us
   }
 }
 await page.waitForTimeout(2500);
-const ids = ['liver', 'gallbladder', 'stomach', 'duodenum', 'bowel', 'kidney', 'diaphragm', 'falciform', 'hepatoduodenal', 'knife', 'quad_RUQ', 'quad_LUQ', 'quad_RLQ', 'quad_LLQ', 'pelvis', 'abdomen'];
+const ids = ['liver', 'gallbladder', 'stomach', 'duodenum', 'bowel', 'kidney', 'diaphragm', 'falciform', 'hepatoduodenal', 'bileduct', 'knife', 'quad_RUQ', 'quad_LUQ', 'quad_RLQ', 'quad_LLQ', 'pelvis', 'abdomen'];
 const res: Record<string, string> = {};
 let bad = 0;
 for (const id of ids) {
