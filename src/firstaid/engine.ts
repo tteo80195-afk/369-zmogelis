@@ -117,6 +117,7 @@ export function validateSituation(s: FaSituation, knownSources: Set<string>): st
     if (a.harmful && (!a.consequence || !a.reason || !a.alternative || !a.lesson)) e.push(`${s.id}/${a.id}: žalingam reikia pasekmės, priežasties, alternatyvos ir pamokos`);
     if (!a.needs_review && a.sources.length === 0) e.push(`${s.id}/${a.id}: be šaltinio ir be needs_review`);
     for (const src of a.sources) if (!knownSources.has(src)) e.push(`${s.id}/${a.id}: nežinomas šaltinis ${src}`);
+    if (a.until && !s.tasks.some((t) => t.id === a.until)) e.push(`${s.id}/${a.id}: until nurodo nežinomą žingsnį ${a.until}`);
   }
   for (const t of s.tasks) {
     if (!t.needs_review && t.sources.length === 0) e.push(`${s.id}/${t.id}: užduotis be šaltinio`);

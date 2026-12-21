@@ -49,6 +49,8 @@ export const WEIGHTS = { precision: 0.3, tremor: 0.2, force: 0.2, economy: 0.15,
 
 export interface HandScore {
   score: number;
+  /** Jei įrašas per retas – vertinimas neatliktas (paaiškinimas). */
+  error?: string;
   parts: Record<keyof typeof WEIGHTS, number>;
   details: { precisionMm: number; tremorMm: number; pullsOk: number; pulls: number; pathRatio: number; holdFrac: number; ms: number };
 }
@@ -62,7 +64,48 @@ function distToSeg(px: number, py: number, ax: number, ay: number, bx: number, b
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
 
-export function scoreHand(rec: Sample[], ex: Exercise, device: Device): HandScore {
+/** Vienodas laiko žingsnis (ms): įvertis neturi priklausyti nuo kompiuterio greičio. */
+export const RESAMPLE_MS = 16;
+/** Jei įvykiai ateina rečiau (mediana), įrašas per retas vertinti. */
+export const MAX_MEDIAN_DT = 40;
+/** Drebėjimo matavimo žingsnis (ms). */
+export const TREMOR_MS = 40;
+
+/** Perskaičiuoja įrašą vienodais tarpais (tiesinė interpoliacija; down/hold – paskutinė žinoma būsena). */
+export function resample(rec: Sample[], stepMs = RESAMPLE_MS): Sample[] {
+  if (rec.length < 2) return rec.slice();
+  const out: Sample[] = [];
+  let j = 0;
+  for (let t = rec[0]!.t; t <= rec[rec.length - 1]!.t; t += stepMs) {
+    while (j + 1 < rec.length && rec[j + 1]!.t <= t) j++;
+    const a = rec[j]!, b = rec[Math.min(j + 1, rec.length - 1)]!;
+    const u = b.t > a.t ? (t - a.t) / (b.t - a.t) : 0;
+    // Perėjimas tarp „down“ būsenų neinterpoliuojamas: dūrio vieta – tikras įvykio taškas
+    const same = a.down === b.down;
+    out.push({ t, x: same ? a.x + (b.x - a.x) * u : a.x, y: same ? a.y + (b.y - a.y) * u : a.y, down: a.down, hold: a.hold });
+  }
+  // Paskutinis taškas ir visi „down“ pasikeitimai išlaikomi
+  const last = rec[rec.length - 1]!;
+  if (out[out.length - 1]!.t < last.t) out.push({ ...last });
+  return out;
+}
+
+export function medianDt(rec: Sample[]): number {
+  const d = rec.slice(1).map((s, i) => s.t - rec[i]!.t).sort((x, y) => x - y);
+  return d.length ? d[Math.floor(d.length / 2)]! : Infinity;
+}
+
+export function scoreHand(raw: Sample[], ex: Exercise, device: Device): HandScore {
+  const md = medianDt(raw);
+  if (md > MAX_MEDIAN_DT) {
+    return {
+      score: 0,
+      error: `Per retas įrašas (vidutiniškai kas ${md.toFixed(0)} ms, reikia ≤ ${MAX_MEDIAN_DT} ms): kompiuteris per lėtas tiksliam vertinimui, pratimas neįskaitomas.`,
+      parts: { precision: 0, tremor: 0, force: 0, economy: 0, twoHands: 0, time: 0 },
+      details: { precisionMm: 0, tremorMm: 0, pullsOk: 0, pulls: 0, pathRatio: 0, holdFrac: 0, ms: 0 },
+    };
+  }
+  const rec = resample(raw);
   const C = CALIBRATION[device];
   const P = ex.points;
   const n = rec.length;
@@ -90,26 +133,34 @@ export function scoreHand(rec: Sample[], ex: Exercise, device: Device): HandScor
   const precisionMm = 0.6 * (precSum / Math.max(1, P.length)) + 0.4 * (lineN ? lineSum / lineN : C.precBad);
   const precision = lin(precisionMm, C.precGood, C.precBad);
 
-  // Drebėjimas: aukšto dažnio svyravimai – taško nuokrypis nuo kaimynų vidurio (antrasis skirtumas)
+  // Drebėjimas: aukšto dažnio svyravimai – antrasis skirtumas kelyje, perskaičiuotame kas TREMOR_MS
+  // (ne dažniau nei lėčiausias leidžiamas kompiuteris atsiunčia įvykius), todėl nepriklauso nuo kompiuterio greičio
+  const tq = resample(raw, TREMOR_MS);
   let tr = 0, trN = 0;
-  for (let i = 1; i + 1 < n; i++) {
-    const a = rec[i - 1]!, b = rec[i]!, c = rec[i + 1]!;
+  const trList: number[] = [];
+  for (let i = 1; i + 1 < tq.length; i++) {
+    const a = tq[i - 1]!, b = tq[i]!, c = tq[i + 1]!;
     // Šuoliai (pertrauka, kitas veiksmas) neįskaitomi
     if (Math.hypot(b.x - a.x, b.y - a.y) > 4 || Math.hypot(c.x - b.x, c.y - b.y) > 4 || b.down !== a.down || c.down !== b.down) continue;
-    tr += (b.x - (a.x + c.x) / 2) ** 2 + (b.y - (a.y + c.y) / 2) ** 2;
+    trList.push(Math.hypot(b.x - (a.x + c.x) / 2, b.y - (a.y + c.y) / 2));
     trN++;
   }
+  // Mediana, ne vidurkis: drebėjimas yra nuolatinis, o pavieniai greičio pokyčiai (pradėjus traukti siūlą) – ne drebėjimas
+  trList.sort((x, y) => x - y);
+  tr = trN ? trList[Math.floor(trN / 2)]! ** 2 * trN : 0;
   const tremorMm = trN ? Math.sqrt(tr / trN) : C.tremBad;
   const tremor = lin(tremorMm, C.tremGood, C.tremBad);
 
+  const fq = resample(raw, 40);
+  // Jėga ir taupumas skaičiuojami tame pačiame vienodų tarpų kelyje (fq)
   // Jėga: siūlo traukimai – judesio atkarpos be „down“ po kiekvieno išdūrio; didžiausias greitis tarp pullMin ir pullMax
   let pulls = 0, pullsOk = 0;
   let i = 0;
-  while (i < n) {
-    if (i > 0 && rec[i - 1]!.down && !rec[i]!.down) {
+  while (i < fq.length) {
+    if (i > 0 && fq[i - 1]!.down && !fq[i]!.down) {
       let k = i, dist = 0, peak = 0;
-      while (k + 1 < n && !rec[k + 1]!.down && dist < ex.pullMm) {
-        const a = rec[k]!, b = rec[k + 1]!;
+      while (k + 1 < fq.length && !fq[k + 1]!.down && dist < ex.pullMm) {
+        const a = fq[k]!, b = fq[k + 1]!;
         const d = Math.hypot(b.x - a.x, b.y - a.y);
         dist += d;
         const dt = Math.max(1, b.t - a.t);
@@ -128,7 +179,7 @@ export function scoreHand(rec: Sample[], ex: Exercise, device: Device): HandScor
 
   // Taupumas: kelio ilgis, palyginti su eksperto (tiesios atkarpos tarp taškų + traukimai)
   let path = 0;
-  for (let q = 1; q < n; q++) path += Math.hypot(rec[q]!.x - rec[q - 1]!.x, rec[q]!.y - rec[q - 1]!.y);
+  for (let q = 1; q < fq.length; q++) path += Math.hypot(fq[q]!.x - fq[q - 1]!.x, fq[q]!.y - fq[q - 1]!.y);
   let ideal = expectedPulls * ex.pullMm * 2;
   for (let k = 1; k < P.length; k++) ideal += Math.hypot(P[k]!.x - P[k - 1]!.x, P[k]!.y - P[k - 1]!.y);
   const pathRatio = path / Math.max(1, ideal);

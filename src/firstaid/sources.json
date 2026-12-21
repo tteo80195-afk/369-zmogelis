@@ -46,5 +46,9 @@
   "rch-burns": {
     "title": "The Royal Children's Hospital Melbourne: Burns – prevention and first aid",
     "url": "https://www.rch.org.au/kidsinfo/fact_sheets/Burns_prevention_and_first_aid/"
+  },
+  "nhs-poisoning": {
+    "title": "NHS: Poisoning",
+    "url": "https://www.nhs.uk/conditions/poisoning/"
   }
 }

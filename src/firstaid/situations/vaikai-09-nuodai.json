@@ -5,8 +5,8 @@
   "title": "Rado tablečių ar valiklį",
   "intro": "Mažasis broliukas rado buteliuką su valikliu ir atsuko kamštelį.",
   "art": "poison",
-  "call112": "when-worse",
-  "moreHelp": "Jei kas nors nurijo – suaugęs iškart skambina pagalbos.",
+  "call112": "immediate",
+  "moreHelp": "Suaugęs iškart skambina 112 ir parodo buteliuką.",
   "declinePerS": 0.2,
   "harmHit": 20,
   "actions": [
@@ -19,8 +19,9 @@
       "alternative": "Pašauk suaugusįjį, jis skambins pagalbos.",
       "lesson": "sukelti vėmimo",
       "sources": [
-        "stjohn-myths",
-        "nwc-mistakes"
+        "nhs-poisoning",
+        "nwc-mistakes",
+        "stjohn-myths"
       ]
     },
     {
@@ -32,6 +33,7 @@
       "alternative": "Pasakyk suaugusiajam ir parodyk buteliuką.",
       "lesson": "slėpti, kad kas nors nurijo",
       "sources": [
+        "nhs-poisoning",
         "stjohn-myths"
       ]
     },
@@ -43,14 +45,16 @@
       "reason": "Nežinomų dalykų neragauti.",
       "alternative": "Nelieskite ir pasitraukite.",
       "lesson": "ragauti nežinomų medžiagų",
-      "sources": [],
-      "needs_review": true
+      "sources": [
+        "nhs-poisoning"
+      ]
     },
     {
       "id": "adult",
       "text": "Iškart pašaukti suaugusįjį",
       "harmful": false,
       "sources": [
+        "nhs-poisoning",
         "stjohn-myths"
       ]
     }
@@ -60,9 +64,27 @@
       "id": "call",
       "kind": "tap",
       "choice": "Iškart pašaukti suaugusįjį",
-      "text": "Šauk: „Jis kažką rado!“",
+      "text": "Šauk: „Jis kažką rado!“ Suaugęs skambina 112.",
       "sources": [
-        "stjohn-myths"
+        "nhs-poisoning"
+      ]
+    },
+    {
+      "id": "notouch",
+      "kind": "tap",
+      "choice": "Nieko neliesti",
+      "text": "Nelieskite buteliuko ir to, kas išsiliejo – tai gali pakenkti ir tau.",
+      "sources": [
+        "nhs-poisoning"
+      ]
+    },
+    {
+      "id": "show",
+      "kind": "tap",
+      "choice": "Parodyti suaugusiajam buteliuką",
+      "text": "Parodyk, kur buteliukas stovi, kad suaugęs pasakytų medikams, kas tai.",
+      "sources": [
+        "nhs-poisoning"
       ]
     }
   ],

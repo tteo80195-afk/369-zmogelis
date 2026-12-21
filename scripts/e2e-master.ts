@@ -39,6 +39,7 @@ const waitIdle = async () => {
   }
 };
 const checks: Record<string, unknown> = {};
+let compShot = false;
 checks.hintButton = await page.locator('#hintBtn').count();
 checks.bleedNumberShown = (await page.locator('#vitals').innerText()).includes('Kraujuoja');
 checks.beginBeforeDecision = await page.locator('button[data-act="begin"]').count();
@@ -64,6 +65,12 @@ const react = async () => {
     const M = s.master;
     const f = s.flags;
     const comp = (id: string) => M.complications.some((c: any) => c.id === id && c.at !== null && !c.handled);
+    if ((M.bileVisible || M.newBleedAt) && !compShot) {
+      compShot = true;
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: 'shots/master-komplikacija.png' });
+      checks.complicationShot = M.bileVisible ? 'bile' : 'falciform';
+    }
     if (comp('knot') && f.knifeOut && !f.sutured) { await act({ t: 'use', tool: 'needle', target: 'liver' }); await waitIdle(); }
     if (M.bileVisible) { await act({ t: 'use', tool: 'needle', target: 'liver' }); await waitIdle(); }
     if (M.newBleedAt) { await act({ t: 'use', tool: 'kelly', target: 'falciform' }); await waitIdle(); }

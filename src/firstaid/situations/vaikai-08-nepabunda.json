@@ -81,6 +81,16 @@
       "sources": [
         "erc-fa-2025"
       ]
+    },
+    {
+      "id": "watch",
+      "kind": "tap",
+      "choice": "Likti šalia ir stebėti, ar kvėpuoja",
+      "text": "Būk šalia ir žiūrėk, ar krūtinė kyla ir leidžiasi. Jei nustoja kvėpuoti – iškart sakyk suaugusiajam.",
+      "sources": [
+        "erc-fa-2025",
+        "erc-lay-2025"
+      ]
     }
   ],
   "sources": [

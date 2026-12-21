@@ -105,6 +105,12 @@ export function openExercise() {
     done = true;
     const dev = (box.querySelector('#dev') as HTMLSelectElement).value as Device;
     const r = scoreHand(rec, ex, dev);
+    if (r.error) {
+      // Per retas įrašas: nevertinama ir neįskaitoma
+      box.querySelector('#exr')!.innerHTML = `<p class="warn">${r.error}</p>`;
+      (window as unknown as Record<string, unknown>).__handLast = r;
+      return;
+    }
     const hist = (JSON.parse(localStorage.getItem(LS) ?? '[]') as number[]).concat(r.score).slice(-50);
     localStorage.setItem(LS, JSON.stringify(hist));
     const rank = rankScore(hist);

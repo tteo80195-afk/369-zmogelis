@@ -98,7 +98,11 @@ describe('T20 meistro kepenų atvejis', () => {
     }
     g.apply({ t: 'pause' });
     g.tick(420);
-    expect(g.pringleOverS).toBeGreaterThan(30);
+    // Laikrodis skaičiuoja; riba 15 min. (needs_review)
+    expect(g.pringleS).toBeGreaterThan(400);
+    expect(g.pringleOverS).toBe(0);
+    g.pringleOverS = 95;
+    expect(g.masterScore().masterDeductions.some((d) => d.reason.includes('Pringle'))).toBe(true);
   });
   it('trys klausimai „kodėl“: neteisingi atsakymai mažina rezultatą', () => {
     const a = new MasterGame(C, seedFor('liver'));

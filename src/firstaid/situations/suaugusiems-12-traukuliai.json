@@ -3,10 +3,10 @@
   "audience": "suaugusiems",
   "n": 12,
   "title": "Traukuliai",
-  "intro": "Autobusų stotelėje moteris parkrito ir ima trūkčioti.",
+  "intro": "Autobusų stotelėje nepažįstama moteris parkrito ir ima trūkčioti. Nežinote, ar ji serga epilepsija, ar traukuliai pirmą kartą.",
   "art": "seizure",
-  "call112": "when-worse",
-  "moreHelp": "Ilgiau nei 5 min., pirmas kartas, susižeidė, sunku kvėpuoti ar pabusti – 112.",
+  "call112": "immediate",
+  "moreHelp": "Nežinant, ar traukuliai pirmi, 112 kviečiama iškart (CDC: jei traukuliai pirmą kartą arba trunka ilgiau nei 5 min.).",
   "declinePerS": 0.25,
   "harmHit": 18,
   "timeLimitS": 150,
@@ -101,6 +101,16 @@
       ],
       "limitMin": 5,
       "lastsMin": 3
+    },
+    {
+      "id": "breath",
+      "kind": "tap",
+      "choice": "Kai traukuliai baigėsi – patikrinti, ar kvėpuoja",
+      "text": "Pažiūrėkite, ar krūtinė kyla ir leidžiasi. Jei kvėpuoja nenormaliai arba nekvėpuoja – pasakykite dispečeriui ir pradėkite gaivinimą.",
+      "sources": [
+        "erc-lay-2025",
+        "cdc-seizure"
+      ]
     },
     {
       "id": "side",

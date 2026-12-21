@@ -1030,6 +1030,7 @@ export class OperatingScene {
     // Taškas žaizdoje
     this.bleedSpot.visible = open && knifeOut && bleed > 15;
     this.bleedSpot.scale.set(1.6, 0.5, 1.2).multiplyScalar(Math.min(1.8, 0.7 + bleed / 400) * (1 + (arterial ? 0.35 * beat : 0)));
+    if (this.falciBleed?.visible) this.falciBleed.scale.set(1.6, 0.5, 1.2).multiplyScalar(1 + 0.4 * beat);
     (this.bleedSpot.material as THREE.MeshStandardMaterial).color.setHex(arterial ? 0xb81010 : 0x5a0606);
     // Lašai
     const rate = open && knifeOut ? Math.min(160, bleed * (this.gentle ? 0.15 : 0.45)) * (arterial ? 0.3 + 1.4 * beat : 1) : 0;
@@ -1141,8 +1142,44 @@ export class OperatingScene {
     }
   }
 
+  /** Meistro lygio komplikacijų vaizdas: tulžis prie kepenų žaizdos, kraujas iš raiščio. */
+  private bileFilm: THREE.Mesh | null = null;
+  private falciBleed: THREE.Mesh | null = null;
+  private showComplications(s: Snapshot | null): void {
+    const M = (s as (Snapshot & { master?: { bileVisible: boolean; newBleedAt: string | null } }) | null)?.master;
+    if (!this.bileFilm) {
+      const g = new THREE.CircleGeometry(0.03, 20);
+      this.bileFilm = new THREE.Mesh(g, new THREE.MeshPhysicalMaterial({
+        color: 0x9a9a20, transparent: true, opacity: 0.75, roughness: 0.05, clearcoat: 1, depthWrite: false,
+        polygonOffset: true, polygonOffsetFactor: -6,
+      }));
+      this.bileFilm.rotation.x = -Math.PI / 2;
+      this.bileFilm.renderOrder = 4;
+      this.cavity.add(this.bileFilm);
+      // Kraujuojanti vieta: ryškus arterinis taškas ir kraujo lopas aplink
+      this.falciBleed = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), new THREE.MeshPhysicalMaterial({ color: 0xb81010, emissive: 0x300000, roughness: 0.1, clearcoat: 1 }));
+      this.falciBleed.scale.set(1.6, 0.5, 1.2);
+      const pool = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.07), new THREE.MeshPhysicalMaterial({
+        map: this.bloodFilmTexture(7), transparent: true, depthWrite: false, roughness: 0.05, clearcoat: 1, opacity: 0.9,
+        polygonOffset: true, polygonOffsetFactor: -6,
+      }));
+      pool.rotation.x = -Math.PI / 2;
+      pool.position.y = -0.002;
+      this.falciBleed.add(pool);
+      this.cavity.add(this.falciBleed);
+    }
+    const bs = this.bleedSpot.position;
+    this.bileFilm.position.set(bs.x + 0.025, bs.y + 0.002, bs.z + 0.02);
+    this.bileFilm.visible = !!M?.bileVisible;
+    // Pjautuvinis raištis – priekinis kepenų paviršius ties vidurio linija (žymės neturi, imama nuo kepenų žymės)
+    const lm = this.markers.get('liver');
+    if (lm && this.falciBleed) this.falciBleed.position.set(0.012, lm.y + 0.004, lm.z + 0.05);
+    this.falciBleed!.visible = !!M?.newBleedAt;
+  }
+
   applySnapshot(s: Snapshot | null): void {
     this.lastSnap = s;
+    this.showComplications(s);
     const f = s?.flags;
     const incised = !!f?.incision;
     const open = !!f?.peritoneumOpen;

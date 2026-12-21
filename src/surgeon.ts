@@ -324,7 +324,7 @@ function renderHud() {
     // Meistro lygyje kraujavimo skaičiaus nėra: vertinama iš vaizdo ir monitoriaus
     (masterMode ? '' : vital('Netekta', `${v.lostMl.toFixed(0)} ml`) +
     vital('Kraujuoja', `${v.bleedMlMin.toFixed(0)} ml/min`, v.bleedMlMin > 100 ? 'bad' : v.bleedMlMin > 20 ? 'warn' : '')) +
-    (masterMode && (s as MSnap).master && s.flags.pringle ? vital('Pringle', fmtTime((s as MSnap).master!.pringleS), (s as MSnap).master!.pringleS > 300 ? 'bad' : '') : '') +
+    (masterMode && (s as MSnap).master && s.flags.pringle ? vital('Pringle', fmtTime((s as MSnap).master!.pringleS), (s as MSnap).master!.pringleS > 720 ? 'bad' : '') : '') +
     vital('Perpilta / liko', `${v.transfusedMl.toFixed(0)} ml / ${v.bloodUnitsLeft} vnt.`) +
     (masterMode ? '' : vital('ATLS', `${['', 'I', 'II', 'III', 'IV'][v.atlsClass]} kl.`, v.atlsClass >= 3 ? 'bad' : '')) +
     (s.phase === 'prep' ? vital('Sąmonė', CONSCIOUSNESS[v.atlsClass]) : '');
@@ -402,7 +402,9 @@ function renderHud() {
 
   if (s.events.length !== lastLogLen || s.phase === 'ended') {
     lastLogLen = s.events.length;
+    // Meistro lygyje žingsnių pavadinimų žurnale nėra (būtų žingsnių sąrašas)
     $('log').innerHTML = s.events
+      .filter((e) => !masterMode || (e.kind !== 'step' && e.kind !== 'hint'))
       .slice(-14)
       .reverse()
       .map((e) => `<li class="${e.kind}"><span class="t">${fmtTime(e.t)}</span> ${e.text}${e.points ? ` <b>−${e.points}</b>` : ''}</li>`)
@@ -636,6 +638,11 @@ window.addEventListener('resize', () => {
 let prev = performance.now();
 renderer.setAnimationLoop(() => {
   const now = performance.now();
+  // Rankos pratimo metu 3D scena nepiešiama: pelės įvykiai ateina dažnai ir tolygiai net silpname kompiuteryje
+  if (document.getElementById('handEx')) {
+    prev = now;
+    return;
+  }
   if (autoRes) dynRes.frame(now - prev);
   processHover();
   practiceTick(!!snap && snap.phase === 'op' && document.visibilityState === 'visible');

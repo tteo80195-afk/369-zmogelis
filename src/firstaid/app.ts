@@ -346,7 +346,8 @@ function choose() {
     screen(`<h2>${kids ? 'Ką darai dabar?' : 'Ką darote dabar?'}</h2><div id="callGate" class="fb bad"><b>${esc(msg)}</b> ${sayBtn(msg)}</div>`);
     return;
   }
-  const harmful = shuffle(r.actions.filter((a) => a.harmful)).slice(0, kids ? 2 : 3);
+  const doneIds = r.s.tasks.slice(0, r.taskIdx).map((t) => t.id);
+  const harmful = shuffle(r.actions.filter((a) => a.harmful && !(a.until && doneIds.includes(a.until)))).slice(0, kids ? 2 : 3);
   const opts = shuffle([{ id: '__task', text: task.choice }, ...harmful.map((a) => ({ id: a.id, text: a.text }))]);
   screen(`<h2>${kids ? 'Ką darai dabar?' : 'Ką darote dabar?'}</h2>
     <div class="opts">${opts.map((o) => `<button class="opt" data-id="${o.id}">${esc(o.text)}${!kids && r.actions.find((a) => a.id === o.id)?.needs_review ? ' <span class="nr">nepatikrinta</span>' : ''}${sayBtn(o.text)}</button>`).join('')}</div>`);

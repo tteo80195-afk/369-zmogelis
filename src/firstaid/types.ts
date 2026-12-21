@@ -16,6 +16,8 @@ export interface FaAction {
   lesson?: string;
   sources: string[];
   needs_review?: boolean;
+  /** Šis žalingas pasirinkimas nebesiūlomas, kai atliktas nurodytas žingsnis (pvz., pleistras ant purvinos – po plovimo). */
+  until?: string;
 }
 
 export type TaskKind = 'tap' | 'hold' | 'rhythm' | 'place' | 'sequence' | 'watch' | 'count';

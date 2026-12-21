@@ -22,8 +22,10 @@ export interface Progress {
   /** Paskutinis matytas laikrodis (ms) – grįžimui atgal aptikti. */
   lastWall: number;
   warnings: string[];
-  /** Blokų išlaikymai: bloko id → išlaikymo dienos. */
+  /** Dabartinė išlaikymų serija: bloko id → iš eilės išlaikytų bandymų dienos (nesėkmė seriją nutraukia). */
   passes: Record<string, string[]>;
+  /** Blokai, išlaikyti du kartus iš eilės skirtingomis dienomis (lieka išlaikyti). */
+  done?: Record<string, boolean>;
   handScores: number[];
   caseScores: { caseId: string; score: number; date: string; critical: boolean }[];
 }
@@ -103,17 +105,31 @@ export const BLOCKS: Block[] = [
   { id: 'b6', weeks: [21, 24], title: 'Reti variantai ir komplikacijos', pass: '4 atvejai, bent 88 taškai', available: true },
 ];
 
-/** Bloko išlaikymas įrašomas; reikia dviejų išlaikymų iš eilės skirtingomis dienomis. */
-export function recordPass(p: Progress, blockId: string, date: string): Progress {
+/**
+ * Bloko bandymas: išlaikymas pratęsia seriją (viena diena – vienas įrašas), nesėkmė seriją nutraukia.
+ * Blokas išlaikytas, kai serijoje yra dvi skirtingos dienos iš eilės.
+ */
+export function recordAttempt(p: Progress, blockId: string, date: string, passed: boolean): Progress {
   const q = structuredClone(p);
+  q.done = { ...(q.done ?? {}) };
+  if (!passed) {
+    q.passes[blockId] = [];
+    return q;
+  }
   const list = q.passes[blockId] ?? [];
   if (!list.includes(date)) list.push(date);
   q.passes[blockId] = list;
+  if (new Set(list).size >= 2) q.done[blockId] = true;
   return q;
 }
 
+/** Suderinamumui: išlaikymas be nesėkmės. */
+export function recordPass(p: Progress, blockId: string, date: string): Progress {
+  return recordAttempt(p, blockId, date, true);
+}
+
 export function blockDone(p: Progress, blockId: string): boolean {
-  return new Set(p.passes[blockId] ?? []).size >= 2;
+  return !!p.done?.[blockId];
 }
 
 /** Rangas „Chirurgas“: visos sąlygos kartu. */

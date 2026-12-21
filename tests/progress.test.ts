@@ -51,3 +51,26 @@ describe('26 savaičių programa (T21)', () => {
     expect(importProgress(forged).error).toContain('kontrolinė suma');
   });
 });
+
+describe('„Du kartus iš eilės“ (5:05)', () => {
+  it('nesėkmė nutraukia seriją', async () => {
+    const { recordAttempt } = await import('../src/program/progress');
+    let p = emptyProgress();
+    p = recordAttempt(p, 'b3', '2026-12-01', true);
+    p = recordAttempt(p, 'b3', '2026-12-02', false);
+    p = recordAttempt(p, 'b3', '2026-12-03', true);
+    expect(blockDone(p, 'b3')).toBe(false);
+    p = recordAttempt(p, 'b3', '2026-12-04', true);
+    expect(blockDone(p, 'b3')).toBe(true);
+    // jau išlaikytas blokas lieka išlaikytas
+    p = recordAttempt(p, 'b3', '2026-12-05', false);
+    expect(blockDone(p, 'b3')).toBe(true);
+  });
+  it('ta pati diena du kartus – ne du kartai', async () => {
+    const { recordAttempt } = await import('../src/program/progress');
+    let p = emptyProgress();
+    p = recordAttempt(p, 'b4', '2026-12-01', true);
+    p = recordAttempt(p, 'b4', '2026-12-01', true);
+    expect(blockDone(p, 'b4')).toBe(false);
+  });
+});

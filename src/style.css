@@ -96,9 +96,9 @@ input.tbl { width: 16px; height: 16px; accent-color: #2a9c80; }
 
 #vitals { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
 #vitals .vital b, .clock { white-space: nowrap; }
-#monitor { max-width: calc(100vw - 540px); gap: 8px; }
+#monitor { max-width: calc(100vw - 610px); gap: 8px; }
 @media (max-width: 1700px) {
-  #monitor { padding: 4px 6px; max-width: calc(100vw - 500px); }
+  #monitor { padding: 4px 6px; max-width: calc(100vw - 610px); }
   canvas.ecg { width: 150px; height: 40px; }
   .vital { min-width: 0; padding: 1px 5px; }
   .vital b { font-size: 13px; }

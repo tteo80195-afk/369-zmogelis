@@ -6,7 +6,7 @@
   "intro": "Restorane vyras staiga griebiasi už kaklo, negali kalbėti, kosulys silpnas.",
   "art": "choke",
   "call112": "when-worse",
-  "moreHelp": "Jei nepavyksta ar žmogus nebeatsako – 112 ir gaivinimas.",
+  "moreHelp": "Jei kosulys silpnas ir negali kalbėti – kitas žmogus iškart skambina 112; jei netenka sąmonės – 112 ir gaivinimas.",
   "declinePerS": 0.9,
   "harmHit": 18,
   "timeLimitS": 90,
@@ -94,11 +94,12 @@
       "id": "back",
       "kind": "count",
       "choice": "Iki 5 smūgių tarp menčių",
-      "text": "Palenk į priekį ir smūgiuok delnu tarp menčių.",
+      "text": "Kitas žmogus tuo metu skambina 112 (garsiakalbis). Palenk į priekį ir smūgiuok delnu tarp menčių.",
       "sources": [
         "erc-fa-2025"
       ],
-      "count": 5
+      "count": 5,
+      "call112": true
     },
     {
       "id": "thrust",

@@ -23,6 +23,12 @@ const TYPES: Record<string, string> = {
 
 export const httpServer = createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', 'http://x');
+  if (url.pathname === '/api/time') {
+    // 26 savaičių programai: data iš serverio, ne iš kompiuterio laikrodžio
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify({ now: Date.now() }));
+    return;
+  }
   if (url.pathname === '/health') {
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ ok: true, rooms: roomCount() }));

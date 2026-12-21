@@ -34,8 +34,11 @@ export const MASTER_VARIANTS: MasterVariant[] = [
 export const MASTER_PARAMS = {
   needs_review: true,
   prepSeconds: 120,
-  /** Nepertraukiamo Pringle riba žaidime (s). Klinikinę ribą reikia patvirtinti šaltiniu. */
-  pringleLimitS: 360,
+  /**
+   * Nepertraukiamo Pringle riba (s): planinėse kepenų operacijose įprastas ciklas – 15 min. užspausta, 5 min. atleista
+   * (PMC1856627, PMC1357061; šaltinius pateikė prižiūrėtojas). Traumai ir šokui tiesiogiai netaikoma – needs_review.
+   */
+  pringleLimitS: 900,
   /** Neįprastos arterijos kraujavimas su Pringle, kol nesusiūta / netamponuota (ml/min). */
   aberrantMlMin: 70,
   newBleedMlMin: 60,

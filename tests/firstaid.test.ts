@@ -107,3 +107,32 @@ describe('4:05 pastabos', () => {
     expect(s.actions.find((a) => a.id === 'butter')!.text).toContain('dantų pasta');
   });
 });
+
+describe('5:05 pastabos', () => {
+  const byId = (id: string) => ALL.find((s) => s.id === id)!;
+  it('suaugusiųjų užspringimas: smūgių žingsnyje 112 privalomas', () => {
+    const s = byId('suaugusiems-05-uzspringo');
+    const i = s.tasks.findIndex((t) => t.id === 'back');
+    expect(needs112Gate(s, i, false, false)).toBe(true);
+  });
+  it('suaugusiųjų traukuliai: nepažįstama – 112 iškart, pabaigoje kvėpavimas', () => {
+    const s = byId('suaugusiems-12-traukuliai');
+    expect(s.call112).toBe('immediate');
+    expect(s.intro).toContain('Nežinote');
+    const ids = s.tasks.map((t) => t.id);
+    expect(ids.indexOf('breath')).toBeGreaterThan(ids.indexOf('time'));
+  });
+  it('vaikams „nepabunda“: paskutinis žingsnis – stebėti kvėpavimą', () => {
+    expect(byId('vaikai-08-nepabunda').tasks.at(-1)!.choice).toContain('kvėpuoja');
+  });
+  it('vaikams „nuodai“: 112, nieko neliesti, parodyti pakuotę', () => {
+    const s = byId('vaikai-09-nuodai');
+    expect(s.call112).toBe('immediate');
+    expect(s.tasks.map((t) => t.id)).toEqual(['call', 'notouch', 'show']);
+    expect(s.tasks[0]!.text).toContain('112');
+  });
+  it('nubrozdinimas: pleistras ant purvinos nebesiūlomas po plovimo', () => {
+    const s = byId('vaikai-03-nubrozdinimas');
+    expect(s.actions.find((a) => a.id === 'noclean')!.until).toBe('rinse');
+  });
+});
