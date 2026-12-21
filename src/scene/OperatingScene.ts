@@ -365,18 +365,37 @@ export class OperatingScene {
     s.add(this.knifeFix);
 
     // Skėtiklis
+    // Balfour skėtiklis: rėmas virš žaizdos ir dvi šoninės mentės, įkištos į žaizdos kraštus
     this.retractor = new THREE.Group();
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.012, 0.012), steel);
-    bar.position.set(0, 1.1, 0.03);
-    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.06, 0.012), steel);
-    armL.position.set(-0.17, 1.07, 0.03);
-    const armR = armL.clone();
-    armR.position.x = 0.17;
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.5), steel);
-    rail.position.set(-0.22, 1.1, -0.22);
-    const rail2 = rail.clone();
-    rail2.position.x = 0.22;
-    this.retractor.add(bar, armL, armR, rail, rail2);
+    {
+      const zc = (OperatingScene.LINE_Z0 + OperatingScene.LINE_Z1) / 2;
+      const y = 1.115;
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.34, 10), steel);
+      bar.rotation.z = Math.PI / 2;
+      bar.position.set(0, y, OperatingScene.LINE_Z1 + 0.03);
+      const railL = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.24, 10), steel);
+      railL.rotation.x = Math.PI / 2;
+      railL.position.set(-0.165, y, OperatingScene.LINE_Z1 + 0.03 - 0.12);
+      const railR = railL.clone();
+      railR.position.x = 0.165;
+      this.retractor.add(bar, railL, railR);
+      for (const sx of [-1, 1]) {
+        // Mentė: vertikali plokštelė su riestu galu žaizdos krašte
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.05, 0.07), steel);
+        blade.position.set(sx * 0.13, y - 0.03, zc);
+        const lip = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.004, 0.07), steel);
+        lip.position.set(sx * 0.12, y - 0.055, zc);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.006, 0.012), steel);
+        arm.position.set(sx * 0.148, y, zc);
+        const slide = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.01, 0.02), steel);
+        slide.position.set(sx * 0.165, y, zc);
+        this.retractor.add(blade, lip, arm, slide);
+      }
+      // Viršutinė mentė (kepenims atitraukti) prie krūtinkaulio ataugos
+      const top = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, 0.004), steel);
+      top.position.set(0, y - 0.03, OperatingScene.LINE_Z0 + 0.01);
+      this.retractor.add(top);
+    }
     s.add(this.retractor);
 
     this.pringleClamp = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.008, 0.012), steel);
@@ -692,6 +711,8 @@ export class OperatingScene {
       const h = rc.intersectObjects(liverObjs, true)[0];
       if (h) this.placeLiverWound(h.point, h.face?.normal ?? new THREE.Vector3(0, 1, 0));
     }
+    const hdm = this.markers.get('hepatoduodenal');
+    if (hdm) this.pringleClamp.position.set(hdm.x, hdm.y + 0.004, hdm.z);
     // Servetėlių vietos pagal kvadrantų žymes
     for (const [id, pack] of this.packs) {
       const m = this.markers.get(id);
