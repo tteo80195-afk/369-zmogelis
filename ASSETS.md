@@ -8,6 +8,8 @@ Kiekvienas išorinis failas įrašomas čia: šaltinis, licencija, pakeitimai. L
 | --- | --- | --- | --- |
 | `public/models/abdomen.glb` | [BodyParts3D 4.0, part-of rinkinys](https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/) (`partof_BP3D_4.0_obj_99.zip`, atsisiųsta 2026-12-21) | CC BY 4.0 ([licencijos puslapio kopija](licenses/BodyParts3D-license.html)) | Paimti 13 grupių (žr. lentelę žemiau); viršūnės sujungtos; tinklelis supaprastintas meshoptimizer iki 53 570 trikampių; mm → m; koordinatės pasuktos gulinčiam pacientui. Skriptas: `scripts/build-organs.ts` |
 
+| `public/models/spleen.glb` | [HuBMAP CCF 3D Reference Organ: Spleen, Male v1.2](https://doi.org/10.48539/HBM662.GMWC.569) (Kristen Browne; Heidi Schlehlein, 2022), originalas `assets-src/VH_M_Spleen.glb` | CC BY 4.0 (HuBMAP 3D Reference Object Library: „All CCF 3D reference objects are released under CC BY 4.0“) | Koordinatės perskaičiuotos į žaidimo sceną (kairysis viršutinis kvadrantas), sumažinta 0,85 karto, 5 paviršiai sujungti į „blužnį“ ir „vartus“. Skriptas: `scripts/build-spleen.ts` |
+
 Privalomas įrašas: **„BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International“**. Jis rodomas žaidimo pradžios ekrane ir įrašytas GLB faile (`asset.copyright`).
 
 Senesniuose BodyParts3D OBJ failų komentaruose gali būti nurodyta kita licencija (CC BY-SA 2.1 Japan). Dabartinis licencijos puslapis (kopija `licenses/`) nurodo CC BY 4.0. Jei žaidimas bus parduodamas, licencijas prieš tai turi peržiūrėti teisininkas.

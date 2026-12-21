@@ -108,11 +108,16 @@ export interface MasterInfo {
   decisions: number;
   why: (number | null)[];
   /** Komplikacijos (žaidėjui rodomos tik po partijos). */
-  complications: { id: ComplicationId; at: number | null; handled: boolean }[];
+  complications: { id: string; at: number | null; handled: boolean }[];
   /** Vaizdui: matoma tulžis lauke. */
   bileVisible: boolean;
   /** Vaizdui: kraujas iš naujos vietos. */
   newBleedAt: TargetId | null;
+  /** Kuris meistro atvejis ir jo klausimai „kodėl“. */
+  caseId: 'liver' | 'spleen';
+  questions: WhyQuestion[];
+  /** Blužnies atvejo būsena (vaizdui). */
+  spleen?: Record<string, boolean>;
 }
 
 export interface MasterScore extends ScoreResult {
@@ -352,6 +357,8 @@ export class MasterGame extends Game {
       complications: this.comps.map((c) => ({ id: c.id, at: c.at, handled: c.handled })),
       bileVisible: !!bile,
       newBleedAt: nb ? 'falciform' : null,
+      caseId: 'liver',
+      questions: WHY,
     };
   }
 

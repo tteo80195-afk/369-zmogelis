@@ -1,0 +1,378 @@
+{
+  "id": "spleen-trauma",
+  "title": {
+    "lt": "Blužnies plyšimas",
+    "en": "Ruptured spleen"
+  },
+  "story": {
+    "lt": "Motociklininkas, 28 m., smūgis į kairį šoną. Blyškus, pilvas įtemptas.",
+    "en": "Motorcyclist, 28, blow to the left flank."
+  },
+  "patient": {
+    "weightKg": 78,
+    "initialLossMl": 1800,
+    "hr": 132,
+    "sbp": 82,
+    "dbp": 55,
+    "rr": 30,
+    "spo2": 95,
+    "temp": 35.6
+  },
+  "patientSource": "Pacientas išgalvotas. Nestabilus – operuojama: WSES 2017 blužnies gairės",
+  "equipment": [
+    "Operacinė",
+    "6 kraujo vienetai (užsakius)",
+    "Pilvo instrumentų rinkinys",
+    "Šildymo antklodė ir kraujo šildytuvas"
+  ],
+  "prepSeconds": 120,
+  "operationSeconds": 900,
+  "bloodUnits": 6,
+  "variants": [
+    {
+      "id": "spleen",
+      "lt": "Blužnies plyšimas",
+      "secondary": null
+    },
+    {
+      "id": "spleen-diaphragm",
+      "lt": "Blužnis ir diafragmos plyšimas",
+      "secondary": "diaphragm"
+    },
+    {
+      "id": "spleen-stomach",
+      "lt": "Blužnis ir skrandžio žaizda",
+      "secondary": "stomach",
+      "contamination": true
+    },
+    {
+      "id": "spleen-bowel",
+      "lt": "Blužnis ir storosios žarnos žaizda",
+      "secondary": "bowel",
+      "contamination": true
+    },
+    {
+      "id": "spleen-pancreas",
+      "lt": "Blužnis ir kasos uodegos sužalojimas (reikia dreno)",
+      "secondary": null,
+      "pancreas": true
+    },
+    {
+      "id": "stable",
+      "lt": "Stabilus pacientas: neoperacinis gydymas",
+      "secondary": null,
+      "stable": true
+    }
+  ],
+  "variantSource": "WSES 2017 (stabilus be kitų sužalojimų – neoperacinis gydymas), JOMI 299.9",
+  "bleeding": {
+    "note": "Žaidimo parametrai, needs_review (ml/min)",
+    "needs_review": true,
+    "closed": 120,
+    "open": 350,
+    "packedLUQ": 90,
+    "handCompression": 60,
+    "hilumClamped": 20,
+    "removed": 5,
+    "bedOozing": 30,
+    "capsuleTear": 80,
+    "secondaryInjury": 10,
+    "stableFactor": 0.12,
+    "coagulationFactor": 0.85
+  },
+  "physiologyGame": {
+    "note": "Žaidimo parametrai, needs_review",
+    "anesthesiaSbpDrop": 14,
+    "anesthesiaDropMinutes": 3,
+    "closeMinSbp": 60,
+    "shockDeathSbp": 45,
+    "shockDeathSeconds": 60
+  },
+  "steps": [
+    {
+      "n": 1,
+      "id": "checklist",
+      "lt": "Saugos patikra prieš pjūvį",
+      "tools": "Patikros lapas",
+      "error": "Praleista patikra: prarandami saugos taškai",
+      "hint": {
+        "what": "Atlikite saugos patikrą.",
+        "with": "Mygtukas „Saugos patikra“.",
+        "where": [
+          "acts:prep:checklist"
+        ]
+      },
+      "source": "PSO saugos patikra",
+      "needs_review": false
+    },
+    {
+      "n": 2,
+      "id": "blood",
+      "lt": "Užsakyti kraują, antibiotikas, šildymas",
+      "tools": "Kraujo komponentai, šildytuvas",
+      "error": "Be kraujo nėra kuo perpilti",
+      "hint": {
+        "what": "Užsakykite kraują, suleiskite antibiotiką, įjunkite šildymą.",
+        "with": "Mygtukai dešinėje.",
+        "where": [
+          "acts:prep:orderBlood"
+        ]
+      },
+      "source": "PSO saugos patikra (ištrauka); Vanderbilt: Trauma Laparotomy",
+      "needs_review": true
+    },
+    {
+      "n": 3,
+      "id": "prep-skin",
+      "lt": "Paruošti platų lauką",
+      "tools": "Antiseptikas, apklotai",
+      "error": "Per mažas laukas",
+      "hint": {
+        "what": "Paruoškite platų lauką.",
+        "with": "Mygtukas „Paruošti lauką plačiai“.",
+        "where": [
+          "acts:prep:prepWide"
+        ]
+      },
+      "source": "Vanderbilt: Trauma Laparotomy",
+      "needs_review": false
+    },
+    {
+      "n": 4,
+      "id": "incision",
+      "lt": "Vidurinė laparotomija",
+      "tools": "Skalpelis nr. 10",
+      "error": "Per mažas pjūvis: blogai matyti",
+      "hint": {
+        "what": "Darykite vidurinį pjūvį.",
+        "with": "Skalpelis.",
+        "where": [
+          "skin"
+        ]
+      },
+      "source": "JOMI 299.9; Vanderbilt",
+      "needs_review": false
+    },
+    {
+      "n": 5,
+      "id": "open-peritoneum",
+      "lt": "Atverti pilvaplėvę, išsiurbti kraują",
+      "tools": "Žirklės, siurbtukas",
+      "error": "Pažeista žarna",
+      "hint": {
+        "what": "Atverkite pilvaplėvę ir išsiurbkite kraują.",
+        "with": "Žirklės, siurbtukas.",
+        "where": [
+          "peritoneum",
+          "abdomen"
+        ]
+      },
+      "source": "JOMI 299.9; Vanderbilt",
+      "needs_review": false
+    },
+    {
+      "n": 6,
+      "id": "pack",
+      "lt": "Tamponuoti keturis kvadrantus ir dubenį",
+      "tools": "Pilvo servetėlės",
+      "error": "Be tamponavimo – didesnis netekimas",
+      "hint": {
+        "what": "Tamponuokite keturis kvadrantus ir dubenį.",
+        "with": "Servetėlės.",
+        "where": [
+          "quad_RUQ",
+          "quad_LUQ",
+          "quad_RLQ",
+          "quad_LLQ",
+          "pelvis"
+        ]
+      },
+      "source": "JOMI 299.9; Vanderbilt",
+      "needs_review": false
+    },
+    {
+      "n": 7,
+      "id": "pause",
+      "lt": "Pauzė anesteziologui: perpilti kraują",
+      "tools": "Kraujo komponentai",
+      "error": "Tęsiant be pauzės krinta spaudimas",
+      "hint": {
+        "what": "Leiskite anesteziologui perpilti kraują.",
+        "with": "Mygtukas „Pauzė“.",
+        "where": [
+          "acts:pause"
+        ]
+      },
+      "source": "Vanderbilt: Trauma Laparotomy",
+      "needs_review": false
+    },
+    {
+      "n": 8,
+      "id": "exposure",
+      "lt": "Prieiga: skėtiklis, blužnis rankomis patraukiama į žaizdą",
+      "tools": "Skėtiklis, rankos",
+      "error": "Traukiant neatpalaidavus raiščių plyšta kapsulė",
+      "hint": {
+        "what": "Įstatykite skėtiklį, blužnį laikykite ranka.",
+        "with": "Skėtiklis, rankos.",
+        "where": [
+          "abdomen",
+          "spleen"
+        ]
+      },
+      "source": "JOMI 299.9; Vanderbilt",
+      "needs_review": false
+    },
+    {
+      "n": 9,
+      "id": "splenorenal",
+      "lt": "Atpalaiduoti blužnies ir inksto raištį",
+      "tools": "Žirklės",
+      "error": "Traukiant neatpalaidavus – plyšta kapsulė",
+      "hint": {
+        "what": "Perkirpkite blužnies ir inksto raištį.",
+        "with": "Žirklės.",
+        "where": [
+          "splenorenal"
+        ]
+      },
+      "source": "JOMI 299.9",
+      "needs_review": true
+    },
+    {
+      "n": 10,
+      "id": "splenocolic",
+      "lt": "Atpalaiduoti blužnies ir gaubtinės žarnos raištį",
+      "tools": "Žirklės",
+      "error": "Sužeista storoji žarna",
+      "hint": {
+        "what": "Perkirpkite blužnies ir gaubtinės žarnos raištį.",
+        "with": "Žirklės.",
+        "where": [
+          "splenocolic"
+        ]
+      },
+      "source": "JOMI 299.9",
+      "needs_review": true
+    },
+    {
+      "n": 11,
+      "id": "short-gastrics",
+      "lt": "Blužnies ir diafragmos raištis; trumposios skrandžio kraujagyslės rišamos po vieną",
+      "tools": "Žirklės, spaustukai, siūlai",
+      "error": "Masinis perrišimas – pažeistas skrandis",
+      "hint": {
+        "what": "Perkirpkite raištį, trumpąsias kraujagysles suspauskite ir perrikite po vieną.",
+        "with": "Žirklės, Kelly, adatkotis.",
+        "where": [
+          "splenophrenic",
+          "shortgastric"
+        ]
+      },
+      "source": "JOMI 299.9; Vanderbilt",
+      "needs_review": false
+    },
+    {
+      "n": 12,
+      "id": "hilum",
+      "lt": "Vartai: atskirti kasos uodegą, perrišti vartų kraujagysles",
+      "tools": "Pincetas, kraujagyslinis spaustukas, siūlai",
+      "error": "Pažeista kasos uodega",
+      "hint": {
+        "what": "Atskirkite kasos uodegą, užspauskite ir perrikite vartus.",
+        "with": "Pincetas, spaustukas, adatkotis.",
+        "where": [
+          "pancreas",
+          "splenichilum"
+        ]
+      },
+      "source": "JOMI 299.9; Vanderbilt",
+      "needs_review": false
+    },
+    {
+      "n": 13,
+      "id": "bed-hemostasis",
+      "lt": "Patikrinti hemostazę blužnies guolyje",
+      "tools": "Koaguliatorius, siurbtukas",
+      "error": "Nepatikrinta hemostazė – kraujavimas po operacijos",
+      "hint": {
+        "what": "Išsiurbkite ir koaguliuokite blužnies guolį.",
+        "with": "Koaguliatorius.",
+        "where": [
+          "quad_LUQ"
+        ]
+      },
+      "source": "JOMI 299.9",
+      "needs_review": true
+    },
+    {
+      "n": 14,
+      "id": "explore",
+      "lt": "Apžiūrėti pilvą: skrandį, žarnyną, diafragmą, inkstus",
+      "tools": "Pincetas",
+      "error": "Praleista žaida",
+      "hint": {
+        "what": "Apžiūrėkite organus.",
+        "with": "Pincetas.",
+        "where": [
+          "stomach",
+          "bowel",
+          "diaphragm",
+          "kidneyL"
+        ]
+      },
+      "source": "JOMI 299.9; Vanderbilt",
+      "needs_review": false
+    },
+    {
+      "n": 15,
+      "id": "close",
+      "lt": "Suskaičiuoti servetėles ir uždaryti; drenas tik įtarus kasos pažeidimą",
+      "tools": "Skaičiavimo lenta, siūlai, segiklis",
+      "error": "Paliktas daiktas",
+      "hint": {
+        "what": "Suskaičiuokite, išimkite servetėles, uždarykite.",
+        "with": "Mygtukai, adatkotis, segiklis.",
+        "where": [
+          "acts:count",
+          "fascia",
+          "skin"
+        ]
+      },
+      "source": "JOMI 299.9; PSO saugos patikra; Vanderbilt",
+      "needs_review": false
+    }
+  ],
+  "sources": [
+    {
+      "id": "WSES 2017",
+      "title": "Splenic trauma: WSES classification and guidelines (2017)",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5562999"
+    },
+    {
+      "id": "JOMI 299.9",
+      "title": "JOMI: Exploratory Laparotomy and Splenectomy for Ruptured Spleen Following Blunt Force Trauma",
+      "url": "https://www.jomi.com/article/299.9/Exploratory-Laparotomy-and-Splenectomy-for-Ruptured-Spleen-Following-Blunt-Force-Trauma/procedure-outline"
+    },
+    {
+      "id": "Vanderbilt",
+      "title": "Vanderbilt Global Surgical Atlas: Elective Splenectomy",
+      "url": "https://www.vumc.org/global-surgical-atlas/sites/default/files/public_files/PDF/Elective%20splenectomy.pdf"
+    },
+    {
+      "id": "ATLS",
+      "title": "ATLS kraujo netekimo klasės (lentelė)",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10241213/table/t0001"
+    },
+    {
+      "id": "PMC7141982",
+      "title": "Damage control resuscitation: mirtinoji triada",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7141982"
+    },
+    {
+      "id": "OSATS",
+      "title": "OSATS technikos vertinimo skalė",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4572744"
+    }
+  ]
+}

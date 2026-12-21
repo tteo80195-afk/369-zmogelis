@@ -210,6 +210,23 @@ export const DURATION: Record<string, number> = {
   'needle@duodenum': 20,
   'needle@fascia': 30,
   'stapler@skin': 12,
+  // Blužnies atvejis (T22) – žaidimo sprendimas, needs_review
+  'hands@spleen': 5,
+  'scissors@splenorenal': 6,
+  'scissors@splenocolic': 5,
+  'scissors@splenophrenic': 5,
+  'kelly@shortgastric': 3,
+  'kelly@splenocolic': 3,
+  'kelly@splenophrenic': 3,
+  'needle@shortgastric': 15,
+  'forceps@pancreas': 8,
+  'vascular@splenichilum': 5,
+  'needle@splenichilum': 25,
+  'cautery@quad_LUQ': 8,
+  'sponges@spleen': 6,
+  'needle@diaphragm': 20,
+  'needle@stomach': 20,
+  'needle@bowel': 20,
 };
 
 /** Kiek laiko slaugytoja atneša instrumentą, kurio nebuvo ant stalo (s). */
@@ -218,7 +235,7 @@ export const FETCH_S = 15;
 export function durationOf(tool: ToolId, target: TargetId): number {
   if (tool === 'suction') return DURATION['suction@*']!;
   if (tool === 'sponges' && QUADRANTS.includes(target)) return DURATION['sponges@quad']!;
-  if (tool === 'forceps' && INSPECT.includes(target)) return DURATION['forceps@inspect']!;
+  if (tool === 'forceps' && (INSPECT.includes(target) || target === 'kidneyL')) return DURATION['forceps@inspect']!;
   if (tool === 'forceps' && QUADRANTS.includes(target)) return DURATION['forceps@quad']!;
   return DURATION[`${tool}@${target}`] ?? 0;
 }
@@ -828,7 +845,7 @@ export class Game {
       this.stepAt[i] = this.time;
       const n = i + 1;
       // Žurnale žymima tik tai, kas jau aišku: žingsnis atliktas po to, prieš kurį turėjo būti
-      const inOrder = (BEFORE[n] ?? []).every((k) => this.stepAt[k - 1] === null || this.stepAt[k - 1] === this.time);
+      const inOrder = this.beforeOf(n).every((k) => this.stepAt[k - 1] === null || this.stepAt[k - 1] === this.time);
       this.stepInOrder[i] = inOrder;
       const s = this.c.steps[i]!;
       this.log('step', `${s.n}. ${s.lt}${inOrder ? '' : ' (ne eilės tvarka)'}`);
@@ -843,15 +860,23 @@ export class Game {
     const t = this.stepAt[i];
     if (t === null || t === undefined) return true;
     const n = i + 1;
-    const pre = (PREREQ[n] ?? []).every((k) => {
+    const pre = this.prereqOf(n).every((k) => {
       const tk = this.stepAt[k - 1];
       return tk === null || tk === undefined || tk <= t;
     });
-    const before = (BEFORE[n] ?? []).every((k) => {
+    const before = this.beforeOf(n).every((k) => {
       const tk = this.stepAt[k - 1];
       return tk === null || tk === undefined || tk >= t;
     });
     return pre && before;
+  }
+
+  /** Būtinos sąlygos ir „prieš“ ryšiai (atvejo poklasis gali pakeisti). */
+  protected prereqOf(n: number): number[] {
+    return PREREQ[n] ?? [];
+  }
+  protected beforeOf(n: number): number[] {
+    return BEFORE[n] ?? [];
   }
 
   /** Žingsnis, kurį žaidėjas turėtų daryti dabar (pirmas neatliktas). */
