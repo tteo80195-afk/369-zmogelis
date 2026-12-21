@@ -102,7 +102,7 @@ export class OperatingScene {
 
     // Šviesa: operacinė lempa ir tamsesnis kambarys
     s.add(new THREE.HemisphereLight(0x9fb8c8, 0x1a1410, 0.35));
-    const lamp = new THREE.SpotLight(0xfff6e8, 14, 5, Math.PI / 7, 0.6, 1.2);
+    const lamp = new THREE.SpotLight(0xfff6e8, 11, 5, Math.PI / 7, 0.6, 1.2);
     lamp.position.set(0.15, 2.7, 0.25);
     lamp.target.position.set(0, 1, -0.1);
     lamp.castShadow = true;

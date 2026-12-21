@@ -139,9 +139,9 @@ export function tissue(o: TissueOpts): THREE.MeshPhysicalMaterial {
 export const TISSUE = {
   liver: { color: 0x7a1c16, dark: 0x3a0806, roughness: 0.22, bump: 2.5, veins: 0.15, seed: 11, repeat: 3, thickness: 0.02 },
   gallbladder: { color: 0x2f5a2c, dark: 0x16301a, roughness: 0.25, bump: 1.2, seed: 13 },
-  stomach: { color: 0xc07a6e, dark: 0x8a4a42, roughness: 0.35, bump: 3, veins: 0.4, seed: 17, repeat: 3 },
-  bowel: { color: 0xd49080, dark: 0x9a5a4e, roughness: 0.3, bump: 3, veins: 0.5, seed: 19, repeat: 4 },
-  colon: { color: 0xbf8a74, dark: 0x8a5a48, roughness: 0.35, bump: 3, veins: 0.3, seed: 23, repeat: 4 },
+  stomach: { color: 0xc06a5e, dark: 0x8a3e36, roughness: 0.35, bump: 3, veins: 0.4, seed: 17, repeat: 3 },
+  bowel: { color: 0xc96f60, dark: 0x8a3a30, roughness: 0.3, bump: 3, veins: 0.5, seed: 19, repeat: 4 },
+  colon: { color: 0xb87862, dark: 0x7a4a3a, roughness: 0.35, bump: 3, veins: 0.3, seed: 23, repeat: 4 },
   kidney: { color: 0x6a241e, dark: 0x3a100c, roughness: 0.3, bump: 1.5, seed: 29 },
   spleen: { color: 0x5a1a2a, dark: 0x2a0a12, roughness: 0.3, bump: 1.8, seed: 31 },
   pancreas: { color: 0xd8b08a, dark: 0xa0784e, roughness: 0.45, bump: 4, seed: 37, repeat: 5 },
