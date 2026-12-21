@@ -649,7 +649,7 @@ export class Game {
           this.deduct('technique', 3, `Per mažas pjūvis (${Math.round(this.incisionExtent * 100)} % linijos): blogai matyti`, 'Vanderbilt');
           return this.err(`Pjūvis per mažas (${Math.round(this.incisionExtent * 100)} % linijos): blogai matyti (−3).`, 3);
         }
-        return this.yes('Vidurinis pjūvis nuo krūtinkaulio ataugos iki gaktos, peilis aplenktas.');
+        return this.yes(this.region() === 'chest' ? 'Vidurinis pjūvis nuo jungo duobės iki krūtinkaulio ataugos, peilis aplenktas.' : 'Vidurinis pjūvis nuo krūtinkaulio ataugos iki gaktos, peilis aplenktas.');
       case 'scissors@peritoneum':
         if (f.peritoneumOpen) return this.waste('Pilvaplėvė jau atverta.');
         f.peritoneumOpen = true;
@@ -988,9 +988,9 @@ export class Game {
     else if (!this.allSecRepaired()) {
       const missed = this.secs().filter((t) => !f.secRepaired.includes(t));
       if (missed.every((t) => t === 'diaphragm')) {
-        // Diafragmos žaizda nekraujuoja gausiai, bet pati neužsiveria: vėliau gali susidaryti diafragmos išvarža
+        // Diafragmos žaizda nekraujuoja gausiai, bet gali neužgyti: ilgainiui pro ją į krūtinę patenka pilvo organai (BMJ 2007, PMC1790778)
         this.critical.push('Praleista diafragmos žaizda');
-        this.deduct('penalty', 30, 'Praleista diafragmos žaizda: pati neužsiveria, vėliau gali susidaryti diafragmos išvarža (reikės dar vienos operacijos)', 'EAST 2018 (diafragmos sužalojimai); PMC1790778');
+        this.deduct('penalty', 30, 'Praleista diafragmos žaizda: ji gali neužgyti, ilgainiui pro ją į krūtinę patenka pilvo organai (diafragmos išvarža)', 'Ahmad ir kt., BMJ 2007 (PMC1790778)');
         this.log('error', 'Praleista diafragmos žaizda (−30).', 30);
       } else reason = 'Praleista žaizda kitame organe: pacientas mirė po operacijos.';
     }

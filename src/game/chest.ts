@@ -270,7 +270,7 @@ export class ChestGame extends Game {
       if (missed.length) {
         const names = missed.map((t) => TARGET_BY_ID[t].lt).join(', ');
         this.critical.push(`Praleistas pilvo sužalojimas per diafragmą: ${names}`);
-        this.deduct('penalty', 30, `Peilis perėjo diafragmą, bet pilvas neištirtas: liko nesutvarkyta ${names}. Diafragmos žaizda pati neužsiveria, vėliau gali susidaryti diafragmos išvarža`, 'EAST 2018 (diafragmos sužalojimai); PMC1790778');
+        this.deduct('penalty', 30, `Peilis perėjo diafragmą, bet pilvas neištirtas: liko nesutvarkyta ${names}. Diafragmos žaizda gali neužgyti, ilgainiui pro ją į krūtinę patenka pilvo organai`, 'Ahmad ir kt., BMJ 2007 (PMC1790778)');
         this.finish({ survived: true, closed: true, reason: `Stebima, bet praleista: ${names}. Pacientą teks operuoti dar kartą.` });
         return this.err('Sprendimas: stebėti.', 0);
       }
