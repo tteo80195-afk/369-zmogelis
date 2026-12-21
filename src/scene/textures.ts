@@ -1,0 +1,155 @@
+import * as THREE from 'three';
+
+/**
+ * Procedūrinės audinių tekstūros (sukuriamos vieną kartą paleidžiant, ne žaidimo cikle).
+ * Normalių žemėlapis iš kelių oktavų triukšmo: audinys atrodo drėgnas ir nelygus, ne plastikinis.
+ */
+function noiseCanvas(size: number, seed: number, scale: number, octaves: number): Float32Array {
+  const h = new Float32Array(size * size);
+  let s = seed;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let o = 0; o < octaves; o++) {
+    const cells = Math.max(2, Math.round(scale * 2 ** o));
+    const grid = new Float32Array((cells + 1) * (cells + 1)).map(() => rnd());
+    for (let gx = 0; gx <= cells; gx++) grid[cells * (cells + 1) + gx] = grid[gx]!;
+    for (let gy = 0; gy <= cells; gy++) grid[gy * (cells + 1) + cells] = grid[gy * (cells + 1)]!;
+    const amp = 0.5 ** o;
+    for (let y = 0; y < size; y++) {
+      const fy = (y / size) * cells;
+      const y0 = Math.floor(fy);
+      const ty = fy - y0;
+      const sy = ty * ty * (3 - 2 * ty);
+      for (let x = 0; x < size; x++) {
+        const fx = (x / size) * cells;
+        const x0 = Math.floor(fx);
+        const tx = fx - x0;
+        const sx = tx * tx * (3 - 2 * tx);
+        const i = y0 * (cells + 1) + x0;
+        const a = grid[i]! + (grid[i + 1]! - grid[i]!) * sx;
+        const b = grid[i + cells + 1]! + (grid[i + cells + 2]! - grid[i + cells + 1]!) * sx;
+        h[y * size + x]! += (a + (b - a) * sy) * amp;
+      }
+    }
+  }
+  return h;
+}
+
+function toNormalMap(h: Float32Array, size: number, strength: number): THREE.DataTexture {
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const l = h[y * size + ((x - 1 + size) % size)]!;
+      const r = h[y * size + ((x + 1) % size)]!;
+      const u = h[((y - 1 + size) % size) * size + x]!;
+      const d = h[((y + 1) % size) * size + x]!;
+      const nx = (l - r) * strength;
+      const ny = (u - d) * strength;
+      const inv = 1 / Math.hypot(nx, ny, 1);
+      const i = (y * size + x) * 4;
+      data[i] = (nx * inv * 0.5 + 0.5) * 255;
+      data[i + 1] = (ny * inv * 0.5 + 0.5) * 255;
+      data[i + 2] = (inv * 0.5 + 0.5) * 255;
+      data[i + 3] = 255;
+    }
+  }
+  const t = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+function toColorMap(h: Float32Array, size: number, base: THREE.Color, dark: THREE.Color, veins: number): THREE.DataTexture {
+  const data = new Uint8Array(size * size * 4);
+  let min = Infinity, max = -Infinity;
+  for (const v of h) { min = Math.min(min, v); max = Math.max(max, v); }
+  const c = new THREE.Color();
+  for (let i = 0; i < size * size; i++) {
+    const n = (h[i]! - min) / (max - min);
+    // Plonos tamsesnės „gyslelės“ ten, kur triukšmas arti vidurio
+    const vein = veins > 0 ? Math.max(0, 1 - Math.abs(n - 0.5) * 30) * veins : 0;
+    c.copy(base).lerp(dark, Math.min(1, n * 0.55 + vein));
+    data[i * 4] = Math.round(Math.pow(c.r, 1 / 2.2) * 255);
+    data[i * 4 + 1] = Math.round(Math.pow(c.g, 1 / 2.2) * 255);
+    data[i * 4 + 2] = Math.round(Math.pow(c.b, 1 / 2.2) * 255);
+    data[i * 4 + 3] = 255;
+  }
+  const t = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+export interface TissueOpts {
+  color: number;
+  dark: number;
+  roughness: number;
+  bump: number;
+  veins?: number;
+  seed?: number;
+  repeat?: number;
+  sheen?: number;
+  clearcoat?: number;
+  thickness?: number;
+}
+
+const cache = new Map<string, THREE.MeshPhysicalMaterial>();
+let texSize = 256;
+
+export function setTextureSize(n: number): void {
+  texSize = n;
+}
+
+/** Drėgno audinio medžiaga: blizgesys (clearcoat), šviesos sklaida (sheen), nelygus paviršius. */
+export function tissue(o: TissueOpts): THREE.MeshPhysicalMaterial {
+  const key = JSON.stringify(o);
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const seed = o.seed ?? 7;
+  const h = noiseCanvas(texSize, seed, 4, 5);
+  const m = new THREE.MeshPhysicalMaterial({
+    map: toColorMap(h, texSize, new THREE.Color(o.color), new THREE.Color(o.dark), o.veins ?? 0),
+    normalMap: toNormalMap(h, texSize, o.bump),
+    roughness: o.roughness,
+    clearcoat: o.clearcoat ?? 0.9,
+    clearcoatRoughness: 0.12,
+    sheen: o.sheen ?? 0.6,
+    sheenRoughness: 0.4,
+    sheenColor: new THREE.Color(o.color).lerp(new THREE.Color(0xffffff), 0.35),
+    specularIntensity: 0.6,
+  });
+  if (o.thickness) {
+    m.thickness = o.thickness;
+    m.attenuationColor = new THREE.Color(o.color);
+    m.attenuationDistance = 0.05;
+  }
+  const rep = o.repeat ?? 2;
+  m.map!.repeat.set(rep, rep);
+  m.normalMap!.repeat.set(rep, rep);
+  cache.set(key, m);
+  return m;
+}
+
+export const TISSUE = {
+  liver: { color: 0x5c1410, dark: 0x2a0606, roughness: 0.32, bump: 2.5, veins: 0.15, seed: 11, repeat: 3, thickness: 0.02 },
+  gallbladder: { color: 0x2f5a2c, dark: 0x16301a, roughness: 0.25, bump: 1.2, seed: 13 },
+  stomach: { color: 0xc07a6e, dark: 0x8a4a42, roughness: 0.35, bump: 3, veins: 0.4, seed: 17, repeat: 3 },
+  bowel: { color: 0xd49080, dark: 0x9a5a4e, roughness: 0.3, bump: 3, veins: 0.5, seed: 19, repeat: 4 },
+  colon: { color: 0xbf8a74, dark: 0x8a5a48, roughness: 0.35, bump: 3, veins: 0.3, seed: 23, repeat: 4 },
+  kidney: { color: 0x6a241e, dark: 0x3a100c, roughness: 0.3, bump: 1.5, seed: 29 },
+  spleen: { color: 0x5a1a2a, dark: 0x2a0a12, roughness: 0.3, bump: 1.8, seed: 31 },
+  pancreas: { color: 0xd8b08a, dark: 0xa0784e, roughness: 0.45, bump: 4, seed: 37, repeat: 5 },
+  diaphragm: { color: 0x9a3a32, dark: 0x5a1a16, roughness: 0.45, bump: 3, seed: 41, repeat: 5 },
+  artery: { color: 0xd88a80, dark: 0xa05a50, roughness: 0.35, bump: 1, seed: 43 },
+  vein: { color: 0x4a2a5a, dark: 0x2a1236, roughness: 0.3, bump: 1, seed: 47 },
+  ligament: { color: 0xe6c2a8, dark: 0xb08a70, roughness: 0.4, bump: 2, seed: 53 },
+  fat: { color: 0xe8c46a, dark: 0xb08a30, roughness: 0.5, bump: 4, seed: 59, repeat: 5 },
+  cavity: { color: 0x5a1814, dark: 0x2a0806, roughness: 0.55, bump: 3, seed: 61, repeat: 4 },
+  skin: { color: 0xc98f74, dark: 0xa06a52, roughness: 0.6, bump: 0.6, seed: 67, repeat: 8, clearcoat: 0.1, sheen: 0.5 },
+  peritoneum: { color: 0xe8c3b6, dark: 0xc09a8a, roughness: 0.25, bump: 1, seed: 71 },
+} satisfies Record<string, TissueOpts>;

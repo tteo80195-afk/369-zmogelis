@@ -28,6 +28,11 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 app.appendChild(renderer.domElement);
 
 const world = new OperatingScene(window.innerWidth / window.innerHeight);
+world.initEnvironment(renderer);
+world
+  .loadOrgans(`${import.meta.env.BASE_URL}models/abdomen.glb`)
+  .then((t) => console.info(`Organų modeliai įkelti: ${t} trikampių`))
+  .catch((e) => console.warn('Organų modeliai neįkelti, naudojamos paprastos formos', e));
 const stats = new HudStats(document.body);
 
 // ---------- Sąsaja ----------
@@ -96,6 +101,7 @@ function renderStart() {
     <div class="buttons">
       ${room ? `<button id="join" class="primary">Prisijungti prie dvikovos</button>` : `<button id="solo" class="primary">Treniruotė</button> <button id="duel">Dvikova: sukurti kambarį</button>`}
     </div>
+    <p class="dim small">3D anatomija: BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International.</p>
     <p class="dim small">Valdymas: pasirinkite instrumentą (kairėje arba klavišu), tada spauskite struktūrą ant paciento. Užvedus pelę rodomas pavadinimas LT / EN / lotyniškai.</p>
   </div>`;
   const readOpts = () => {

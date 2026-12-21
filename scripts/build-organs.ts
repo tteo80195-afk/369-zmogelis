@@ -1,0 +1,129 @@
+/**
+ * BodyParts3D OBJ → public/models/abdomen.glb
+ *
+ * Šaltinis: BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International.
+ * Pakeitimai: pasirinkti pilvo organai, viršūnės sujungtos, tinklelis supaprastintas (meshoptimizer),
+ * koordinatės perskaičiuotos į metrus ir gulinčio paciento padėtį.
+ *
+ * Naudojimas: npx tsx scripts/build-organs.ts <aplankas su FJ*.obj>
+ */
+import { readFileSync, existsSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { Document, NodeIO } from '@gltf-transform/core';
+import { MeshoptSimplifier } from 'meshoptimizer';
+
+const dir = process.argv[2];
+if (!dir) throw new Error('Nurodykite aplanką su OBJ failais');
+
+const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => `FJ${a + i}`);
+
+/** Grupė → OBJ failai ir trikampių tikslas. */
+const GROUPS: Record<string, { files: string[]; tris: number }> = {
+  liver: { files: ['FJ2816', 'FJ2818', 'FJ2819', 'FJ2820', 'FJ2821', 'FJ2822', 'FJ2823', 'FJ2824'], tris: 16000 },
+  gallbladder: { files: ['FJ2817'], tris: 1500 },
+  stomach: { files: ['FJ2564'], tris: 2500 },
+  duodenum: { files: ['FJ2573'], tris: 2000 },
+  kidney: { files: ['FJ3147'], tris: 1500 },
+  bowel: { files: range(2574, 2615).filter((f) => f !== 'FJ2599'), tris: 9000 },
+  colon: { files: ['FJ2566', 'FJ2567', 'FJ2568', 'FJ2569', 'FJ2570', 'FJ2571', 'FJ2572', 'FJ2599'], tris: 9000 },
+  diaphragm: { files: ['FJ3131'], tris: 4000 },
+  aorta: { files: ['FJ1932'], tris: 1200 },
+  ivc: { files: ['FJ3441', 'FJ3659'], tris: 1500 },
+  portal: { files: ['FJ1853', 'FJ3111', 'FJ3112', 'FJ3113'], tris: 2000 },
+  hepaticArtery: { files: ['FJ3114', 'FJ3115', 'FJ3116', 'FJ3117'], tris: 1200 },
+  pancreas: { files: ['FJ1895', 'FJ1896', 'FJ2629', 'FJ2630'], tris: 3000 },
+};
+
+/** mm (BodyParts3D: x – paciento kairė, −y – priekis, z – aukštyn) → m scenoje (gulintis, galva −z, priekis +y). */
+function tf(x: number, y: number, z: number): [number, number, number] {
+  return [x / 1000, 1.055 + (-205 - y) / 1000, -0.47 + (1185 - z) / 1000];
+}
+
+function parseObj(text: string, pos: number[], idx: number[]): void {
+  const base = pos.length / 3;
+  const map: number[] = [];
+  let n = 0;
+  for (const line of text.split('\n')) {
+    if (line.startsWith('v ')) {
+      const p = line.trim().split(/\s+/);
+      const [x, y, z] = tf(+p[1]!, +p[2]!, +p[3]!);
+      pos.push(x, y, z);
+      map.push(base + n++);
+    } else if (line.startsWith('f ')) {
+      const p = line.trim().split(/\s+/).slice(1).map((s) => map[parseInt(s.split('/')[0]!, 10) - 1]!);
+      for (let i = 1; i + 1 < p.length; i++) idx.push(p[0]!, p[i]!, p[i + 1]!);
+    }
+  }
+}
+
+/** Sujungia sutampančias viršūnes (supaprastinimui reikalinga uždara topologija). */
+function weld(pos: number[], idx: number[]): { pos: Float32Array; idx: Uint32Array } {
+  const key = (i: number) => `${Math.round(pos[i * 3]! * 1e5)},${Math.round(pos[i * 3 + 1]! * 1e5)},${Math.round(pos[i * 3 + 2]! * 1e5)}`;
+  const m = new Map<string, number>();
+  const out: number[] = [];
+  const remap = new Uint32Array(pos.length / 3);
+  for (let i = 0; i < pos.length / 3; i++) {
+    const k = key(i);
+    let j = m.get(k);
+    if (j === undefined) {
+      j = out.length / 3;
+      m.set(k, j);
+      out.push(pos[i * 3]!, pos[i * 3 + 1]!, pos[i * 3 + 2]!);
+    }
+    remap[i] = j;
+  }
+  return { pos: new Float32Array(out), idx: Uint32Array.from(idx, (i) => remap[i]!) };
+}
+
+function compact(pos: Float32Array, idx: Uint32Array): { pos: Float32Array; idx: Uint32Array } {
+  const remap = new Int32Array(pos.length / 3).fill(-1);
+  const out: number[] = [];
+  const ni = new Uint32Array(idx.length);
+  for (let k = 0; k < idx.length; k++) {
+    const i = idx[k]!;
+    if (remap[i] === -1) {
+      remap[i] = out.length / 3;
+      out.push(pos[i * 3]!, pos[i * 3 + 1]!, pos[i * 3 + 2]!);
+    }
+    ni[k] = remap[i]!;
+  }
+  return { pos: new Float32Array(out), idx: ni };
+}
+
+await MeshoptSimplifier.ready;
+const doc = new Document();
+const buffer = doc.createBuffer();
+const scene = doc.createScene('abdomen');
+let totalTris = 0;
+for (const [name, g] of Object.entries(GROUPS)) {
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (const f of g.files) {
+    const p = join(dir, `${f}.obj`);
+    if (!existsSync(p)) {
+      console.warn(`Trūksta ${p}`);
+      continue;
+    }
+    parseObj(readFileSync(p, 'utf8'), pos, idx);
+  }
+  const w = weld(pos, idx);
+  const target = Math.min(w.idx.length, g.tris * 3);
+  const [simp] = MeshoptSimplifier.simplify(w.idx, w.pos, 3, target, 0.02, ['LockBorder']);
+  let res = compact(w.pos, simp);
+  if (res.idx.length > g.tris * 3 * 1.3) {
+    const [s2] = MeshoptSimplifier.simplifySloppy(w.idx, w.pos, 3, null, 0, target, 0.01);
+    res = compact(w.pos, s2);
+  }
+  totalTris += res.idx.length / 3;
+  console.log(`${name}: ${w.idx.length / 3} → ${res.idx.length / 3} trikampių`);
+  const prim = doc
+    .createPrimitive()
+    .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(res.pos).setBuffer(buffer))
+    .setIndices(doc.createAccessor().setType('SCALAR').setArray(res.idx).setBuffer(buffer));
+  const mesh = doc.createMesh(name).addPrimitive(prim);
+  scene.addChild(doc.createNode(name).setMesh(mesh));
+}
+doc.getRoot().getAsset().copyright = 'BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International';
+mkdirSync('public/models', { recursive: true });
+await new NodeIO().write('public/models/abdomen.glb', doc);
+console.log(`Iš viso ${totalTris} trikampių → public/models/abdomen.glb`);

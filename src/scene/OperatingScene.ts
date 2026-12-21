@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import type { Snapshot } from '../game/engine';
 import type { TargetId } from '../game/data';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { tissue, TISSUE } from './textures';
+import { buildRoom } from './room';
 
 /**
  * Operacinė iš paprastų formų (laikini modeliai, žr. ASSETS.md).
@@ -48,14 +52,16 @@ export class OperatingScene {
   ];
   private t = 0;
   private lastSnap: Snapshot | null = null;
+  private camGoal = CAM_WIDE;
+  private readonly camLook = CAM_WIDE.look.clone();
 
   constructor(aspect: number) {
     const s = this.scene;
     s.background = new THREE.Color(0x0a1014);
     s.fog = new THREE.Fog(0x0a1014, 4, 9);
     this.camera = new THREE.PerspectiveCamera(40, aspect, 0.05, 30);
-    this.camera.position.set(0, 1.62, 0.42);
-    this.camera.lookAt(0, 1.0, -0.24);
+    this.camera.position.copy(CAM_WIDE.pos);
+    this.camera.lookAt(CAM_WIDE.look);
 
     // Šviesa: operacinė lempa ir tamsesnis kambarys
     s.add(new THREE.HemisphereLight(0x9fb8c8, 0x1a1410, 0.35));
@@ -70,12 +76,9 @@ export class OperatingScene {
     fill.position.set(-2, 3, 2);
     s.add(fill);
 
-    // Grindys ir stalas
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshStandardMaterial({ color: 0x1d2a2e, roughness: 0.9 }));
-    floor.rotation.x = -Math.PI / 2;
-    floor.receiveShadow = true;
-    s.add(floor);
-    const steel = new THREE.MeshStandardMaterial({ color: 0x9aa4aa, metalness: 0.9, roughness: 0.25 });
+    // Operacinė: grindys, sienos, įranga
+    const steel = new THREE.MeshStandardMaterial({ color: 0xc8d0d4, metalness: 1, roughness: 0.18 });
+    s.add(buildRoom(steel));
     const tableTop = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 2.1), new THREE.MeshStandardMaterial({ color: 0x23323a, roughness: 0.7 }));
     tableTop.position.set(0, 0.84, -0.2);
     tableTop.receiveShadow = true;
@@ -96,11 +99,11 @@ export class OperatingScene {
     s.add(drapeL, drapeR, drapeTop, drapeBottom);
 
     // Kūnas
-    const skinMat = new THREE.MeshPhysicalMaterial({
-      color: 0xc98f74, roughness: 0.55, sheen: 0.4, sheenColor: new THREE.Color(0xffc0a0), side: THREE.DoubleSide,
-      // Pilvo langas: atvėrus pilvą kūno paviršius šioje dėžėje nepiešiamas (clipIntersection).
-      clippingPlanes: [], clipIntersection: true,
-    });
+    // Pilvo langas: atvėrus pilvą kūno paviršius šioje dėžėje nepiešiamas (clipIntersection).
+    const skinMat = tissue(TISSUE.skin).clone();
+    skinMat.side = THREE.DoubleSide;
+    skinMat.clippingPlanes = [];
+    skinMat.clipIntersection = true;
     this.torsoMat = skinMat;
     const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.75, 8, 24), skinMat);
     torso.rotation.x = Math.PI / 2;
@@ -112,8 +115,8 @@ export class OperatingScene {
 
     // Odos vidurio linija (pjūvio vieta)
     this.skinClosed = new THREE.Mesh(
-      new THREE.BoxGeometry(0.012, 0.004, 0.5),
-      new THREE.MeshStandardMaterial({ color: 0x7a3a8a, emissive: 0x2a0a30, roughness: 0.6 }),
+      new THREE.BoxGeometry(0.004, 0.002, 0.46),
+      new THREE.MeshStandardMaterial({ color: 0x4a2a6a, roughness: 0.8 }),
     );
     this.skinClosed.position.set(0, 1.078, -0.22);
     this.addTarget(this.skinClosed, 'skin');
@@ -130,7 +133,7 @@ export class OperatingScene {
 
     this.peritoneum = new THREE.Mesh(
       new THREE.BoxGeometry(0.27, 0.004, 0.5),
-      new THREE.MeshPhysicalMaterial({ color: 0xe8c3b6, roughness: 0.3, transmission: 0.2, transparent: true, opacity: 0.9 }),
+      tissue(TISSUE.peritoneum),
     );
     this.peritoneum.position.set(0, 1.06, -0.22);
     this.addTarget(this.peritoneum, 'peritoneum');
@@ -145,63 +148,61 @@ export class OperatingScene {
     this.cavity = new THREE.Group();
     s.add(this.cavity);
     const cavityBox = new THREE.Mesh(
-      new THREE.BoxGeometry(0.29, 0.1, 0.52),
-      new THREE.MeshStandardMaterial({ color: 0x4a1612, roughness: 0.7, side: THREE.BackSide }),
+      new THREE.BoxGeometry(0.29, 0.2, 0.52),
+      (() => { const m = tissue(TISSUE.cavity).clone(); m.side = THREE.BackSide; return m; })(),
     );
-    cavityBox.position.set(0, 1.0, -0.22);
+    cavityBox.position.set(0, 0.96, -0.22);
     this.cavity.add(cavityBox);
     const cavityHit = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.01, 0.5), new THREE.MeshBasicMaterial({ visible: false }));
     cavityHit.position.set(0, 0.955, -0.22);
     this.cavity.add(cavityHit);
     this.addTarget(cavityHit, 'abdomen', false);
 
-    const wet = (color: number, rough = 0.28) =>
-      new THREE.MeshPhysicalMaterial({ color, roughness: rough, clearcoat: 0.8, clearcoatRoughness: 0.2, sheen: 0.3 });
 
     // Diafragma
-    const diaphragm = new THREE.Mesh(new THREE.SphereGeometry(0.16, 24, 12, 0, Math.PI * 2, 0, Math.PI / 3), wet(0xa04a42, 0.5));
+    const diaphragm = new THREE.Mesh(new THREE.SphereGeometry(0.16, 24, 12, 0, Math.PI * 2, 0, Math.PI / 3), tissue(TISSUE.diaphragm));
     diaphragm.scale.set(0.9, 0.35, 0.4);
     diaphragm.rotation.x = -Math.PI / 2.2;
     diaphragm.position.set(0, 1.0, -0.47);
     this.cavityTarget(diaphragm, 'diaphragm');
 
     // Kepenys (paciento dešinė = ekrano kairė)
-    const liver = new THREE.Mesh(new THREE.SphereGeometry(0.1, 32, 20), wet(0x6e1f1a, 0.22));
+    const liver = new THREE.Mesh(new THREE.SphereGeometry(0.1, 32, 20), tissue(TISSUE.liver));
     liver.scale.set(1.25, 0.42, 0.9);
     liver.position.set(-0.06, 1.02, -0.36);
     this.cavityTarget(liver, 'liver');
 
-    this.falciformMesh = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.05, 0.12), wet(0xe0b0a0, 0.4));
+    this.falciformMesh = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.05, 0.12), tissue(TISSUE.ligament));
     this.falciformMesh.position.set(0.02, 1.05, -0.38);
     this.cavityTarget(this.falciformMesh, 'falciform');
 
-    const gall = new THREE.Mesh(new THREE.SphereGeometry(0.025, 16, 12), wet(0x3f7a3a, 0.2));
+    const gall = new THREE.Mesh(new THREE.SphereGeometry(0.025, 16, 12), tissue(TISSUE.gallbladder));
     gall.scale.set(1, 0.7, 1.6);
     gall.position.set(-0.03, 1.005, -0.28);
     this.cavityTarget(gall, 'gallbladder');
 
-    const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.08, 12), wet(0xd8a890, 0.35));
+    const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.08, 12), tissue(TISSUE.ligament));
     hd.rotation.z = Math.PI / 2.4;
     hd.position.set(0.0, 1.0, -0.27);
     this.cavityTarget(hd, 'hepatoduodenal');
 
-    const stomach = new THREE.Mesh(new THREE.SphereGeometry(0.07, 24, 16), wet(0xc98a80, 0.35));
+    const stomach = new THREE.Mesh(new THREE.SphereGeometry(0.07, 24, 16), tissue(TISSUE.stomach));
     stomach.scale.set(1.1, 0.5, 0.9);
     stomach.position.set(0.08, 1.005, -0.33);
     this.cavityTarget(stomach, 'stomach');
 
-    const duo = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.012, 10, 24, Math.PI * 1.3), wet(0xd49a86, 0.35));
+    const duo = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.012, 10, 24, Math.PI * 1.3), tissue(TISSUE.bowel));
     duo.rotation.x = -Math.PI / 2;
     duo.position.set(0.03, 0.99, -0.22);
     this.cavityTarget(duo, 'duodenum');
 
-    const kidney = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), wet(0x7a2e28, 0.3));
+    const kidney = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), tissue(TISSUE.kidney));
     kidney.scale.set(0.8, 0.6, 1.4);
     kidney.position.set(-0.1, 0.975, -0.2);
     this.cavityTarget(kidney, 'kidney');
 
     const bowel = new THREE.Group();
-    const bowelMat = wet(0xe0a090, 0.3);
+    const bowelMat = tissue(TISSUE.bowel);
     for (let i = 0; i < 7; i++) {
       const loop = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.013, 10, 20), bowelMat);
       loop.rotation.x = -Math.PI / 2 + (i % 2) * 0.4;
@@ -240,12 +241,12 @@ export class OperatingScene {
     this.cavity.add(this.liverPacks);
 
     // Kraujas
-    this.bloodMat = new THREE.MeshPhysicalMaterial({ color: 0x6a0000, roughness: 0.1, clearcoat: 1, transparent: true, opacity: 0.85 });
+    this.bloodMat = new THREE.MeshPhysicalMaterial({ color: 0x3a0000, roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.85 });
     this.bloodPool = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.002, 0.5), this.bloodMat);
     this.bloodPool.position.set(0, 0.96, -0.22);
     this.cavity.add(this.bloodPool);
     this.bleedSpot = new THREE.Mesh(new THREE.SphereGeometry(0.018, 12, 8), new THREE.MeshStandardMaterial({ color: 0xa00000, emissive: 0x400000, roughness: 0.1 }));
-    this.bleedSpot.position.set(-0.11, 1.055, -0.3);
+    this.bleedSpot.position.set(-0.1, 1.05, -0.38);
     this.cavity.add(this.bleedSpot);
 
     // Peilis dešinėje pašonėje
@@ -256,12 +257,12 @@ export class OperatingScene {
     const blade = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.12, 0.003), steel);
     blade.position.y = -0.06;
     this.knife.add(handle, guard, blade);
-    this.knife.position.set(-0.155, 1.06, -0.33);
+    this.knife.position.set(-0.13, 1.07, -0.38);
     this.knife.rotation.z = 0.55;
     this.addTarget(this.knife, 'knife');
     this.knifeFix = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.01, 8, 20), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }));
     this.knifeFix.rotation.x = Math.PI / 2;
-    this.knifeFix.position.set(-0.155, 1.065, -0.33);
+    this.knifeFix.position.set(-0.13, 1.075, -0.38);
     s.add(this.knifeFix);
 
     // Skėtiklis
@@ -295,14 +296,14 @@ export class OperatingScene {
     s.add(this.hands);
 
     this.balloon = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 8), new THREE.MeshStandardMaterial({ color: 0xeedd66, roughness: 0.3 }));
-    this.balloon.position.set(-0.11, 1.055, -0.3);
+    this.balloon.position.set(-0.1, 1.05, -0.38);
     this.cavity.add(this.balloon);
 
     this.sutures = new THREE.Group();
     const sutMat = new THREE.MeshStandardMaterial({ color: 0x3050c0 });
     for (let i = 0; i < 4; i++) {
       const st = new THREE.Mesh(new THREE.TorusGeometry(0.008, 0.0015, 6, 12), sutMat);
-      st.position.set(-0.125 + i * 0.012, 1.058, -0.3);
+      st.position.set(-0.115 + i * 0.012, 1.052, -0.38);
       st.rotation.y = Math.PI / 2;
       this.sutures.add(st);
     }
@@ -331,9 +332,72 @@ export class OperatingScene {
     this.applySnapshot(null);
   }
 
+  /** Nerūdijančio plieno atspindžiai iš paruošto aplinkos žemėlapio. */
+  initEnvironment(renderer: THREE.WebGLRenderer): void {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environment = env;
+    this.scene.environmentIntensity = 0.35;
+    pmrem.dispose();
+  }
+
+  /**
+   * Įkelia BodyParts3D organų modelius. Paprastos formos lieka kaip nematomos spaudimo zonos
+   * (kad paslėptus organus būtų galima pasirinkti) ir kaip atsarginis variantas, jei modelis neįsikelia.
+   */
+  async loadOrgans(url: string): Promise<number> {
+    const gltf = await new GLTFLoader().loadAsync(url);
+    const MAP: Record<string, { id: TargetId; mat: keyof typeof TISSUE }> = {
+      liver: { id: 'liver', mat: 'liver' },
+      gallbladder: { id: 'gallbladder', mat: 'gallbladder' },
+      stomach: { id: 'stomach', mat: 'stomach' },
+      duodenum: { id: 'duodenum', mat: 'bowel' },
+      kidney: { id: 'kidney', mat: 'kidney' },
+      bowel: { id: 'bowel', mat: 'bowel' },
+      colon: { id: 'bowel', mat: 'colon' },
+      diaphragm: { id: 'diaphragm', mat: 'diaphragm' },
+      portal: { id: 'hepatoduodenal', mat: 'vein' },
+      hepaticArtery: { id: 'hepatoduodenal', mat: 'artery' },
+      pancreas: { id: 'pancreas', mat: 'pancreas' },
+      aorta: { id: 'aorta', mat: 'artery' },
+      ivc: { id: 'ivc', mat: 'vein' },
+    };
+    const proxy = new THREE.MeshBasicMaterial({ visible: false });
+    const replaced = new Set<TargetId>();
+    let tris = 0;
+    const meshes: THREE.Mesh[] = [];
+    gltf.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) meshes.push(m);
+    });
+    for (const m of meshes) {
+      const name = (m.name || m.parent?.name || '').replace(/_\d+$/, '');
+      const info = MAP[name] ?? MAP[m.parent?.name ?? ''];
+      if (!info) continue;
+      const geo = m.geometry;
+      geo.computeVertexNormals();
+      addTriplanarUv(geo, 9);
+      tris += (geo.index?.count ?? 0) / 3;
+      const mesh = new THREE.Mesh(geo, tissue(TISSUE[info.mat]));
+      mesh.name = name;
+      this.cavityTarget(mesh, info.id);
+      replaced.add(info.id);
+    }
+    // Senos formos tampa nematomomis zonomis
+    for (const id of replaced) {
+      for (const o of this.byId.get(id) ?? []) {
+        if (o.name) continue;
+        o.traverse((c) => {
+          if ((c as THREE.Mesh).isMesh) (c as THREE.Mesh).material = proxy;
+        });
+      }
+    }
+    return tris;
+  }
+
   setGentle(g: boolean): void {
     this.gentle = g;
-    this.bloodMat.color.set(g ? 0x3a1a1a : 0x6a0000);
+    this.bloodMat.color.set(g ? 0x2a1a1a : 0x3a0000);
   }
 
   private addTarget(o: THREE.Object3D, id: TargetId, add = true): void {
@@ -395,7 +459,8 @@ export class OperatingScene {
     const open = !!f?.peritoneumOpen;
     const closedDef = !!(f?.fasciaClosed && f?.skinClosed);
     this.skinClosed.visible = !incised || closedDef;
-    (this.skinClosed.material as THREE.MeshStandardMaterial).color.setHex(closedDef ? 0x8a5a4a : 0x7a3a8a);
+    (this.skinClosed.material as THREE.MeshStandardMaterial).color.setHex(closedDef ? 0x8a5a4a : 0x4a2a6a);
+    this.camGoal = s && s.phase !== 'prep' ? CAM_CLOSE : CAM_WIDE;
     this.woundEdges.visible = incised && !closedDef && !f?.tempClosed;
     this.torsoMat.clippingPlanes = incised && !closedDef && !f?.tempClosed ? this.windowPlanes : [];
     this.peritoneum.visible = incised && !open;
@@ -420,6 +485,10 @@ export class OperatingScene {
 
   update(dt: number): void {
     this.t += dt;
+    const kc = 1 - Math.exp(-dt * 2.5);
+    this.camera.position.lerp(this.camGoal.pos, kc);
+    this.camLook.lerp(this.camGoal.look, kc);
+    this.camera.lookAt(this.camLook);
     const s = this.lastSnap;
     const bleed = s?.vitals.bleedMlMin ?? 0;
     const suctionAgo = s ? s.time : 0;
@@ -445,6 +514,26 @@ export class OperatingScene {
     }
   }
 }
+
+/** UV koordinatės pagal vyraujančią normalės ašį (tekstūra be modelio išklotinės). */
+function addTriplanarUv(geo: THREE.BufferGeometry, scale: number): void {
+  const p = geo.getAttribute('position');
+  const n = geo.getAttribute('normal');
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+    let u: number, v: number;
+    if (ay >= ax && ay >= az) { u = p.getX(i); v = p.getZ(i); }
+    else if (ax >= az) { u = p.getZ(i); v = p.getY(i); }
+    else { u = p.getX(i); v = p.getY(i); }
+    uv[i * 2] = u * scale;
+    uv[i * 2 + 1] = v * scale;
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+
+const CAM_WIDE = { pos: new THREE.Vector3(0.55, 1.95, 1.15), look: new THREE.Vector3(0, 0.95, -0.3) };
+const CAM_CLOSE = { pos: new THREE.Vector3(0, 1.62, 0.42), look: new THREE.Vector3(0, 1.0, -0.24) };
 
 function isVisible(o: THREE.Object3D): boolean {
   let c: THREE.Object3D | null = o;

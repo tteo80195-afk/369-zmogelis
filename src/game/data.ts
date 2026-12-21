@@ -7,7 +7,7 @@ export type ToolId =
 export type TargetId =
   | 'skin' | 'knife' | 'peritoneum' | 'abdomen' | 'quad_RUQ' | 'quad_LUQ' | 'quad_RLQ' | 'quad_LLQ' | 'pelvis'
   | 'liver' | 'falciform' | 'hepatoduodenal' | 'gallbladder' | 'stomach' | 'duodenum' | 'bowel'
-  | 'diaphragm' | 'kidney' | 'fascia';
+  | 'diaphragm' | 'kidney' | 'fascia' | 'pancreas' | 'aorta' | 'ivc';
 
 export interface ToolInfo {
   id: ToolId;
@@ -23,7 +23,7 @@ export const TOOLS: ToolInfo[] = [
   { id: 'hands', key: 'Q', lt: 'Rankos', en: 'Hands', purpose: 'Kepenų suspaudimas, peilio ištraukimas', allowed: ['liver', 'knife', 'abdomen'] },
   { id: 'scalpel', key: '1', lt: 'Skalpelis nr. 10', en: 'Scalpel #10', purpose: 'Odos pjūvis', allowed: ['skin'] },
   { id: 'scissors', key: '2', lt: 'Žirklės Metzenbaum', en: 'Metzenbaum scissors', purpose: 'Pilvaplėvės atvėrimas, raiščio perkirpimas', allowed: ['peritoneum', 'falciform'] },
-  { id: 'forceps', key: '3', lt: 'Pincetas DeBakey', en: 'DeBakey forceps', purpose: 'Audinių laikymas, organų apžiūra, servetėlių išėmimas', allowed: ['gallbladder', 'stomach', 'duodenum', 'bowel', 'diaphragm', 'kidney', 'quad_RUQ', 'quad_LUQ', 'quad_RLQ', 'quad_LLQ', 'pelvis', 'liver', 'skin', 'peritoneum', 'fascia'] },
+  { id: 'forceps', key: '3', lt: 'Pincetas DeBakey', en: 'DeBakey forceps', purpose: 'Audinių laikymas, organų apžiūra, servetėlių išėmimas', allowed: ['pancreas', 'aorta', 'ivc', 'hepatoduodenal', 'falciform', 'gallbladder', 'stomach', 'duodenum', 'bowel', 'diaphragm', 'kidney', 'quad_RUQ', 'quad_LUQ', 'quad_RLQ', 'quad_LLQ', 'pelvis', 'liver', 'skin', 'peritoneum', 'fascia'] },
   { id: 'kelly', key: '4', lt: 'Kelly spaustukas', en: 'Kelly clamp', purpose: 'Raiščių ir smulkių kraujagyslių suspaudimas', allowed: ['falciform'] },
   { id: 'vascular', key: '5', lt: 'Kraujagyslinis spaustukas', en: 'Vascular clamp', purpose: 'Pringle manevras: kepenų ir dvylikapirštės raiščio užspaudimas', allowed: ['hepatoduodenal'] },
   { id: 'cautery', key: '6', lt: 'Koaguliatorius', en: 'Electrocautery', purpose: 'Paviršinio kraujavimo stabdymas', allowed: ['liver', 'skin', 'fascia', 'peritoneum'] },
@@ -68,6 +68,9 @@ export const TARGETS: TargetInfo[] = [
   { id: 'bowel', lt: 'Plonoji ir storoji žarna', en: 'Small and large bowel', la: 'Intestinum tenue et crassum', inside: true, damage: 5 },
   { id: 'diaphragm', lt: 'Diafragma', en: 'Diaphragm', la: 'Diaphragma', inside: true, damage: 5 },
   { id: 'kidney', lt: 'Dešinysis inkstas', en: 'Right kidney', la: 'Ren dexter', inside: true, damage: 7 },
+  { id: 'pancreas', lt: 'Kasa', en: 'Pancreas', la: 'Pancreas', inside: true, damage: 8 },
+  { id: 'aorta', lt: 'Pilvinė aorta', en: 'Abdominal aorta', la: 'Aorta abdominalis', inside: true, damage: 10 },
+  { id: 'ivc', lt: 'Apatinė tuščioji vena', en: 'Inferior vena cava', la: 'Vena cava inferior', inside: true, damage: 10 },
 ];
 
 export const TARGET_BY_ID = Object.fromEntries(TARGETS.map((t) => [t.id, t])) as Record<TargetId, TargetInfo>;
