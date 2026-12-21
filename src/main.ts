@@ -60,6 +60,7 @@ ui.innerHTML = `
     <h3>Žurnalas</h3><ul id="log"></ul>
   </div>
   <div id="opp" class="panel hidden"></div>
+  <div id="busy" class="hidden"><div class="lbl"></div><div class="bar"><i></i></div></div>
   <div id="toast"></div>
   <div id="tip"></div>
   <div id="start" class="overlay"></div>
@@ -184,7 +185,8 @@ function begin(c: GameClient) {
 function startSolo() {
   mode = 'solo';
   opponent = null;
-  begin(new LocalClient(Math.floor(Math.random() * 1e9)));
+  const fixed = Number(new URLSearchParams(location.search).get('seed'));
+  begin(new LocalClient(fixed > 0 ? fixed : Math.floor(Math.random() * 1e9), Number(new URLSearchParams(location.search).get('speed')) || 1));
 }
 
 function startDuel(name: string, room: string | null) {
@@ -315,6 +317,12 @@ function renderHud() {
       .join('');
   }
   renderHint();
+  const busy = $('busy');
+  if (s.busy && s.phase === 'op') {
+    busy.classList.remove('hidden');
+    (busy.querySelector('.lbl') as HTMLElement).textContent = `${s.busy.label} · liko ${Math.ceil(s.busy.left)} s`;
+    (busy.querySelector('i') as HTMLElement).style.width = `${(100 * (1 - s.busy.left / s.busy.total)).toFixed(1)}%`;
+  } else busy.classList.add('hidden');
   if (s.phase === 'ended' && s.score && $('debrief').classList.contains('hidden')) showDebrief();
   else if (s.phase === 'ended' && mode === 'duel') refreshDuelVerdict();
 }
@@ -434,7 +442,9 @@ renderer.domElement.addEventListener('click', (e) => {
   }
   if (!snap || snap.phase === 'ended') return;
   ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
-  const id = world.pick(ndc);
+  let id = world.pick(ndc);
+  // Skėtiklis statomas į žaizdą, siurbtukas siurbia ertmę: bet kuri vieta pilve tinka
+  if (id && TARGET_BY_ID[id].inside && (tool === 'retractor' || (tool === 'suction' && id !== 'liver'))) id = 'abdomen';
   if (id) act({ t: 'use', tool, target: id as TargetId });
 });
 
@@ -459,6 +469,12 @@ window.addEventListener('resize', () => {
       return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight };
     };
     return { a: toScreen(OperatingScene.LINE_Z0 + 0.005), b: toScreen(OperatingScene.LINE_Z1 - 0.005) };
+  },
+  /** Kuri struktūra parenkama ekrano taške (testams). */
+  pickAt: (x: number, y: number) => world.pick(new THREE.Vector2((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1)),
+  markerOf: (id: TargetId) => {
+    const p = world.markerNdc(id) ?? world.ndcOf(id);
+    return p ? { x: ((p.x + 1) / 2) * window.innerWidth, y: ((1 - p.y) / 2) * window.innerHeight } : null;
   },
   screenOf: (id: TargetId) => {
     const p = world.ndcOf(id);

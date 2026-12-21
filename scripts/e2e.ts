@@ -27,13 +27,20 @@ page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => {
   if (m.type() === 'error') errors.push(m.text());
 });
-await page.goto(url);
+await page.goto(url + '?speed=8');
 await page.waitForTimeout(800);
 await page.screenshot({ path: `${out}/1-pradzia.png` });
 await page.click('#solo');
 await page.waitForTimeout(1500);
 await page.screenshot({ path: `${out}/2-pasiruosimas.png` });
 
+const waitIdle = async () => {
+  for (let k = 0; k < 600; k++) {
+    const b = await page.evaluate(() => { const s = (window as any).__game.snap(); return s && s.busy && s.phase !== 'ended'; });
+    if (!b) return;
+    await page.waitForTimeout(100);
+  }
+};
 const snap = () => page.evaluate(() => (window as any).__game.snap() as Snapshot);
 const s0 = await snap();
 const secondary = s0.variant.secondary;
@@ -66,6 +73,7 @@ let i = 0;
 for (const a of actions) {
   await page.evaluate((a) => (window as any).__game.act(a), a as any);
   await page.waitForTimeout(120);
+  await waitIdle();
   i++;
   if (a.t === 'use' && a.tool === 'hands' && a.target === 'liver') {
     await page.mouse.move(800, 450);

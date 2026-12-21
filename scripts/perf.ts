@@ -36,7 +36,7 @@ async function openGame(q: string, w = 1920, h = 1080) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(`${url}?q=${q}&autores=0`);
+  await page.goto(`${url}?q=${q}&autores=0&speed=10`);
   await page.waitForTimeout(800);
   if (!renderer.name) {
     renderer.name = await page.evaluate(() => {
@@ -56,7 +56,14 @@ for (const q of ['low', 'medium', 'high']) {
   const s0 = await page.evaluate(() => (window as any).__game.snap());
   const acts = correctPlay(s0.variant.secondary, 'definitive');
   // Iki kepenų suspaudimo: atvertas pilvas, visi organai, instrumentai
-  for (const a of acts.slice(0, 20)) await page.evaluate((a) => (window as any).__game.act(a), a as any);
+  for (const a of acts.slice(0, 20)) {
+    await page.evaluate((a) => (window as any).__game.act(a), a as any);
+    for (let k = 0; k < 200; k++) {
+      const b = await page.evaluate(() => (window as any).__game.snap()?.busy);
+      if (!b) break;
+      await page.waitForTimeout(80);
+    }
+  }
   await page.mouse.move(960, 540);
   await page.waitForTimeout(1500);
   await page.evaluate(() => (window as any).__perf.frames.reset());
@@ -79,7 +86,14 @@ let heapAfterFirst = 0;
 for (let n = 1; n <= 10; n++) {
   const s0 = await page.evaluate(() => (window as any).__game.snap());
   const acts = correctPlay(s0.variant.secondary, s0.variant.id === 'duodenum' ? 'damage' : 'definitive');
-  for (const a of acts) await page.evaluate((a) => (window as any).__game.act(a), a as any);
+  for (const a of acts) {
+    await page.evaluate((a) => (window as any).__game.act(a), a as any);
+    for (let k = 0; k < 400; k++) {
+      const b = await page.evaluate(() => { const s = (window as any).__game.snap(); return s && s.busy && s.phase !== 'ended'; });
+      if (!b) break;
+      await page.waitForTimeout(80);
+    }
+  }
   await page.waitForTimeout(700);
   const end = await page.evaluate(() => (window as any).__game.snap());
   await page.waitForTimeout(300);

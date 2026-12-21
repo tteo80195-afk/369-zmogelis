@@ -92,11 +92,12 @@ async function play(bot: Bot, disconnectAt: number) {
     }
     await bot.act(acts[i]!);
     await sleep(200);
+    while (bot.snap?.busy && bot.snap.phase !== 'ended') await sleep(100);
   }
 }
 const t0 = Date.now();
 await Promise.all([play(a, -1), play(b, 15)]);
-const until = Date.now() + 10000;
+const until = Date.now() + 30000;
 while ((a.snap?.phase !== 'ended' || b.snap?.phase !== 'ended') && Date.now() < until) await sleep(100);
 clearInterval(timer);
 await sleep(600);

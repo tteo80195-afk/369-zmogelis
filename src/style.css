@@ -68,3 +68,9 @@ a { color: #7fd3ff; }
 .toolinfo { margin-top: 8px; font-size: 12px; background: #0e1a20; border-radius: 6px; padding: 6px 8px; line-height: 1.45; }
 .bad { color: #ff8a8a; }
 #tools { max-height: calc(100vh - 16px); overflow: auto; }
+
+#busy { position: fixed; bottom: 120px; left: 50%; transform: translateX(-50%); z-index: 21; width: 360px; background: rgba(10,16,20,.9);
+  border: 1px solid #2a9c80; border-radius: 8px; padding: 6px 10px; pointer-events: none; }
+#busy .lbl { font-size: 13px; margin-bottom: 4px; }
+#busy .bar { height: 6px; background: #0a1216; border-radius: 3px; overflow: hidden; }
+#busy .bar i { display: block; height: 100%; width: 0; background: #3fcf7a; }

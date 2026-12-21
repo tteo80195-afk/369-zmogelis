@@ -7,13 +7,16 @@ import { Game, type Action } from './engine';
 let game: Game | null = null;
 let last = 0;
 let timer: ReturnType<typeof setInterval> | null = null;
+/** Laiko pagreitis tik testams (?speed=). */
+let speed = 1;
 
-type In = { type: 'start'; seed: number } | { type: 'action'; id: number; action: Action } | { type: 'stop' };
+type In = { type: 'start'; seed: number; speed?: number } | { type: 'action'; id: number; action: Action } | { type: 'stop' };
 
 self.onmessage = (ev: MessageEvent<In>) => {
   const m = ev.data;
   if (m.type === 'start') {
     game = new Game(liver as unknown as CaseData, m.seed);
+    speed = Math.max(1, Math.min(20, m.speed ?? 1));
     last = performance.now();
     if (timer) clearInterval(timer);
     timer = setInterval(loop, 50);
@@ -32,7 +35,7 @@ self.onmessage = (ev: MessageEvent<In>) => {
 function loop() {
   if (!game) return;
   const now = performance.now();
-  const dt = Math.min(0.5, (now - last) / 1000);
+  const dt = Math.min(0.5, (now - last) / 1000) * speed;
   last = now;
   game.tick(dt);
   post();

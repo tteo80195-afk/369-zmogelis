@@ -488,16 +488,112 @@ export class OperatingScene {
       this.cavityTarget(lod, info.id);
       replaced.add(info.id);
     }
-    // Senos formos tampa nematomomis zonomis
+    // Senos paprastos formos paslepiamos ir nebeparenkamos (jas pakeičia modeliai ir paspaudimo zonos)
     for (const id of replaced) {
       for (const o of this.byId.get(id) ?? []) {
         if (o.name) continue;
-        o.traverse((c) => {
-          if ((c as THREE.Mesh).isMesh) (c as THREE.Mesh).material = proxy;
-        });
+        o.visible = false;
+        const i = this.targets.indexOf(o);
+        if (i >= 0) this.targets.splice(i, 1);
       }
+      this.byId.set(id, (this.byId.get(id) ?? []).filter((o) => o.name));
     }
+    void proxy;
+    this.placeMarkers();
     return tris;
+  }
+
+  /** Žymių vietos (pasaulio koordinatės) kiekvienai struktūrai. */
+  private readonly markers = new Map<TargetId, THREE.Vector3>();
+  private readonly zones: THREE.Mesh[] = [];
+  private readonly rings: THREE.Mesh[] = [];
+
+  /**
+   * Kiekvienai struktūrai randa iš artimos kameros matomą tašką; jei struktūra visai uždengta,
+   * imamas taškas virš jos. Ten dedama nematoma paspaudimo zona. Skaičiuojama vieną kartą įkėlus.
+   */
+  placeMarkers(): void {
+    const ids: TargetId[] = ['liver', 'gallbladder', 'stomach', 'duodenum', 'bowel', 'kidney', 'diaphragm', 'hepatoduodenal'];
+    const fixed: [TargetId, number, number][] = [
+      ['quad_RUQ', -0.118, -0.24], ['quad_LUQ', 0.112, -0.3], ['quad_RLQ', -0.112, -0.08], ['quad_LLQ', 0.112, -0.08], ['pelvis', 0, -0.005], ['abdomen', 0.115, -0.16],
+    ];
+    const cam = this.camera.clone();
+    cam.position.copy(CAM_CLOSE.pos);
+    cam.lookAt(CAM_CLOSE.look);
+    cam.updateMatrixWorld(true);
+    const solid = (o: THREE.Object3D) => {
+      const m = o as THREE.Mesh;
+      return m.isMesh && (m.material as THREE.Material).visible !== false && !(m as THREE.InstancedMesh).isInstancedMesh && o !== this.bloodPool;
+    };
+    const idOf = (o: THREE.Object3D | null): TargetId | null => {
+      while (o && o.userData.target === undefined) o = o.parent;
+      return o ? (o.userData.target as TargetId) : null;
+    };
+    const firstHit = (p: THREE.Vector3) => {
+      this.ray.set(cam.position, p.clone().sub(cam.position).normalize());
+      return this.ray.intersectObject(this.cavity, true).find((h) => solid(h.object) && h.object.parent !== this.liverPacks);
+    };
+    for (const id of ids) {
+      const objs = (this.byId.get(id) ?? []).filter((o) => o.name);
+      if (!objs.length) continue;
+      const box = new THREE.Box3();
+      for (const o of objs) box.expandByObject(o);
+      const c = box.getCenter(new THREE.Vector3());
+      let best: THREE.Vector3 | null = null;
+      let bestD = Infinity;
+      for (let i = 0; i <= 8; i++) {
+        for (let j = 0; j <= 8; j++) {
+          const p = new THREE.Vector3(box.min.x + ((box.max.x - box.min.x) * i) / 8, box.max.y, box.min.z + ((box.max.z - box.min.z) * j) / 8);
+          if (Math.abs(p.x) > 0.13 || p.z < -0.44 || p.z > 0.0) continue;
+          const h = firstHit(p);
+          if (h && idOf(h.object) === id) {
+            const d = Math.hypot(h.point.x - c.x, h.point.z - c.z);
+            if (d < bestD) { bestD = d; best = h.point.clone(); }
+          }
+        }
+      }
+      if (!best) {
+        // Uždengta: taškas virš centro (ant uždengiančio audinio)
+        const cc = new THREE.Vector3(Math.max(-0.12, Math.min(0.12, c.x)), c.y, Math.max(-0.43, Math.min(-0.01, c.z)));
+        const h = firstHit(cc);
+        best = h ? h.point.clone() : cc;
+        // Paslėpta struktūra: blanki žymė, kad žaidėjas žinotų, kur ją apžiūrėti
+        const dot = new THREE.Mesh(new THREE.RingGeometry(0.006, 0.009, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthTest: false, side: THREE.DoubleSide }));
+        dot.rotation.x = -Math.PI / 2;
+        dot.position.set(best.x, best.y + 0.003, best.z);
+        dot.renderOrder = 9;
+        this.cavity.add(dot);
+      }
+      this.addZone(id, best);
+    }
+    for (const [id, x, z] of fixed) {
+      const h = firstHit(new THREE.Vector3(x, 1.0, z));
+      this.addZone(id, h ? h.point.clone() : new THREE.Vector3(x, 1.04, z));
+    }
+    // Servetėlių vietos pagal kvadrantų žymes
+    for (const [id, pack] of this.packs) {
+      const m = this.markers.get(id);
+      if (m) pack.position.set(m.x, m.y + 0.004, m.z);
+    }
+  }
+
+  private addZone(id: TargetId, p: THREE.Vector3): void {
+    this.markers.set(id, p);
+    const zone = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
+    zone.position.copy(p);
+    zone.position.y += 0.004;
+    this.cavityTarget(zone, id);
+    this.zones.push(zone);
+  }
+
+  /** Žymės vieta ekrane (NDC), jei žinoma. */
+  markerNdc(id: TargetId): { x: number; y: number } | null {
+    const m = this.markers.get(id);
+    if (!m) return null;
+    const v = m.clone();
+    v.y += 0.004;
+    v.project(this.camera);
+    return { x: v.x, y: v.y };
   }
 
   setGentle(g: boolean): void {
@@ -684,6 +780,11 @@ export class OperatingScene {
   /** Grąžina taikinį po pelės žymekliu (NDC koordinatės). */
   pick(ndc: THREE.Vector2): TargetId | null {
     this.ray.setFromCamera(ndc, this.camera);
+    // Pirmenybė paspaudimo zonoms (iš anksto parinktos matomos kiekvienos struktūros vietos)
+    if (this.cavity.visible) {
+      const z = this.ray.intersectObjects(this.zones, false)[0];
+      if (z) return z.object.userData.target as TargetId;
+    }
     const hits = this.ray.intersectObjects(this.targets.filter((t) => isVisible(t)), true);
     for (const h of hits) {
       let o: THREE.Object3D | null = h.object;
@@ -694,6 +795,28 @@ export class OperatingScene {
   }
 
   highlight(ids: string[]): void {
+    while (this.rings.length < 6) {
+      const r = new THREE.Mesh(new THREE.RingGeometry(0.012, 0.016, 24), new THREE.MeshBasicMaterial({ color: 0xffd040, transparent: true, depthTest: false, side: THREE.DoubleSide }));
+      r.rotation.x = -Math.PI / 2;
+      r.renderOrder = 10;
+      r.visible = false;
+      this.scene.add(r);
+      this.rings.push(r);
+    }
+    this.rings.forEach((r) => (r.visible = false));
+    ids.slice(0, 6).forEach((id, i) => {
+      let m = this.markers.get(id as TargetId);
+      if (!m && id === 'skin') m = new THREE.Vector3(0, 1.08, -0.22);
+      if (!m && id === 'knife') m = this.knife.position.clone();
+      if (!m && (id === 'falciform' || id === 'fascia' || id === 'peritoneum')) {
+        const o = this.byId.get(id as TargetId)?.[0];
+        if (o) m = o.getWorldPosition(new THREE.Vector3());
+      }
+      if (m) {
+        this.rings[i]!.position.set(m.x, m.y + 0.006, m.z);
+        this.rings[i]!.visible = true;
+      }
+    });
     for (const m of this.highlighted) {
       const mat = m.material as THREE.MeshStandardMaterial;
       if (mat.emissive) mat.emissive.setHex(m.userData.baseEmissive ?? 0);
@@ -719,7 +842,8 @@ export class OperatingScene {
     const incised = !!f?.incision;
     const open = !!f?.peritoneumOpen;
     const closedDef = !!(f?.fasciaClosed && f?.skinClosed);
-    this.skinClosed.visible = !incised || closedDef;
+    const fasciaShut = !!f?.fasciaClosed && !closedDef;
+    this.skinClosed.visible = !incised || closedDef || fasciaShut;
     (this.skinClosed.material as THREE.MeshStandardMaterial).color.setHex(closedDef ? 0x8a5a4a : 0x4a2a6a);
     this.camGoal = s && s.phase !== 'prep' ? CAM_CLOSE : CAM_WIDE;
     this.woundEdges.visible = incised && !closedDef && !f?.tempClosed;
@@ -732,8 +856,11 @@ export class OperatingScene {
     this.incisionExtent = s ? Math.max(0.3, s.incisionExtent || 1) : 1;
     this.torsoMat.clippingPlanes = incised && !closedDef && !f?.tempClosed ? this.windowPlanes : [];
     this.peritoneum.visible = incised && !open;
-    this.cavity.visible = open && !closedDef && !f?.tempClosed;
-    this.fascia.visible = !!(f?.decision === 'definitive' && !f.fasciaClosed && open);
+    this.cavity.visible = open && !closedDef && !f?.tempClosed && !fasciaShut;
+    // Fascija atsiranda tik išėmus servetėles iš kvadrantų, kad jų neuždengtų
+    this.fascia.visible = !!(f?.decision === 'definitive' && open && !closedDef && (fasciaShut || f.packed.length === 0));
+    (this.fascia.material as THREE.MeshStandardMaterial).color.setHex(fasciaShut ? 0xe8e0cc : 0xf0ead8);
+    this.fascia.scale.x = fasciaShut ? 1 : 0.35;
     this.knife.visible = !f?.knifeOut;
     this.knifeFix.visible = !!f?.knifeFixed && !f?.knifeOut;
     for (const [id, m] of this.packs) m.visible = !!f?.packed.includes(id);
@@ -790,6 +917,7 @@ export class OperatingScene {
     this.updateBlood(dt, s, bleed);
     // Paryškinimas
     const k = 0.5 + 0.5 * Math.sin(this.t * 6);
+    for (const r of this.rings) if (r.visible) r.scale.setScalar(1 + 0.4 * k);
     for (const m of this.highlighted) {
       const mat = m.material as THREE.MeshStandardMaterial;
       mat.emissive.setRGB(0.1 + 0.5 * k, 0.4 * k, 0.05);

@@ -129,11 +129,74 @@ export interface Snapshot {
   incisionExtent: number;
   /** Paskutinio siurbimo laikas (s). */
   suctionAt: number;
+  busy: { label: string; left: number; total: number; tool: ToolId } | null;
   /** Ar kraujavimas arterinis (pulsuojantis): ištrauktas peilis, neužspaustas Pringle ir nesusiūta. */
   arterial: boolean;
 }
 
 const STEP_W = 40 / 15;
+
+/**
+ * Eilės tvarka tikrinama tik ten, kur ji svarbi: žingsnis „ne eilės tvarka“, jei jį atliekant
+ * dar neatlikta būtina sąlyga (PREREQ) arba jau atliktas žingsnis, prieš kurį jis turėjo būti (BEFORE).
+ * Praleistas žingsnis praranda tik savo taškus, vėlesnių negadina.
+ */
+export const PREREQ: Record<number, number[]> = {
+  4: [3], // pjūvis tik paruošus lauką
+  5: [4],
+  6: [5],
+  7: [5],
+  8: [5],
+  9: [5],
+  10: [9], // peilis traukiamas tik suspaudus kepenis ir paruošus Pringle
+  11: [10],
+  12: [5],
+  13: [11],
+  14: [6],
+  15: [13, 14], // uždaroma tik nusprendus ir suskaičiavus
+};
+/**
+ * Veiksmų trukmė sekundėmis (žaidimo sprendimas, ne medicininis standartas): kol veiksmas vyksta,
+ * kitu instrumentu dirbti negalima, o kraujavimas ir šalimas tęsiasi. Rezultatas įsigalioja pabaigoje.
+ */
+export const DURATION: Record<string, number> = {
+  'scissors@peritoneum': 5,
+  'suction@*': 6,
+  'sponges@quad': 4,
+  'sponges@liver': 8,
+  'kelly@falciform': 3,
+  'needle@falciform': 8,
+  'scissors@falciform': 3,
+  'retractor@abdomen': 5,
+  'hands@liver': 5,
+  'vascular@hepatoduodenal': 6,
+  'hands@knife': 4,
+  'cautery@liver': 8,
+  'needle@liver': 25,
+  'balloon@liver': 10,
+  'forceps@inspect': 6,
+  'forceps@quad': 3,
+  'needle@gallbladder': 20,
+  'needle@duodenum': 20,
+  'needle@fascia': 30,
+  'stapler@skin': 12,
+};
+
+export function durationOf(tool: ToolId, target: TargetId): number {
+  if (tool === 'suction') return DURATION['suction@*']!;
+  if (tool === 'sponges' && QUADRANTS.includes(target)) return DURATION['sponges@quad']!;
+  if (tool === 'forceps' && INSPECT.includes(target)) return DURATION['forceps@inspect']!;
+  if (tool === 'forceps' && QUADRANTS.includes(target)) return DURATION['forceps@quad']!;
+  return DURATION[`${tool}@${target}`] ?? 0;
+}
+
+export const BEFORE: Record<number, number[]> = {
+  1: [4], // peilis įtvirtinamas prieš pjūvį
+  2: [4], // saugos patikra prieš pjūvį
+  7: [10], // kraujo perpylimas prieš ištraukiant peilį
+  12: [15],
+  14: [15],
+};
 
 export class Game {
   readonly c: CaseData;
@@ -160,6 +223,8 @@ export class Game {
   bleedControlledAt: number | null = null;
   lastSuction = -999;
   outcome: Outcome | null = null;
+  /** Vykstantis veiksmas: įsigalios pasibaigus laikui. */
+  busy: { label: string; until: number; total: number; tool: ToolId; target: TargetId; extent: number } | null = null;
   private finalScore: ScoreResult | null = null;
   private acc = 0;
 
@@ -199,6 +264,12 @@ export class Game {
     this.time += PHYSIO_DT;
     if (this.phase === 'prep' && this.time >= this.c.prepSeconds) this.beginOp();
     if (this.phase === 'op') this.opTime = this.time - this.opStart;
+    if (this.busy && this.time >= this.busy.until - 1e-9) {
+      const b = this.busy;
+      this.busy = null;
+      this.use(b.tool, b.target, b.extent);
+      this.updateSteps();
+    }
     if (this.f.assistant === 'suction' && this.f.peritoneumOpen) {
       this.lastSuction = this.time;
       this.f.suctioned = true;
@@ -271,7 +342,7 @@ export class Game {
         this.beginOp();
         r = this.yes('Operacija pradėta anksčiau.');
         break;
-      case 'use': r = this.use(a.tool, a.target, a.extent); break;
+      case 'use': r = this.startUse(a.tool, a.target, a.extent); break;
       case 'pause': r = this.pause(); break;
       case 'decide': r = this.decide(a.choice); break;
       case 'count': r = this.count(); break;
@@ -317,6 +388,53 @@ export class Game {
         f.prepWide = id === 'prepWide';
         return this.yes(f.prepWide ? 'Oda paruošta nuo smakro iki kelių, peilis paliktas lauke.' : 'Paruoštas tik pilvas.');
     }
+  }
+
+  /** Patikrina veiksmą; jei jis trunka, rezultatas įsigalios pabaigoje. */
+  private startUse(tool: ToolId, target: TargetId, extent = 1): ActionResult {
+    if (this.busy) {
+      return this.no(`Dar vyksta: ${this.busy.label} (liko ${Math.ceil(this.busy.until - this.time)} s).`);
+    }
+    const d = durationOf(tool, target);
+    if (d <= 0 || this.phase !== 'op') return this.use(tool, target, extent);
+    // Bandomasis vykdymas kopijoje: ar veiksmas tinkamas (klaidos ir baudos įsigalioja iškart)
+    const probe = this.dryRun(tool, target, extent);
+    if (!probe.ok) return this.use(tool, target, extent);
+    const T = TARGET_BY_ID[target];
+    const label = `${TOOL_BY_ID[tool].lt}: ${T.lt}`;
+    this.busy = { label, until: this.time + d, total: d, tool, target, extent };
+    return { ok: true, msg: `${label} – ${d} s…` };
+  }
+
+  /** Atlieka veiksmą su būsenos kopija ir grąžina, ar jis būtų sėkmingas (būsena nekeičiama). */
+  private dryRun(tool: ToolId, target: TargetId, extent: number): ActionResult {
+    const saved = {
+      f: structuredClone(this.f),
+      events: this.events.length,
+      deductions: this.deductions.length,
+      wrongUses: this.wrongUses,
+      wasted: this.wasted,
+      lastSuction: this.lastSuction,
+      incisionExtent: this.incisionExtent,
+      phase: this.phase,
+      outcome: this.outcome,
+      stepAt: [...this.stepAt],
+      stepInOrder: [...this.stepInOrder],
+    };
+    const r = this.use(tool, target, extent);
+    saved.stepAt.forEach((v, i) => (this.stepAt[i] = v));
+    saved.stepInOrder.forEach((v, i) => (this.stepInOrder[i] = v));
+    Object.assign(this.f, saved.f);
+    this.events.length = saved.events;
+    this.deductions.length = saved.deductions;
+    this.wrongUses = saved.wrongUses;
+    this.wasted = saved.wasted;
+    this.lastSuction = saved.lastSuction;
+    this.incisionExtent = saved.incisionExtent;
+    this.phase = saved.phase;
+    this.outcome = saved.outcome;
+    this.finalScore = null;
+    return r;
   }
 
   private use(tool: ToolId, target: TargetId, extent = 1): ActionResult {
@@ -610,7 +728,10 @@ export class Game {
       if (this.stepAt[i] !== null) continue;
       if (!this.stepCondition(i + 1)) continue;
       this.stepAt[i] = this.time;
-      const inOrder = this.stepAt.slice(0, i).every((x) => x !== null);
+      const n = i + 1;
+      const inOrder =
+        (PREREQ[n] ?? []).every((k) => this.stepAt[k - 1] !== null) &&
+        (BEFORE[n] ?? []).every((k) => this.stepAt[k - 1] === null || this.stepAt[k - 1] === this.time);
       this.stepInOrder[i] = inOrder;
       const s = this.c.steps[i]!;
       this.log('step', `${s.n}. ${s.lt}${inOrder ? '' : ' (ne eilės tvarka)'}`);
@@ -813,6 +934,7 @@ export class Game {
       damageIndicated: this.damageIndicated(),
       incisionExtent: this.incisionExtent,
       suctionAt: this.lastSuction,
+      busy: this.busy ? { label: this.busy.label, left: Math.max(0, this.busy.until - this.time), total: this.busy.total, tool: this.busy.tool } : null,
       arterial: this.f.knifeOut && !this.f.pringle && !this.f.sutured,
     };
   }

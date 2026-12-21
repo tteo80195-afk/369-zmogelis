@@ -30,7 +30,7 @@ export class LocalClient implements GameClient {
   private seq = 0;
   private readonly pending = new Map<number, (r: ActionResult) => void>();
 
-  constructor(seed: number) {
+  constructor(seed: number, speed = 1) {
     this.w = new Worker(new URL('../game/worker.ts', import.meta.url), { type: 'module' });
     this.w.onmessage = (ev: MessageEvent) => {
       const m = ev.data as { type: string; snap?: Snapshot; id?: number; result?: ActionResult };
@@ -40,7 +40,7 @@ export class LocalClient implements GameClient {
         this.pending.delete(m.id);
       }
     };
-    this.w.postMessage({ type: 'start', seed });
+    this.w.postMessage({ type: 'start', seed, speed });
   }
 
   send(action: Action): Promise<ActionResult> {

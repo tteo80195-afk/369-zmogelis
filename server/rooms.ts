@@ -10,6 +10,8 @@ import { Game, type Action, type ActionResult } from '../src/game/engine';
  */
 const C = liver as unknown as CaseData;
 const RECONNECT_S = 60;
+/** Laiko pagreitis tik testams (SPEED aplinkos kintamasis). */
+const SPEED = Math.max(1, Math.min(20, Number(process.env.SPEED ?? 1)));
 
 interface Player {
   name: string;
@@ -159,7 +161,7 @@ let tickNo = 0;
 export function startTicker(): NodeJS.Timeout {
   return setInterval(() => {
     const now = Date.now();
-    const dt = Math.min(0.5, (now - last) / 1000);
+    const dt = Math.min(0.5, (now - last) / 1000) * SPEED;
     last = now;
     tickNo++;
     for (const [codeId, r] of rooms) {

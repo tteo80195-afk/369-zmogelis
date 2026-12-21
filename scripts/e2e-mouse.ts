@@ -1,0 +1,67 @@
+/**
+ * Visa partija tik pele ir klaviatūra (kaip žmogus): mygtukai, instrumentų klavišai, paspaudimai ant struktūrų,
+ * pjūvis vedant skalpelį. Naudojimas: npx tsx scripts/e2e-mouse.ts [url] [aplankas]
+ */
+import { createRequire } from 'node:module';
+import { execSync } from 'node:child_process';
+import { correctPlay } from '../src/game/script';
+import { TOOL_BY_ID } from '../src/game/data';
+import type { Snapshot } from '../src/game/engine';
+
+const require = createRequire(import.meta.url);
+let pw: typeof import('playwright');
+try { pw = require('playwright'); } catch { pw = require(execSync('npm root -g').toString().trim() + '/playwright'); }
+const url = process.argv[2] ?? 'http://localhost:8080/';
+const out = process.argv[3] ?? 'shots';
+const browser = await pw.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const errors: string[] = [];
+page.on('pageerror', (e) => errors.push(String(e)));
+await page.goto(url + `?q=low&autores=0&speed=8${process.argv[4] ? `&seed=${process.argv[4]}` : ''}`);
+await page.waitForTimeout(1500);
+await page.click('#solo');
+await page.waitForTimeout(600);
+const waitIdle = async () => {
+  for (let k = 0; k < 600; k++) {
+    const b = await page.evaluate(() => { const s = (window as any).__game.snap(); return s && s.busy && s.phase !== 'ended'; });
+    if (!b) return;
+    await page.waitForTimeout(100);
+  }
+};
+const snap = () => page.evaluate(() => (window as any).__game.snap() as Snapshot);
+const s0 = await snap();
+const choice = s0.variant.id === 'duodenum' ? 'damage' : 'definitive';
+const acts = correctPlay(s0.variant.secondary, choice);
+const fails: string[] = [];
+let shot = 0;
+for (const a of acts) {
+  if (a.t === 'prep') await page.click(`button[data-act="prep:${a.id}"]`);
+  else if (a.t === 'begin') { await page.click('button[data-act="begin"]'); await page.waitForTimeout(1800); }
+  else if (a.t === 'decide') await page.click(`button[data-act="decide:${a.choice}"]`);
+  else if (a.t === 'pause' || a.t === 'count' || a.t === 'drain' || a.t === 'tempClose') await page.click(`button[data-act="${a.t}"]`);
+  else if (a.t === 'use') {
+    await page.keyboard.press(TOOL_BY_ID[a.tool].key);
+    if (a.tool === 'scalpel' && a.target === 'skin') {
+      const e = await page.evaluate(() => (window as any).__game.incisionEnds());
+      await page.mouse.move(e.a.x, e.a.y);
+      await page.mouse.down();
+      for (let k = 1; k <= 16; k++) { await page.mouse.move(e.a.x + ((e.b.x - e.a.x) * k) / 16, e.a.y + ((e.b.y - e.a.y) * k) / 16); await page.waitForTimeout(20); }
+      await page.mouse.up();
+      await page.waitForTimeout(1500);
+    } else {
+      const p = await page.evaluate((t) => (window as any).__game.markerOf(t), a.target);
+      if (!p) { fails.push(`${a.tool}@${a.target}: nėra vietos`); continue; }
+      await page.mouse.move(p.x, p.y);
+      await page.waitForTimeout(80);
+      await page.mouse.click(p.x, p.y);
+    }
+  }
+  await page.waitForTimeout(250);
+  await waitIdle();
+  if (a.t === 'use' && a.tool === 'needle' && a.target === 'liver' && shot++ === 0) await page.screenshot({ path: `${out}/9-pele.png` });
+}
+await page.waitForTimeout(1500);
+const end = await snap();
+console.log(JSON.stringify({ variant: end.variant.id, phase: end.phase, outcome: end.outcome, total: end.score?.total, stepsDone: end.stepsDone, deductions: end.score?.deductions.filter((d) => d.points > 0).map((d) => `${d.points.toFixed(1)} ${d.reason}`), fails, errors }, null, 1));
+await browser.close();
+process.exit(end.outcome?.survived && !errors.length ? 0 : 1);

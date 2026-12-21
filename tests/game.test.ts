@@ -15,6 +15,7 @@ function seedFor(variant: string): number {
 function play(g: Game, actions: Action[], gap = 4) {
   for (const a of actions) {
     g.apply(a);
+    while (g.busy && g.phase !== 'ended') g.tick(0.5);
     g.tick(gap);
   }
 }
@@ -147,5 +148,49 @@ describe('Pjūvis paruošta linija', () => {
     g.apply({ t: 'begin' });
     g.apply({ t: 'use', tool: 'scalpel', target: 'skin', extent: 1 });
     expect(g.score().deductions.some((x) => x.reason.includes('Per mažas pjūvis'))).toBe(false);
+  });
+});
+
+describe('Eilės tvarka: tik būtinos sąlygos', () => {
+  it('praleidus tik peilio įtvirtinimą prarandamas tik to žingsnio įnašas (~97 tšk.)', () => {
+    const g = new Game(C, seedFor('liver'));
+    play(g, correctPlay(null, 'definitive').filter((a) => !(a.t === 'prep' && a.id === 'fixKnife')));
+    const s = g.score();
+    expect(g.stepInOrder.every((x, i) => i === 0 || x)).toBe(true);
+    expect(s.total).toBeGreaterThan(96);
+    expect(s.total).toBeLessThan(98);
+  });
+  it('peilis ištrauktas prieš Pringle – tik 10 žingsnis ne eilės tvarka', () => {
+    const g = new Game(C, seedFor('liver'));
+    const acts = correctPlay(null, 'definitive');
+    const k = acts.findIndex((a) => a.t === 'use' && a.target === 'knife');
+    const knife = acts[k]!;
+    const reordered = [...acts.slice(0, k - 3), knife, ...acts.slice(k - 3, k), ...acts.slice(k + 1)];
+    play(g, reordered);
+    const bad = g.stepInOrder.map((x, i) => (x ? 0 : i + 1)).filter(Boolean);
+    expect(bad).toEqual([10]);
+  });
+});
+
+describe('Veiksmų trukmė', () => {
+  it('siuvimas trunka: kol siuvama, kito veiksmo atlikti negalima, kraujavimas sustoja tik pabaigoje', () => {
+    const g = new Game(C, seedFor('liver'));
+    const acts = correctPlay(null, 'definitive');
+    const k = acts.findIndex((a) => a.t === 'use' && a.tool === 'needle' && a.target === 'liver');
+    play(g, acts.slice(0, k));
+    const r = g.apply(acts[k]!);
+    expect(r.ok).toBe(true);
+    expect(g.f.sutured).toBe(false);
+    expect(g.apply({ t: 'use', tool: 'forceps', target: 'stomach' }).ok).toBe(false);
+    g.tick(10);
+    expect(g.f.sutured).toBe(false);
+    g.tick(20);
+    expect(g.f.sutured).toBe(true);
+  });
+  it('teisinga partija trunka bent 3 minutes operacijos laiko', () => {
+    const g = new Game(C, seedFor('liver'));
+    play(g, correctPlay(null, 'definitive'), 1);
+    expect(g.outcome?.survived).toBe(true);
+    expect(g.opTime).toBeGreaterThan(180);
   });
 });

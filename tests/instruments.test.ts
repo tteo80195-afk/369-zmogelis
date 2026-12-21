@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import liver from '../src/cases/liver-knife.json';
 import type { CaseData } from '../src/game/caseTypes';
 import { TOOLS, TARGETS } from '../src/game/data';
-import { Game } from '../src/game/engine';
+import { Game, type Action } from '../src/game/engine';
+
+/** Veiksmas ir laukimas, kol jis baigsis (veiksmai trunka). */
+function doIt(g: Game, a: Action) {
+  const r = g.apply(a);
+  while (g.busy && g.phase !== 'ended') g.tick(0.5);
+  return r;
+}
 import { correctPlay } from '../src/game/script';
 
 const C = liver as unknown as CaseData;
@@ -27,9 +34,9 @@ describe('Instrumentai (T6)', () => {
         // Paruošiame būseną, kurioje veiksmas prasmingas
         const pre = correctPlay(g.variant.secondary, 'definitive');
         const stopAt = pre.findIndex((a) => a.t === 'use' && a.tool === t.id && a.target === target);
-        for (const a of pre.slice(0, stopAt < 0 ? 24 : stopAt)) g.apply(a);
+        for (const a of pre.slice(0, stopAt < 0 ? 24 : stopAt)) doIt(g, a);
         const before = JSON.stringify(g.f);
-        const r = g.apply({ t: 'use', tool: t.id, target });
+        const r = doIt(g, { t: 'use', tool: t.id, target });
         if (r.ok && JSON.stringify(g.f) !== before) changed.add(t.id);
       }
     }
@@ -45,13 +52,14 @@ describe('Instrumentai (T6)', () => {
       const g = new Game(C, 3);
       const pre = correctPlay(g.variant.secondary, 'definitive');
       const knife = pre.findIndex((a) => a.t === 'use' && a.target === 'knife');
-      for (const a of pre.slice(0, knife)) g.apply(a);
-      g.apply({ t: 'use', tool: 'hands', target: 'knife' });
+      for (const a of pre.slice(0, knife)) doIt(g, a);
+      doIt(g, { t: 'use', tool: 'hands', target: 'knife' });
       g.f.handCompression = false;
       g.f.pringle = false;
       if (assist) g.apply({ t: 'assist', tool: 'suction' });
       g.tick(30);
       g.apply({ t: 'use', tool: 'needle', target: 'liver' });
+      while (g.busy) g.tick(0.5);
       return g.deductions.some((d) => d.reason.includes('Aklos'));
     };
     expect(blindish(false)).toBe(true);
