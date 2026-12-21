@@ -4,7 +4,7 @@ import spleenJson from './cases/spleen-trauma.json';
 import { GAME_NAME, VERSION } from './config';
 import type { CaseData } from './game/caseTypes';
 import { TARGET_BY_ID, TOOLS, TOOL_BY_ID, type TargetId, type ToolId } from './game/data';
-import { fmtTime, type Action, type PrepId, type Snapshot } from './game/engine';
+import { fmtTime, Game, type Action, type PrepId, type Snapshot } from './game/engine';
 import { CONSCIOUSNESS } from './sim/physiology';
 import { LocalClient, type GameClient, type OpponentView } from './net/client';
 import { DuelClient } from './net/duel';
@@ -13,7 +13,7 @@ import { OperatingScene } from './scene/OperatingScene';
 import { renderDebrief } from './ui/debrief';
 import { type MasterInfo, type MasterScore } from './game/master';
 import { WARNING } from './warning';
-import { practiceTick, recordCase, openProgram } from './program/ui';
+import { practiceTick, recordCase, openProgram, recordDrill } from './program/ui';
 import { Sound } from './ui/audio';
 import { EcgStrip } from './ui/ecg';
 import { DynamicResolution, QUALITY, type QualityLevel } from './perf/Quality';
@@ -177,7 +177,7 @@ function renderStart() {
     startDuel(name, null);
   });
   $('progBtn')?.addEventListener('click', () => {
-    openProgram();
+    openProgram({ anatomy: startAnatomyQuiz });
   });
   $('handBtn')?.addEventListener('click', () => {
     void import('./skill/exercise').then((m) => m.openExercise());
@@ -536,6 +536,91 @@ function refreshDuelVerdict() {
   if (!$('debrief').classList.contains('hidden')) showDebrief();
 }
 
+// ---------- Anatomija be užrašų (programos blokas, 5–8 sav.) ----------
+const QUIZ_IDS: TargetId[] = ['liver', 'gallbladder', 'stomach', 'duodenum', 'bowel', 'diaphragm', 'hepatoduodenal', 'falciform', 'kidney', 'bileduct'];
+const QUIZ_MS = 5000;
+let quiz: { items: TargetId[]; i: number; ok: number; t0: number; timer: number; log: { id: TargetId; got: TargetId | null; ms: number }[] } | null = null;
+
+function startAnatomyQuiz() {
+  // Atviras pilvas be partijos: vietinė partija tik vaizdui (pjūvis ir pilvaplėvė atverti)
+  const g = new Game(LIVER, 1);
+  const prepare: Action[] = [{ t: 'table', tool: 'set', on: true }, { t: 'begin' }, { t: 'use', tool: 'scalpel', target: 'skin' }, { t: 'use', tool: 'scissors', target: 'peritoneum' }, { t: 'use', tool: 'suction', target: 'abdomen' }];
+  for (const a of prepare) {
+    g.apply(a);
+    while (g.busy) g.tick(0.5);
+  }
+  client?.dispose();
+  client = null;
+  snap = null;
+  C = LIVER;
+  world.setCase('liver');
+  // Švarus laukas: be peilio ir be kraujavimo (tik anatomijai)
+  const s0 = g.snapshot();
+  s0.flags.knifeOut = true;
+  s0.vitals.bleedMlMin = 0;
+  s0.arterial = false;
+  world.applySnapshot(s0);
+  $('start').classList.add('hidden');
+  const items = [...QUIZ_IDS, ...QUIZ_IDS].map((x) => ({ x, r: Math.random() })).sort((a, b) => a.r - b.r).map((o) => o.x);
+  let panel = document.getElementById('quiz');
+  if (!panel) {
+    panel = document.createElement('div');
+    panel.id = 'quiz';
+    panel.className = 'panel';
+    document.body.appendChild(panel);
+  }
+  panel.classList.remove('hidden');
+  quiz = { items, i: 0, ok: 0, t0: performance.now(), timer: 0, log: [] };
+  quiz.timer = window.setInterval(() => {
+    if (!quiz) return;
+    const left = QUIZ_MS - (performance.now() - quiz.t0);
+    const bar = document.querySelector<HTMLElement>('#quiz i');
+    if (bar) bar.style.width = `${Math.max(0, (left / QUIZ_MS) * 100)}%`;
+    if (left <= 0) quizAnswer(null);
+  }, 100);
+  showQuizItem();
+}
+
+function showQuizItem() {
+  if (!quiz) return;
+  const id = quiz.items[quiz.i]!;
+  $('quiz').innerHTML = `<div class="small">Anatomija be užrašų · ${quiz.i + 1} / ${quiz.items.length} · teisingai ${quiz.ok}</div><div class="q">Spustelėkite: <b>${TARGET_BY_ID[id].lt}</b> <span class="dim">(${TARGET_BY_ID[id].la})</span></div><div class="bar"><i></i></div>`;
+  quiz.t0 = performance.now();
+}
+
+function quizAnswer(got: TargetId | null) {
+  if (!quiz) return;
+  const want = quiz.items[quiz.i]!;
+  const ms = performance.now() - quiz.t0;
+  const right = got === want && ms <= QUIZ_MS;
+  if (right) quiz.ok++;
+  quiz.log.push({ id: want, got, ms });
+  toast(right ? '✓' : `✗ ${got ? `Tai: ${TARGET_BY_ID[got].lt}` : 'Laikas baigėsi'}`, !right);
+  quiz.i++;
+  if (quiz.i < quiz.items.length) return showQuizItem();
+  window.clearInterval(quiz.timer);
+  const pct = quiz.ok / quiz.items.length;
+  const passed = pct >= 0.95;
+  recordDrill('b2', passed);
+  (window as unknown as Record<string, unknown>).__quizLast = { ok: quiz.ok, n: quiz.items.length, passed };
+  const missed = quiz.log.filter((l) => l.got !== l.id || l.ms > QUIZ_MS).map((l) => TARGET_BY_ID[l.id].lt);
+  quiz = null;
+  $('quiz').classList.add('hidden');
+  const d = $('debrief');
+  d.innerHTML = `<div class="debrief-card" style="max-width:560px"><h2>${passed ? 'Išlaikyta' : 'Neišlaikyta'}: ${Math.round(pct * 100)} %</h2><p class="small">Reikia 95 % per 5 s kiekvienai struktūrai.${missed.length ? ` Klaidos: ${[...new Set(missed)].join(', ')}.` : ''}</p><p class="small dim">Anatominių variantų (pvz., neįprastos kepenų arterijos) vaizde dar nėra.</p><div class="buttons"><button id="quizAgain">Dar kartą</button> <button id="quizBack" class="primary">Į pradžią</button></div></div>`;
+  d.classList.remove('hidden');
+  $('quizAgain').addEventListener('click', () => {
+    d.classList.add('hidden');
+    startAnatomyQuiz();
+  });
+  $('quizBack').addEventListener('click', () => {
+    d.classList.add('hidden');
+    world.applySnapshot(null);
+    $('start').classList.remove('hidden');
+    renderStart();
+  });
+}
+
 // ---------- Pelė ----------
 const ndc = new THREE.Vector2();
 renderer.domElement.addEventListener('wheel', (e) => {
@@ -562,7 +647,7 @@ function processHover() {
   const tip = $('tip');
   if (id) {
     const T = TARGET_BY_ID[id];
-    tip.innerHTML = masterMode ? `<span class="dim">${TOOL_BY_ID[tool].lt}</span>` : `<b>${T.lt}</b><br>${T.en} · <i>${T.la}</i><br><span class="dim">${TOOL_BY_ID[tool].lt}</span>`;
+    tip.innerHTML = masterMode || quiz ? `<span class="dim">${TOOL_BY_ID[tool].lt}</span>` : `<b>${T.lt}</b><br>${T.en} · <i>${T.la}</i><br><span class="dim">${TOOL_BY_ID[tool].lt}</span>`;
     tip.style.left = `${e.x + 14}px`;
     tip.style.top = `${e.y + 14}px`;
     tip.style.display = 'block';
@@ -610,8 +695,12 @@ renderer.domElement.addEventListener('click', (e) => {
     suppressClick = false;
     return;
   }
-  if (!snap || snap.phase === 'ended') return;
   ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  if (quiz) {
+    quizAnswer(world.pick(ndc));
+    return;
+  }
+  if (!snap || snap.phase === 'ended') return;
   let id = world.pick(ndc);
   // Skėtiklis statomas į žaizdą, siurbtukas siurbia ertmę: bet kuri vieta pilve tinka
   if (id && TARGET_BY_ID[id].inside && (tool === 'retractor' || (tool === 'suction' && id !== 'liver'))) id = 'abdomen';
@@ -628,6 +717,7 @@ window.addEventListener('resize', () => {
 (window as unknown as Record<string, unknown>).__perf = stats;
 (window as unknown as Record<string, unknown>).__world = world;
 (window as unknown as Record<string, unknown>).__quality = () => ({ quality, pixelRatio: dynRes.current(), info: { ...renderer.info.memory } });
+(window as unknown as Record<string, unknown>).__quiz = () => (quiz ? { want: quiz.items[quiz.i], i: quiz.i, n: quiz.items.length } : null);
 (window as unknown as Record<string, unknown>).__game = {
   act: (a: Action) => client?.send(a),
   snap: () => snap,

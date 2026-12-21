@@ -103,6 +103,7 @@ Komandos veiksmai (kraujo perpylimas, sprendimas, skaičiavimas, drenas, laikina
 | `npm run test:duel-browser` | Dvikova dviejuose naršyklės languose |
 | `npx tsx scripts/e2e-hand.ts` | Rankos pratimas (siūlė) naršyklėje: lygus judesys > 9, drebantis < 6 |
 | `npx tsx scripts/e2e-master.ts [url] [sėkla]` | Meistro lygis naršyklėje: be patarimų ir kraujavimo skaičiaus, sprendimas priėmimo skyriuje, komplikacijos, klausimai „kodėl“ |
+| `npx tsx scripts/e2e-program.ts` | Programos blokai naršyklėje: „Krizės“ 5 iš 5 ir „Anatomija be užrašų“ (20 spustelėjimų 3D scenoje) |
 | `npx tsx scripts/e2e-firstaid.ts` | Visos vaikų ir suaugusiųjų situacijos naršyklėje (vaikams – planšetė ir lietimas), vaikų versija be 3D |
 | `npx tsx scripts/perf.ts` | Greitis trims kokybės lygiams ir 10 partijų iš eilės |
 
@@ -115,7 +116,7 @@ Testų pagreitinimas: `?speed=8` (naršyklėje, tik operacijos metu) ir `SPEED=8
 - Instrumentai, rankos, operacinė – paprastos formos (žr. ASSETS.md). Pilvo sienos raumuo – tik žaizdos krašte.
 - Meistro lygis (T20): komplikacijų vaizdas paprastas (geltona tulžies dėmė prie kepenų žaizdos, pulsuojantis kraujo taškas ties pjautuviniu raiščiu). Žurnale vis dar matyti veiksmų rezultatai su struktūrų pavadinimais. Pringle riba traumai ir kiti skaičiai – `needs_review`.
 - Rankos įvertis: taškai perskaičiuojami vienodais tarpais (drebėjimas ir jėga – kas 40 ms), per retas įrašas (> 60 ms) neįskaitomas; siūlo traukimas vertinamas vidutiniu greičiu. Lygaus ir drebančio judesio balas greitame ir lėtame kompiuteryje skiriasi ≤ 0,5, vidutinio drebėjimo – iki 1,0.
-- 26 savaičių programa (T21): blokai „Anatomija be užrašų“ ir „Krizės“ dar nesukurti (pažymėti); siūlės bloke vertinamas rankos įvertis, ne „50 siūlių be plyšimo“.
+- 26 savaičių programa (T21): visi 6 blokai turi pratimus. „Anatomija be užrašų“ – 20 spustelėjimų 3D scenoje (atvertas pilvas, be pavadinimų), po 5 s kiekvienam; anatominių variantų vaizde dar nėra. „Krizės“ – 5 pacientai, galutinis sutvarkymas ar žalos kontrolė (ribos – žaidimo parametrai). Siūlės bloke vertinamas rankos įvertis, ne „50 siūlių be plyšimo“.
 - T22: blužnies meistro atvejis veikia (meistro lygyje atvejis parenkamas atsitiktinai: kepenys arba blužnis; testams `&case=spleen`). Raiščiai ir trumposios kraujagyslės – paprastos formos; blužnis iškeliama į žaizdą tik atpalaidavus raiščius. Kiti meistro atvejai (kepenų vena, tulžies latakas, dvylikapirštė ir kasa, tuščioji vena, šlaunies arterija, krūtinė, epidurinė hematoma) dar nepradėti.
 - Pirmosios pagalbos versijos: paveikslai – paprasti SVG; vaikų versijos garsas – naršyklės balsas (lietuviško balso kokybė priklauso nuo sistemos).
 - `paleisti.bat` išbandyta tik logiškai (Windows kompiuterio nebuvo).

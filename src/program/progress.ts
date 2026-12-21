@@ -98,10 +98,10 @@ export interface Block {
 
 export const BLOCKS: Block[] = [
   { id: 'b1', weeks: [1, 4], title: 'Mazgai, siūlės, instrumentai', pass: 'Siūlės pratimas: 20 iš eilės ≥ 9,0 (prasčiausias)', available: true },
-  { id: 'b2', weeks: [5, 8], title: 'Anatomija be užrašų ir jos variantai', pass: '95 % struktūrų atpažinta per 5 s', available: false },
+  { id: 'b2', weeks: [5, 8], title: 'Anatomija be užrašų ir jos variantai', pass: '95 % struktūrų atpažinta per 5 s', available: true },
   { id: 'b3', weeks: [9, 12], title: 'Kraujavimo stabdymas', pass: 'Kepenų atvejis: netektis iki 300 ml', available: true },
   { id: 'b4', weeks: [13, 16], title: 'Kepenys, blužnis, žarna', pass: '3 atvejai, bent 85 taškai', available: true },
-  { id: 'b5', weeks: [17, 20], title: 'Krizės: šaltis, rūgštėjimas, kreša blogai', pass: 'Teisingai pasirinkta žalos kontrolė 5 iš 5', available: false },
+  { id: 'b5', weeks: [17, 20], title: 'Krizės: šaltis, rūgštėjimas, kreša blogai', pass: 'Teisingai pasirinkta žalos kontrolė 5 iš 5', available: true },
   { id: 'b6', weeks: [21, 24], title: 'Reti variantai ir komplikacijos', pass: '4 atvejai, bent 88 taškai', available: true },
 ];
 

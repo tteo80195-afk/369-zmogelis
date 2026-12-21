@@ -1,3 +1,4 @@
+import { crisisSet } from './crisis';
 import { addPractice, BLOCKS, blockDone, countedDays, emptyProgress, exportProgress, fullWeeks, importProgress, localDate, MIN_PRACTICE_MS, rankStatus, recordAttempt, type Progress, type Session } from './progress';
 
 /** Programos būsena naršyklėje (localStorage) ir praktikos laiko skaičiavimas. */
@@ -79,7 +80,57 @@ export function recordCase(caseId: string, score: number, critical: boolean, opL
   flush();
 }
 
-export function openProgram() {
+/** Bloko pratimas (anatomija, krizės): bandymas įrašomas, nesėkmė nutraukia seriją. */
+export function recordDrill(blockId: 'b2' | 'b5', passed: boolean) {
+  pendingEx++;
+  save(recordAttempt(load(), blockId, localDate(nowMs()), passed));
+  flush();
+}
+
+/** „Krizės“: penki pacientai, sprendimas – galutinis sutvarkymas ar žalos kontrolė. */
+export function openCrisis(onClose?: () => void) {
+  const cases = crisisSet(Math.floor(Math.random() * 1e9));
+  let i = 0, ok = 0;
+  const box = document.createElement('div');
+  box.className = 'overlay';
+  box.id = 'crisis';
+  const show = () => {
+    const c = cases[i]!;
+    box.innerHTML = `<div class="debrief-card" style="max-width:640px">
+      <h2>Krizės: ${i + 1} / ${cases.length}</h2>
+      <p class="small">Operacijos vidurys, kraujavimas laikinai sustabdytas. Ką darote toliau?</p>
+      <table><tr><td>Temperatūra</td><td><b>${c.temp.toFixed(1)} °C</b></td></tr><tr><td>pH</td><td><b>${c.ph.toFixed(2)}</b></td></tr><tr><td>Krešėjimo rodiklis</td><td><b>${c.coag.toFixed(1)}</b></td></tr><tr><td>Žarnų turinys pilve</td><td><b>${c.contamination ? 'yra' : 'nėra'}</b></td></tr></table>
+      <div class="buttons"><button id="crDef">Galutinis sutvarkymas</button><button id="crDmg">Žalos kontrolė</button></div><div id="crWhy"></div></div>`;
+    const answer = (damage: boolean) => {
+      const right = damage === c.damage;
+      if (right) ok++;
+      box.querySelectorAll('button').forEach((b) => ((b as HTMLButtonElement).disabled = true));
+      box.querySelector('#crWhy')!.innerHTML = `<p class="${right ? '' : 'warn'}">${right ? '✓ Teisingai.' : '✗ Neteisingai.'} ${c.why}</p><button id="crNext" class="primary">${i + 1 < cases.length ? 'Toliau' : 'Rezultatas'}</button>`;
+      box.querySelector('#crNext')!.addEventListener('click', () => {
+        i++;
+        if (i < cases.length) show();
+        else finish();
+      });
+    };
+    box.querySelector('#crDef')!.addEventListener('click', () => answer(false));
+    box.querySelector('#crDmg')!.addEventListener('click', () => answer(true));
+  };
+  const finish = () => {
+    const passed = ok === cases.length;
+    recordDrill('b5', passed);
+    box.innerHTML = `<div class="debrief-card" style="max-width:520px"><h2>${passed ? 'Išlaikyta' : 'Neišlaikyta'}: ${ok} / ${cases.length}</h2><p class="small">Reikia 5 iš 5. Ribos – žaidimo parametrai (needs_review).</p><div class="buttons"><button id="crClose" class="primary">Uždaryti</button></div></div>`;
+    (window as unknown as Record<string, unknown>).__crisisLast = { ok, passed };
+    box.querySelector('#crClose')!.addEventListener('click', () => {
+      box.remove();
+      onClose?.();
+    });
+  };
+  (window as unknown as Record<string, unknown>).__crisisCases = cases;
+  document.body.appendChild(box);
+  show();
+}
+
+export function openProgram(handlers: { anatomy?: () => void } = {}) {
   flush();
   const p = load();
   const st = rankStatus(p);
@@ -92,7 +143,7 @@ export function openProgram() {
     <p class="small">Lygiai kyla tik pasiekus ribą, ne už laiką. Diena įskaitoma tik su bent ${MIN_PRACTICE_MS / 60000} min. praktikos; savaitė – su bent 4 skirtingomis dienomis. Laiko negalima nusipirkti ar pagreitinti.</p>
     <div class="weeks">${Array.from({ length: 26 }, (_, i) => `<span class="wk ${weeks.has(i + 1) ? 'ok' : ''}" title="${i + 1} savaitė">${i + 1}</span>`).join('')}</div>
     <p class="small">Įskaitytų dienų: ${days.length} · pilnų savaičių: ${weeks.size} / 26 · pradžia: ${p.startedOn ?? '–'}</p>
-    <table>${BLOCKS.map((b) => `<tr><td>${b.weeks[0]}–${b.weeks[1]} sav.</td><td><b>${b.title}</b><br><span class="dim small">${b.pass}</span></td><td>${!b.available ? '<span class="review">dar nesukurta</span>' : blockDone(p, b.id) ? '✓ išlaikyta 2 kartus' : `${new Set(p.passes[b.id] ?? []).size} / 2 iš eilės`}</td></tr>`).join('')}</table>
+    <table>${BLOCKS.map((b) => `<tr><td>${b.weeks[0]}–${b.weeks[1]} sav.</td><td><b>${b.title}</b><br><span class="dim small">${b.pass}</span></td><td>${!b.available ? '<span class="review">dar nesukurta</span>' : blockDone(p, b.id) ? '✓ išlaikyta 2 kartus' : `${new Set(p.passes[b.id] ?? []).size} / 2 iš eilės`}${(b.id === 'b2' && handlers.anatomy) || b.id === 'b5' ? ` <button class="small" data-drill="${b.id}">Pradėti</button>` : ''}</td></tr>`).join('')}</table>
     <h3>Rangas „Chirurgas“</h3>
     <ul class="small">
       <li>${st.handOk ? '✓' : '✗'} Rankos įvertis ≥ 9,0 paskutiniuose 20 (prasčiausias): ${st.hand === null ? `dar ${20 - Math.min(20, p.handScores.length)} pratimų` : st.hand.toFixed(2)}</li>
@@ -108,6 +159,11 @@ export function openProgram() {
   </div>`;
   document.body.appendChild(box);
   box.querySelector('#pgClose')!.addEventListener('click', () => box.remove());
+  box.querySelectorAll<HTMLButtonElement>('button[data-drill]').forEach((btn) => btn.addEventListener('click', () => {
+    box.remove();
+    if (btn.dataset.drill === 'b5') openCrisis(() => openProgram(handlers));
+    else handlers.anatomy?.();
+  }));
   box.querySelector('#pgExport')!.addEventListener('click', () => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([exportProgress(load())], { type: 'application/json' }));
