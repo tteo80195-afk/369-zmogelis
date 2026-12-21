@@ -67,7 +67,7 @@ function distToSeg(px: number, py: number, ax: number, ay: number, bx: number, b
 /** Vienodas laiko žingsnis (ms): įvertis neturi priklausyti nuo kompiuterio greičio. */
 export const RESAMPLE_MS = 16;
 /** Jei įvykiai ateina rečiau (mediana), įrašas per retas vertinti. */
-export const MAX_MEDIAN_DT = 40;
+export const MAX_MEDIAN_DT = 60;
 /** Drebėjimo matavimo žingsnis (ms). */
 export const TREMOR_MS = 40;
 
@@ -153,23 +153,28 @@ export function scoreHand(raw: Sample[], ex: Exercise, device: Device): HandScor
 
   const fq = resample(raw, 40);
   // Jėga ir taupumas skaičiuojami tame pačiame vienodų tarpų kelyje (fq)
-  // Jėga: siūlo traukimai – judesio atkarpos be „down“ po kiekvieno išdūrio; didžiausias greitis tarp pullMin ir pullMax
+  // Jėga: siūlo traukimai – judesio atkarpos be „down“ po kiekvieno išdūrio. Vertinamas vidutinis traukimo greitis
+  // (atstumas / judėjimo laikas) vienodų tarpų kelyje, ne smailė: smailė priklauso nuo to, kaip dažnai ateina įvykiai.
   let pulls = 0, pullsOk = 0;
   let i = 0;
   while (i < fq.length) {
     if (i > 0 && fq[i - 1]!.down && !fq[i]!.down) {
-      let k = i, dist = 0, peak = 0;
+      let k = i, dist = 0, moveMs = 0;
       while (k + 1 < fq.length && !fq[k + 1]!.down && dist < ex.pullMm) {
         const a = fq[k]!, b = fq[k + 1]!;
         const d = Math.hypot(b.x - a.x, b.y - a.y);
-        dist += d;
         const dt = Math.max(1, b.t - a.t);
-        peak = Math.max(peak, (d / dt) * 1000);
+        // Stovėjimas prieš traukimą neįskaitomas (greitis < 2 mm/s)
+        if ((d / dt) * 1000 >= 2) {
+          dist += d;
+          moveMs += dt;
+        }
         k++;
       }
       if (dist >= ex.pullMm * 0.8) {
         pulls++;
-        if (peak >= C.pullMin && peak <= C.pullMax) pullsOk++;
+        const avg = moveMs ? (dist / moveMs) * 1000 : 0;
+        if (avg >= C.pullMin && avg <= C.pullMax) pullsOk++;
       }
       i = k + 1;
     } else i++;

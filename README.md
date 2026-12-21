@@ -110,7 +110,7 @@ Testų pagreitinimas: `?speed=8` (naršyklėje, tik operacijos metu) ir `SPEED=8
 - Minkštų audinių deformacija (T3) ir laisvas pjovimas neįgyvendinti: pjūvis tik paruošta linija.
 - Instrumentai, rankos, operacinė – paprastos formos (žr. ASSETS.md). Pilvo sienos raumuo – tik žaizdos krašte.
 - Meistro lygis (T20): komplikacijų vaizdas paprastas (geltona tulžies dėmė prie kepenų žaizdos, pulsuojantis kraujo taškas ties pjautuviniu raiščiu). Žurnale vis dar matyti veiksmų rezultatai su struktūrų pavadinimais. Pringle riba traumai ir kiti skaičiai – `needs_review`.
-- Rankos įvertis: taškai perskaičiuojami vienodais tarpais (drebėjimas ir jėga – kas 40 ms), per retas įrašas (> 40 ms) neįskaitomas. Lygaus ir drebančio judesio balas greitame ir lėtame kompiuteryje skiriasi ≤ 0,5, vidutinio drebėjimo – iki 1,0.
+- Rankos įvertis: taškai perskaičiuojami vienodais tarpais (drebėjimas ir jėga – kas 40 ms), per retas įrašas (> 60 ms) neįskaitomas; siūlo traukimas vertinamas vidutiniu greičiu. Lygaus ir drebančio judesio balas greitame ir lėtame kompiuteryje skiriasi ≤ 0,5, vidutinio drebėjimo – iki 1,0.
 - 26 savaičių programa (T21): blokai „Anatomija be užrašų“ ir „Krizės“ dar nesukurti (pažymėti); siūlės bloke vertinamas rankos įvertis, ne „50 siūlių be plyšimo“.
 - T22 (kiti meistro atvejai): blužnies atvejo žingsnių lentelė su šaltiniais (WSES 2017, Vanderbilt, JOMI 299.9) – projekto žurnale; kodo dar nėra (reikia blužnies 3D modelio, raiščių ir vartų taikinių).
 - Pirmosios pagalbos versijos: paveikslai – paprasti SVG; vaikų versijos garsas – naršyklės balsas (lietuviško balso kokybė priklauso nuo sistemos).

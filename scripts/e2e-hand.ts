@@ -7,11 +7,18 @@ try { pw = require('playwright'); } catch { pw = require(execSync('npm root -g')
 const url = process.argv[2] ?? 'http://localhost:8080/';
 const browser = await pw.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+// Lėtas kompiuteris: procesorius sulėtinamas (antras argumentas – kiek kartų)
+const throttle = Number(process.argv[3] ?? '1');
 await page.goto(`${url}?mode=chirurgams`);
 await page.waitForTimeout(1500);
 await page.click('#handBtn');
 await page.waitForSelector('#exc');
 const res: Record<string, unknown> = {};
+// Sulėtinama tik atidarius pratimą (kad lėtas 3D įkėlimas neužtruktų)
+if (throttle > 1) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle });
+}
 for (const [name, noise] of [['lygus', 0], ['drebantis', 1.4]] as const) {
   await page.click('#exAgain');
   const r = await page.locator('#exc').boundingBox();

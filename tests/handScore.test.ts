@@ -81,3 +81,25 @@ describe('Rankos įvertis nepriklauso nuo kompiuterio greičio (5:05)', () => {
     expect(r.error).toBeTruthy();
   });
 });
+
+describe('Siūlo traukimas lėtame kompiuteryje (6:00)', () => {
+  const ex = sutureExercise();
+  /** Lėtas kompiuteris: įvykiai sulipdomi (kas ~45 ms paskutinė padėtis), bet visi paspaudimai išlieka. */
+  const coalesce = (rec: Sample[], ms: number) => {
+    const out: Sample[] = [];
+    for (const s of rec) {
+      const last = out[out.length - 1];
+      if (!last || s.down !== last.down || s.t - last.t >= ms) out.push(s);
+    }
+    return out;
+  };
+  it('lygus judesys: visi 4 traukimai įskaitomi ir greitame, ir lėtame kompiuteryje', () => {
+    const rec = record({ noise: 0.02, offset: 0, pullSpeed: 50, hold: true, continuous: true, stepMm: 0.2 });
+    const fast = scoreHand(rec, ex, 'mouse');
+    const slow = scoreHand(coalesce(rec, 55), ex, 'mouse');
+    expect(fast.details.pullsOk).toBe(4);
+    expect(slow.details.pullsOk).toBe(4);
+    expect(Math.abs(fast.score - slow.score)).toBeLessThanOrEqual(0.5);
+    expect(slow.score).toBeGreaterThan(9);
+  });
+});
