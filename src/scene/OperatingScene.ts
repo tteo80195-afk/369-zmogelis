@@ -47,6 +47,17 @@ export class OperatingScene {
   private readonly incisionBand: THREE.Mesh;
   private readonly cutLine: THREE.Mesh;
   private woundOpen = 0;
+  // Kraujo dalelės (iš anksto sukurtos, ne žaidimo cikle)
+  private readonly drops: THREE.InstancedMesh;
+  private readonly dropPos = new Float32Array(240 * 3);
+  private readonly dropVel = new Float32Array(240 * 3);
+  private readonly dropLife = new Float32Array(240);
+  private dropNext = 0;
+  private emitAcc = 0;
+  private poolMl = 0;
+  private lastSuctionSeen = -1;
+  private readonly tmpM = new THREE.Matrix4();
+  private readonly tmpC = new THREE.Color();
   private incisionExtent = 1;
   private torsoMat!: THREE.MeshPhysicalMaterial;
   private readonly windowPlanes = [
@@ -197,7 +208,7 @@ export class OperatingScene {
     liver.position.set(-0.06, 1.02, -0.36);
     this.cavityTarget(liver, 'liver');
 
-    this.falciformMesh = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.05, 0.12), tissue(TISSUE.ligament));
+    this.falciformMesh = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.03, 0.1), tissue(TISSUE.ligament));
     this.falciformMesh.position.set(0.02, 1.05, -0.38);
     this.cavityTarget(this.falciformMesh, 'falciform');
 
@@ -244,7 +255,7 @@ export class OperatingScene {
     for (const [id, x, z] of quadPos) {
       const zone = new THREE.Mesh(
         new THREE.CircleGeometry(0.035, 20),
-        new THREE.MeshBasicMaterial({ color: 0x7fd3ff, transparent: true, opacity: 0.22, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ color: 0x7fd3ff, transparent: true, opacity: 0.1, depthWrite: false }),
       );
       zone.rotation.x = -Math.PI / 2;
       zone.position.set(x, 1.055, z);
@@ -268,11 +279,25 @@ export class OperatingScene {
     // Kraujas
     this.bloodMat = new THREE.MeshPhysicalMaterial({ color: 0x3a0000, roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.85 });
     this.bloodPool = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.002, 0.5), this.bloodMat);
-    this.bloodPool.position.set(0, 0.96, -0.22);
+    this.bloodPool.position.set(0, 0.94, -0.22);
     this.cavity.add(this.bloodPool);
-    this.bleedSpot = new THREE.Mesh(new THREE.SphereGeometry(0.018, 12, 8), new THREE.MeshStandardMaterial({ color: 0xa00000, emissive: 0x400000, roughness: 0.1 }));
+    this.bleedSpot = new THREE.Mesh(new THREE.SphereGeometry(0.007, 12, 8), new THREE.MeshStandardMaterial({ color: 0xa00000, emissive: 0x400000, roughness: 0.1 }));
     this.bleedSpot.position.set(-0.1, 1.05, -0.38);
     this.cavity.add(this.bleedSpot);
+
+    // Kraujo lašai
+    this.drops = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.0035, 6, 4),
+      new THREE.MeshPhysicalMaterial({ roughness: 0.05, clearcoat: 1 }),
+      240,
+    );
+    this.drops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.drops.frustumCulled = false;
+    for (let i = 0; i < 240; i++) {
+      this.drops.setMatrixAt(i, this.tmpM.makeScale(0, 0, 0));
+      this.drops.setColorAt(i, this.tmpC.set(0x6a0000));
+    }
+    this.cavity.add(this.drops);
 
     // Peilis dešinėje pašonėje
     this.knife = new THREE.Group();
@@ -574,6 +599,67 @@ export class OperatingScene {
     this.cutLine.position.z = (a + b) / 2;
   }
 
+  /**
+   * Kraujas: lašai iš žaizdos (arterinis šviesesnis ir pulsuoja pagal pulsą, veninis tamsesnis ir teka tolygiai),
+   * kraujo lygis ertmėje kyla nuo kraujavimo ir krenta išsiurbus.
+   */
+  private updateBlood(dt: number, s: Snapshot | null, bleed: number): void {
+    const open = !!s?.flags.peritoneumOpen;
+    const knifeOut = !!s?.flags.knifeOut;
+    const hr = s?.vitals.hr ?? 80;
+    const arterial = !!s?.arterial;
+    const beat = Math.max(0, Math.sin(this.t * Math.PI * 2 * (hr / 60)));
+    // Lygis ertmėje
+    if (s && s.suctionAt !== this.lastSuctionSeen) {
+      if (this.lastSuctionSeen >= 0 || s.suctionAt > 0) this.poolMl = Math.min(this.poolMl, 40);
+      this.lastSuctionSeen = s.suctionAt;
+    }
+    if (s?.flags.assistant === 'suction') this.poolMl = Math.max(0, this.poolMl - 400 * dt);
+    if (open && s?.phase === 'op') this.poolMl = Math.min(1500, this.poolMl + (bleed / 60) * dt * 3);
+    if (open && !s?.flags.suctioned) this.poolMl = Math.max(this.poolMl, 1200);
+    const level = Math.min(1, this.poolMl / 1200);
+    this.bloodPool.scale.y = 1 + level * 30;
+    this.bloodPool.position.y = 0.94 + level * 0.06;
+    this.bloodMat.opacity = this.gentle ? 0.45 : 0.6 + level * 0.3;
+    // Taškas žaizdoje
+    this.bleedSpot.visible = open && knifeOut && bleed > 15;
+    this.bleedSpot.scale.set(1.6, 0.5, 1.2).multiplyScalar(Math.min(1.8, 0.7 + bleed / 400) * (1 + (arterial ? 0.35 * beat : 0)));
+    (this.bleedSpot.material as THREE.MeshStandardMaterial).color.setHex(arterial ? 0xb81010 : 0x5a0606);
+    // Lašai
+    const rate = open && knifeOut ? Math.min(160, bleed * (this.gentle ? 0.15 : 0.45)) * (arterial ? 0.3 + 1.4 * beat : 1) : 0;
+    this.emitAcc += rate * dt;
+    const origin = this.bleedSpot.position;
+    while (this.emitAcc >= 1) {
+      this.emitAcc -= 1;
+      const i = this.dropNext;
+      this.dropNext = (this.dropNext + 1) % 240;
+      const spd = arterial ? 0.25 + 0.2 * beat : 0.04;
+      this.dropPos.set([origin.x, origin.y + 0.005, origin.z], i * 3);
+      this.dropVel.set([(Math.random() - 0.3) * spd * 0.6, spd * (0.6 + Math.random() * 0.6), (Math.random() - 0.5) * spd * 0.6], i * 3);
+      this.dropLife[i] = 1;
+      this.drops.setColorAt(i, this.tmpC.set(arterial ? 0xc01818 : 0x4a0404));
+    }
+    let any = false;
+    for (let i = 0; i < 240; i++) {
+      if (this.dropLife[i]! <= 0) continue;
+      any = true;
+      this.dropLife[i]! -= dt * 1.2;
+      this.dropVel[i * 3 + 1]! -= 9.8 * dt * 0.35;
+      this.dropPos[i * 3]! += this.dropVel[i * 3]! * dt;
+      this.dropPos[i * 3 + 1]! += this.dropVel[i * 3 + 1]! * dt;
+      this.dropPos[i * 3 + 2]! += this.dropVel[i * 3 + 2]! * dt;
+      const floor = this.bloodPool.position.y;
+      if (this.dropPos[i * 3 + 1]! < floor) this.dropLife[i] = 0;
+      const sc = this.dropLife[i]! > 0 ? 0.6 + this.dropLife[i]! * 0.6 : 0;
+      this.tmpM.makeScale(sc, sc * 1.4, sc).setPosition(this.dropPos[i * 3]!, this.dropPos[i * 3 + 1]!, this.dropPos[i * 3 + 2]!);
+      this.drops.setMatrixAt(i, this.tmpM);
+    }
+    if (any || rate > 0) {
+      this.drops.instanceMatrix.needsUpdate = true;
+      if (this.drops.instanceColor) this.drops.instanceColor.needsUpdate = true;
+    }
+  }
+
   /** Taikinio centro vieta ekrane (testams): NDC koordinatės. */
   ndcOf(id: TargetId): { x: number; y: number } | null {
     const objs = (this.byId.get(id) ?? []).filter((o) => isVisible(o));
@@ -690,19 +776,7 @@ export class OperatingScene {
     const bleed = s?.vitals.bleedMlMin ?? 0;
     const suctionAgo = s ? s.time : 0;
     void suctionAgo;
-    // Kraujo lygis ertmėje: kyla nuo kraujavimo, krenta išsiurbus
-    const level = Math.min(1, bleed / 300);
-    const target = s?.flags.suctioned ? 0.2 + level * 0.8 : 1;
-    const cur = this.bloodPool.scale.y;
-    this.bloodPool.scale.y = cur + (target * 18 - cur) * Math.min(1, dt * 0.5);
-    this.bloodPool.position.y = 0.955 + this.bloodPool.scale.y * 0.001;
-    this.bloodMat.opacity = this.gentle ? 0.5 : 0.85;
-    // Pulsuojantis kraujavimo taškas (arterinis šviesesnis)
-    const knifeOut = !!s?.flags.knifeOut;
-    this.bleedSpot.visible = knifeOut && bleed > 15;
-    const hr = s?.vitals.hr ?? 80;
-    const pulse = 1 + 0.35 * Math.max(0, Math.sin(this.t * Math.PI * 2 * (hr / 60)));
-    this.bleedSpot.scale.setScalar(Math.min(2.2, 0.6 + bleed / 200) * pulse);
+    this.updateBlood(dt, s, bleed);
     // Paryškinimas
     const k = 0.5 + 0.5 * Math.sin(this.t * 6);
     for (const m of this.highlighted) {

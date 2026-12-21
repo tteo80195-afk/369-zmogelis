@@ -127,6 +127,10 @@ export interface Snapshot {
   score: ScoreResult | null;
   damageIndicated: boolean;
   incisionExtent: number;
+  /** Paskutinio siurbimo laikas (s). */
+  suctionAt: number;
+  /** Ar kraujavimas arterinis (pulsuojantis): ištrauktas peilis, neužspaustas Pringle ir nesusiūta. */
+  arterial: boolean;
 }
 
 const STEP_W = 40 / 15;
@@ -808,6 +812,8 @@ export class Game {
       score: this.phase === 'ended' ? this.score() : null,
       damageIndicated: this.damageIndicated(),
       incisionExtent: this.incisionExtent,
+      suctionAt: this.lastSuction,
+      arterial: this.f.knifeOut && !this.f.pringle && !this.f.sutured,
     };
   }
 }
