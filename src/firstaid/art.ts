@@ -2,6 +2,8 @@
  * Situacijų iliustracijos SVG (be failų). Vaikams – piešti personažai, ryškios spalvos, jokio tikroviško kraujo.
  * Suaugusiems – tamsesnė, tikroviškesnė stilistika. state: 'ok' | 'worse' | 'better'.
  */
+import { adultScene } from './adultArt';
+
 export type ArtState = 'ok' | 'worse' | 'better' | 'harm';
 
 function face(cx: number, cy: number, r: number, state0: ArtState, kids: boolean, eyesClosed = false): string {
@@ -98,7 +100,37 @@ function harmLayer(key: string, id: string, kids: boolean): string {
   }
 }
 
+/** Suaugusiųjų pasekmės sluoksnis prie situacijos požymio vietos (anchor). */
+function adultHarm(key: string, id: string, [ax, ay]: [number, number]): string {
+  const pulse = '<animate attributeName="opacity" values="1;.35;1" dur="1.1s" repeatCount="indefinite"/>';
+  const ring = (rr: number) => `<circle cx="${ax}" cy="${ay}" r="${rr}" fill="none" stroke="#ff3b3b" stroke-width="4">${pulse}</circle>`;
+  switch (key) {
+    case 'leg':
+      return `<ellipse cx="${ax + 6}" cy="${ay + 44}" rx="95" ry="14" fill="#6a0505" opacity=".95"/><path d="M${ax} ${ay - 6} q10 -26 26 -32 M${ax - 8} ${ay - 6} q2 -22 12 -34" stroke="#a00a0a" stroke-width="5" fill="none" stroke-linecap="round">${pulse}</path>${ring(26)}`;
+    case 'glass':
+      return id === 'pull'
+        ? `<rect x="${ax + 40}" y="${ay + 40}" width="34" height="8" rx="2" fill="#222" transform="rotate(20 ${ax + 40} ${ay + 40})"/><ellipse cx="${ax}" cy="${ay + 4}" rx="20" ry="11" fill="#8a0a0a">${pulse}</ellipse><path d="M${ax} ${ay + 12} q-4 20 2 40" stroke="#8a0a0a" stroke-width="6" fill="none"/>`
+        : `<path d="M${ax} ${ay + 10} q-4 18 2 34" stroke="#8a0a0a" stroke-width="5" fill="none"/>${ring(26)}`;
+    case 'chest':
+      return `<ellipse cx="${ax}" cy="${ay}" rx="10" ry="15" fill="#7a0808"/><path d="M${ax + 14} ${ay - 12} q20 -10 34 6 M${ax + 14} ${ay + 10} q18 6 30 -2" stroke="#ff8a8a" stroke-width="3" fill="none">${pulse}</path>${ring(30)}`;
+    case 'cpr':
+      return `<text x="110" y="120" fill="#ff8a8a" font-size="16" font-weight="700">Kraujas į smegenis nebeteka</text>${ring(30)}`;
+    case 'choke':
+      return `<circle cx="${ax}" cy="${ay + 26}" r="6" fill="#f6c36a" stroke="#c08a2a"/>${ring(30)}`;
+    case 'seizure':
+      return id === 'drink' || id === 'spoon'
+        ? `<text x="${ax - 30}" y="${ay - 28}" font-size="16" font-weight="700" fill="#ff5a5a">Užspringsta</text>${ring(26)}`
+        : `<path d="M${ax + 60} ${ay - 30} l-14 -14 M${ax + 110} ${ay - 34} l0 -20 M${ax + 160} ${ay - 30} l14 -14" stroke="#ff5a5a" stroke-width="5" stroke-linecap="round">${pulse}</path>${ring(30)}`;
+    default:
+      return ring(34);
+  }
+}
+
 export function art(key: string, state: ArtState, kids: boolean, harmId = ''): string {
+  if (!kids) {
+    const a = adultScene(key, state === 'harm' ? 'worse' : state);
+    if (a) return state === 'harm' ? a.svg.replace('</g></svg>', `</g><g class="harm">${adultHarm(key, harmId, a.anchor)}</g></svg>`) : a.svg;
+  }
   if (state === 'harm') {
     const base = artInner(key, 'worse', kids);
     return base.replace('</svg>', `<g class="harm">${harmLayer(key, harmId, kids)}</g></svg>`);
