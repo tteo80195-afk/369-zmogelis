@@ -452,23 +452,31 @@ renderer.domElement.addEventListener('contextmenu', (e) => {
   renderTools();
   toast('Instrumentas padėtas ant stalo');
 });
+// Pelės judesys tik įsimenamas; spindulių bandymai daromi kartą per kadrą (ne kiekvienam įvykiui)
+let hover: { x: number; y: number } | null = null;
 renderer.domElement.addEventListener('pointermove', (e) => {
-  ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  hover = { x: e.clientX, y: e.clientY };
+});
+function processHover() {
+  if (!hover) return;
+  const e = hover;
+  hover = null;
+  ndc.set((e.x / window.innerWidth) * 2 - 1, -(e.y / window.innerHeight) * 2 + 1);
   world.aim(ndc);
   const id = snap ? world.pick(ndc) : null;
   const tip = $('tip');
   if (id) {
     const T = TARGET_BY_ID[id];
     tip.innerHTML = `<b>${T.lt}</b><br>${T.en} · <i>${T.la}</i><br><span class="dim">${TOOL_BY_ID[tool].lt}</span>`;
-    tip.style.left = `${e.clientX + 14}px`;
-    tip.style.top = `${e.clientY + 14}px`;
+    tip.style.left = `${e.x + 14}px`;
+    tip.style.top = `${e.y + 14}px`;
     tip.style.display = 'block';
     renderer.domElement.style.cursor = 'crosshair';
   } else {
     tip.style.display = 'none';
     renderer.domElement.style.cursor = 'default';
   }
-});
+}
 // Pjūvis: skalpelis vedamas paruošta linija (laikant pelės mygtuką)
 let cut: { z0: number; zMin: number; zMax: number } | null = null;
 let suppressClick = false;
@@ -553,6 +561,7 @@ let prev = performance.now();
 renderer.setAnimationLoop(() => {
   const now = performance.now();
   if (autoRes) dynRes.frame(now - prev);
+  processHover();
   world.update(Math.min(0.1, (now - prev) / 1000));
   if (snap) {
     sound.monitor(now / 1000, snap.vitals.hr, snap.vitals.spo2, snap.phase !== 'ended' || !snap.vitals.dead);

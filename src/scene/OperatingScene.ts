@@ -472,7 +472,9 @@ export class OperatingScene {
   }
 
   /** Atlaso oda pakeičia kapsulę: aukščių tinklelis, stalo aukštis, žymių vietos. */
+  private skinMesh: THREE.Mesh | null = null;
   private useSkin(mesh: THREE.Mesh): void {
+    this.skinMesh = mesh;
     mesh.customDepthMaterial = this.woundDepthMat();
     mesh.castShadow = mesh.receiveShadow = true;
     this.scene.add(mesh);
@@ -895,7 +897,9 @@ export class OperatingScene {
   /** Pelės padėtis: instrumentas „paliečia“ paviršių po žymekliu. */
   aim(ndc: THREE.Vector2): void {
     this.ray.setFromCamera(ndc, this.camera);
-    const hits = this.ray.intersectObjects(this.scene.children.filter((o) => o !== this.held && o !== this.assistantModel), true);
+    // Tik struktūros ir oda (ne visa operacinė): pigiau kiekvienam kadrui
+    const cands = [...this.targets.filter((t) => isVisible(t)), this.skinMesh ?? this.torso];
+    const hits = this.ray.intersectObjects(cands, true);
     const hit = hits.find((h) => isVisible(h.object) && (h.object as THREE.Mesh).material && ((h.object as THREE.Mesh).material as THREE.Material).visible !== false);
     if (hit) this.heldGoal.copy(hit.point);
     else this.heldGoal.copy(this.ray.ray.at(1.0, new THREE.Vector3()));
