@@ -6,7 +6,15 @@ import type { ToolId } from '../game/data';
  * Kiekvieno modelio galiukas yra (0, 0, 0), rankena kyla +y kryptimi, darbinė dalis –z.
  * Matmenys metrais.
  */
-const steel = new THREE.MeshStandardMaterial({ color: 0xd4dade, metalness: 1, roughness: 0.16 });
+const steel = new THREE.MeshStandardMaterial({ color: 0xb8c0c6, metalness: 1, roughness: 0.22 });
+
+/** Plokščia išspausta forma iš kontūro (x, y taškai metrais), storis d. */
+function plate(pts: [number, number][], d: number, m: THREE.Material): THREE.Mesh {
+  const sh = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+  const g = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: true, bevelThickness: d * 0.3, bevelSize: d * 0.3, bevelSegments: 2, curveSegments: 6 });
+  g.translate(0, 0, -d / 2);
+  return new THREE.Mesh(g, m);
+}
 const darkSteel = new THREE.MeshStandardMaterial({ color: 0x8a9298, metalness: 1, roughness: 0.3 });
 const plastic = new THREE.MeshStandardMaterial({ color: 0x2a6a9a, roughness: 0.5 });
 const white = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.95 });
@@ -34,13 +42,16 @@ function ring(r: number, m: THREE.Material, x: number, y: number) {
 /** Žirklių tipo instrumentas (žirklės, spaustukai, adatkotis): dvi šakos ir žiedai. */
 function scissorType(jaw: number, jawW: number, curved: number, m = steel): THREE.Group {
   const g = new THREE.Group();
-  const shaft = 0.1;
+  const shaft = 0.09;
   for (const s of [-1, 1]) {
-    const arm = box(0.005, shaft, 0.004, m, s * 0.006, jaw + shaft / 2, 0, 0, 0, -s * 0.06);
-    const j = box(jawW, jaw, 0.004, m, s * 0.0015, jaw / 2, 0, 0, 0, s * 0.03 + curved);
-    g.add(arm, j, ring(0.011, m, s * 0.016, jaw + shaft + 0.008));
+    // Šaka: plona, platėjanti link sraigto, išlenkta link galo
+    const arm = plate([[s * 0.0015, jaw], [s * 0.0045, jaw], [s * 0.017, jaw + shaft], [s * 0.012, jaw + shaft]], 0.0025, m);
+    const tipX = Math.sin(curved) * jaw * 0.6;
+    const jw = plate([[0, jaw], [s * jawW, jaw], [s * jawW * 0.5 + tipX, 0.0], [tipX, 0.0]], 0.0025, m);
+    jw.position.z = s * 0.0013;
+    g.add(arm, jw, ring(0.0095, m, s * 0.017, jaw + shaft + 0.009));
   }
-  g.add(cyl(0.004, 0.004, 0.006, darkSteel, 0, jaw, 0, Math.PI / 2));
+  g.add(cyl(0.0035, 0.0035, 0.006, darkSteel, 0, jaw, 0, Math.PI / 2));
   return g;
 }
 
@@ -49,12 +60,11 @@ export function buildInstrument(id: ToolId): THREE.Group {
   switch (id) {
     case 'scalpel': {
       g = new THREE.Group();
-      g.add(box(0.008, 0.11, 0.003, steel, 0, 0.085, 0));
-      const blade = new THREE.Mesh(new THREE.CircleGeometry(0.018, 16, 0, Math.PI), steel);
-      blade.rotation.z = Math.PI / 2;
-      blade.scale.set(0.5, 1, 1);
-      blade.position.set(0, 0.018, 0);
-      g.add(blade, box(0.003, 0.03, 0.002, steel, 0.003, 0.015, 0));
+      // Rankena nr. 3 su grioveliais ir pilvoti ašmenys nr. 10
+      g.add(plate([[-0.0045, 0.03], [0.0045, 0.03], [0.005, 0.15], [-0.005, 0.15]], 0.003, steel));
+      for (let i = 0; i < 5; i++) g.add(box(0.008, 0.0012, 0.0036, darkSteel, 0, 0.1 + i * 0.008, 0));
+      const blade = plate([[0.004, 0.032], [0.004, 0.012], [0.002, 0.003], [-0.002, 0.0], [-0.006, 0.006], [-0.007, 0.016], [-0.004, 0.032]], 0.0006, new THREE.MeshStandardMaterial({ color: 0xe8ecef, metalness: 1, roughness: 0.08 }));
+      g.add(blade);
       break;
     }
     case 'scissors': g = scissorType(0.035, 0.005, 0.15); break;

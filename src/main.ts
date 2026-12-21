@@ -235,7 +235,8 @@ function startDuel(name: string, room: string | null) {
 function renderTools() {
   world.setHeld(tool);
   const T = TOOL_BY_ID[tool];
-  const allowed = T.allowed.map((a) => TARGET_BY_ID[a].lt).join(', ');
+  const names = T.allowed.map((a) => TARGET_BY_ID[a].lt);
+  const allowed = names.length > 6 ? `${names.slice(0, 6).join(', ')} ir kt. (${names.length})` : names.join(', ');
   $('toolList').innerHTML =
     TOOLS.map((t) => {
       const onTable = !snap || snap.flags.table.includes(t.id);
@@ -296,9 +297,9 @@ function renderHud() {
     vital('pH', v.ph.toFixed(2), v.ph < 7.2 ? 'bad' : '') +
     vital('Netekta', `${v.lostMl.toFixed(0)} ml`) +
     vital('Kraujuoja', `${v.bleedMlMin.toFixed(0)} ml/min`, v.bleedMlMin > 100 ? 'bad' : v.bleedMlMin > 20 ? 'warn' : '') +
-    vital('Perpilta', `${v.transfusedMl.toFixed(0)} ml · liko ${v.bloodUnitsLeft} vnt.`) +
+    vital('Perpilta / liko', `${v.transfusedMl.toFixed(0)} ml / ${v.bloodUnitsLeft} vnt.`) +
     vital('ATLS', `${['', 'I', 'II', 'III', 'IV'][v.atlsClass]} kl.`, v.atlsClass >= 3 ? 'bad' : '') +
-    vital('Sąmonė', s.phase === 'op' ? 'Narkozė' : CONSCIOUSNESS[v.atlsClass]);
+    (s.phase === 'prep' ? vital('Sąmonė', CONSCIOUSNESS[v.atlsClass]) : '');
 
   const f = s.flags;
   const b = (id: string, label: string, done: boolean, extra = '') =>

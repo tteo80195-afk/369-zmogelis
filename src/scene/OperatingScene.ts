@@ -793,7 +793,7 @@ export class OperatingScene {
     this.heldId = id;
     this.held = this.heldCache.get(id) ?? this.instrument(id).clone();
     this.heldCache.set(id, this.held);
-    this.held.scale.setScalar(id === 'retractor' ? 1 : 1.25);
+    this.held.scale.setScalar(id === 'retractor' ? 0.8 : 0.9);
     this.scene.add(this.held);
   }
 
@@ -1099,7 +1099,7 @@ export class OperatingScene {
       this.held.position.copy(this.heldPos);
       this.held.position.y += lift;
       // Instrumentas pakreiptas į žiūrovą, sukamas ratuku
-      this.held.rotation.set(-0.55, this.heldRot, 0.25);
+      this.held.rotation.set(-0.9, this.heldRot + 0.5, 0.45);
     }
     const s = this.lastSnap;
     const bleed = s?.vitals.bleedMlMin ?? 0;
