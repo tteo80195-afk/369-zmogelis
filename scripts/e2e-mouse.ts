@@ -18,7 +18,7 @@ const [vw, vh] = (process.argv[5] ?? '1280x720').split('x').map(Number) as [numb
 const page = await browser.newPage({ viewport: { width: vw, height: vh } });
 const errors: string[] = [];
 page.on('pageerror', (e) => errors.push(String(e)));
-await page.goto(url + `?q=low&autores=0&speed=8${process.argv[4] ? `&seed=${process.argv[4]}` : ''}`);
+await page.goto(url + `?q=low&autores=0&speed=${process.argv[6] ?? 8}${process.argv[4] ? `&seed=${process.argv[4]}` : ''}`);
 await page.waitForTimeout(1500);
 await page.click('#solo');
 await page.waitForTimeout(600);

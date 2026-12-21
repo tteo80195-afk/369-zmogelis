@@ -794,7 +794,8 @@ export class OperatingScene {
       return { x: v.x, y: v.y };
     }
     if (id === 'skin' && this.fasciaShut) {
-      const v = this.incisionBand.getWorldPosition(new THREE.Vector3()).project(this.camera);
+      const zc = (OperatingScene.LINE_Z0 + OperatingScene.LINE_Z1) / 2;
+      const v = new THREE.Vector3(0, this.heightAt(0, zc) + 0.003, zc).project(this.camera);
       return { x: v.x, y: v.y };
     }
     const m = this.markers.get(id);
