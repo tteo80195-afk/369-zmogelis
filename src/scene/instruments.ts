@@ -18,7 +18,7 @@ function plate(pts: [number, number][], d: number, m: THREE.Material): THREE.Mes
 const darkSteel = new THREE.MeshStandardMaterial({ color: 0x8a9298, metalness: 1, roughness: 0.3 });
 const plastic = new THREE.MeshStandardMaterial({ color: 0x2a6a9a, roughness: 0.5 });
 const white = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.95 });
-const glove = new THREE.MeshStandardMaterial({ color: 0xe6d6b0, roughness: 0.55 });
+const glove = new THREE.MeshPhysicalMaterial({ color: 0xdcc59a, roughness: 0.4, clearcoat: 0.5, clearcoatRoughness: 0.3, sheen: 0.4, sheenColor: new THREE.Color(0xfff0d0) });
 const gold = new THREE.MeshStandardMaterial({ color: 0xd6b25a, metalness: 1, roughness: 0.25 });
 
 function box(w: number, h: number, d: number, m: THREE.Material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {

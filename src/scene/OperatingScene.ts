@@ -41,7 +41,7 @@ export class OperatingScene {
   private readonly packs = new Map<TargetId, THREE.Mesh>();
   private readonly liverPacks: THREE.Group;
   private readonly retractor: THREE.Group;
-  private readonly pringleClamp: THREE.Mesh;
+  private readonly pringleClamp: THREE.Object3D;
   private readonly hands: THREE.Group;
   private readonly balloon: THREE.Mesh;
   private readonly sutures: THREE.Group;
@@ -404,9 +404,10 @@ export class OperatingScene {
     this.retractor.add(...merged.children);
     s.add(this.retractor);
 
-    this.pringleClamp = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.008, 0.012), steel);
+    // Kraujagyslinis spaustukas ant kepenų ir dvylikapirštės raiščio: žnyplės ant raiščio, žiedai į kojų pusę
+    this.pringleClamp = buildInstrument('vascular');
+    this.pringleClamp.rotation.set(-Math.PI / 2 + 0.35, 0, Math.PI + 0.5);
     this.pringleClamp.position.set(0.0, 1.015, -0.27);
-    this.pringleClamp.rotation.y = 0.6;
     this.cavity.add(this.pringleClamp);
 
     this.hands = new THREE.Group();
