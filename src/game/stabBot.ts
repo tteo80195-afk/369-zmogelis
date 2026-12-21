@@ -4,6 +4,7 @@ import type { CaseKind } from './factory';
 import type { OrganGame } from './organ';
 import { playOrgan } from './organBot';
 import { correctPlay } from './script';
+import { drainTargets } from './stab';
 import type { SpleenGame } from './spleen';
 import { playSpleen } from './spleenBot';
 import type { ChestGame } from './chest';
@@ -21,7 +22,7 @@ export function playLiverStab(g: Game) {
     g.apply(a);
     wait(g, 1.5);
   };
-  for (const a of correctPlay(g.secs(), 'definitive')) {
+  for (const a of correctPlay(g.secs(), 'definitive', drainTargets(g.stab, g.secs()))) {
     if (g.phase === 'ended') break;
     if (a.t === 'decide') {
       const dmg = g.damageIndicated();

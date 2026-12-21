@@ -71,6 +71,8 @@ export class ChestGame extends Game {
   finger = false;
   clamped: TargetId[] = [];
   nonOperative = false;
+  /** Pjūvis pratęstas į pilvą (pažeisti ir pilvo organai). */
+  abdomenOpen = false;
   private mDed: { points: number; reason: string; source?: string }[] = [];
   private inexact = 0;
 
@@ -82,7 +84,8 @@ export class ChestGame extends Game {
     this.kind = cls === 'heart' ? 'heart' : cls === 'lung' ? 'lung' : 'chestwall';
     this.master = !!opts.master;
     if (!this.master) this.triage.decided = 'operate';
-    const inj = st.hits.map((h) => h[0]).filter((t) => CHEST_ORGANS.includes(t));
+    // Visi peilio kanalo organai: krūtinės ir (per diafragmą) pilvo
+    const inj = st.hits.map((h) => h[0]);
     const lungSide: Side | null = inj.includes('lungL') && !inj.includes('lungR') ? 'L' : inj.includes('lungR') ? 'R' : null;
     this.side = lungSide ?? (st.e[0] > 0 ? 'L' : 'R');
     // Pažeisti krūtinės organai – papildomi sužalojimai (rasti ir susiūti); pilvo organai šiame atvejyje nevertinami
@@ -100,6 +103,16 @@ export class ChestGame extends Game {
     void mulberry32;
     this.events.length = 0;
     this.log('info', `Atvejis: durtinė krūtinės žaizda ${describeEntry(st)}, peilis žaizdoje.`);
+  }
+
+  /** Pažeisti pilvo organai (per diafragmą). */
+  abdSecs(): TargetId[] {
+    return this.secs().filter((t) => !CHEST_ORGANS.includes(t));
+  }
+
+  override region(): 'abdomen' | 'chest' {
+    // Atvėrus pilvą – pilvo vaizdas, kol pilvo žaizdos nesusiūtos
+    return this.abdomenOpen && this.abdSecs().some((t) => !this.f.secRepaired.includes(t)) ? 'abdomen' : 'chest';
   }
 
   private B(): Record<string, number> {
@@ -159,6 +172,14 @@ export class ChestGame extends Game {
       const r = this.drainCheck();
       this.updateSteps();
       return this.count1(r);
+    }
+    if (a.t === 'extendAbdomen') {
+      if (!this.f.peritoneumOpen) return this.no('Pirma atverkite krūtinę.');
+      if (!this.abdSecs().length) return this.no('Pilvo organai nepažeisti.');
+      if (this.abdomenOpen) return this.no('Pilvas jau atvertas.');
+      this.abdomenOpen = true;
+      this.log('info', 'Pjūvis pratęstas į pilvą.');
+      return this.count1(this.yes('Pjūvis pratęstas į pilvą: matomi pilvo organai.'));
     }
     if (a.t === 'chestDecide') {
       const r = this.chestDecide(a.choice);
@@ -237,8 +258,13 @@ export class ChestGame extends Game {
       // Stebima: drenas lieka, peilis ištraukiamas operacinėje, kraujavimas iš plaučio sustoja (žaidimo supaprastinimas)
       this.nonOperative = true;
       for (let i = 6; i < this.stepAt.length; i++) if (this.stepAt[i] === null) this.stepAt[i] = this.time;
+      // Neoperuojant: nėra ką skaičiuoti, žaizda sutvarkoma, kraujavimas laikomas sustojusiu (needs_review)
       this.f.knifeOut = true;
-      this.finish({ survived: true, closed: false, reason: `Stebima: drenas ${this.side === 'R' ? 'dešinėje' : 'kairėje'}, iškart ištekėjo ${initial.toFixed(0)} ml (mažiau kaip 1500 ml), peilis ištrauktas operacinėje.` });
+      this.f.counted = true;
+      if (this.bleedControlledAt === null) this.bleedControlledAt = this.opTime;
+      for (const t of this.secs()) if (!this.f.secRepaired.includes(t)) this.f.secRepaired.push(t);
+      this.syncSec();
+      this.finish({ survived: true, closed: true, reason: `Stebima: drenas ${this.side === 'R' ? 'dešinėje' : 'kairėje'}, iškart ištekėjo ${initial.toFixed(0)} ml (mažiau kaip 1500 ml), peilis ištrauktas operacinėje.` });
       return this.yes('Sprendimas: stebėti.');
     }
     if (!need) this.deduct('penalty', 5, `Krūtinė atverta, nors iškart ištekėjo ${initial.toFixed(0)} ml (mažiau kaip 1500 ml)`, 'Medicinos skirtukas (5 atvejis)');
@@ -266,6 +292,7 @@ export class ChestGame extends Game {
           if (this.drains[s]) return this.waste('Drenas jau įstatytas.');
           if (!dry) {
             this.drains[s] = true;
+            f.drains[s] = true;
             this.drainInitial[s] = this.hemo[s];
             this.drained[s] += this.hemo[s];
             this.hemo[s] = 0;
@@ -331,6 +358,15 @@ export class ChestGame extends Game {
           f.fasciaClosed = true;
           f.retractor = false;
           return this.yes('Krūtinkaulis sutvirtintas vielomis.');
+        case 'forceps@heart':
+        case 'forceps@lungR':
+        case 'forceps@lungL':
+          if (!secs.includes(target)) {
+            if (f.inspected.includes(target)) return this.waste(`${T.lt} jau apžiūrėta.`);
+            f.inspected.push(target);
+            return this.yes(`${T.lt}: sveika.`);
+          }
+          break;
         case 'cautery@chest':
           this.lastSuction = this.time;
           f.suctioned = true;
@@ -411,7 +447,10 @@ export class ChestGame extends Game {
     if (!this.stab || !this.hemo) return 0;
     const fingerWas = this.finger;
     if (opts.releaseHands) this.finger = false;
-    const r = this.sideRate('R') + this.sideRate('L') + (this.pericardOpen ? 0 : this.cardiacRate());
+    let r = this.sideRate('R') + this.sideRate('L') + (this.pericardOpen ? 0 : this.cardiacRate());
+    // Pilvo organų kraujavimas (žaidimo parametrai)
+    const ABD: Record<string, number> = { liver: 60, spleen: 60, ivc: 150, aorta: 200, kidney: 40, kidneyL: 40, stomach: 15, bowel: 12, duodenum: 12, pancreas: 25, diaphragm: 8 };
+    for (const t of this.abdSecs()) if (!this.f.secRepaired.includes(t)) r += (ABD[t] ?? 12) * (this.f.knifeOut ? 1 : 0.35);
     this.finger = fingerWas;
     return r;
   }
@@ -436,7 +475,13 @@ export class ChestGame extends Game {
         case 5: return f.peritoneumOpen;
         case 6: return f.retractor || (f.peritoneumOpen && f.fasciaClosed);
         case 7: return this.pericardOpen;
-        case 8: return this.finger || f.secRepaired.includes('heart') || !this.secs().includes('heart');
+        case 8: {
+          // Laikina kontrolė: širdies žaizda – pirštu, didžioji kraujagyslė – šoniniu spaustuku
+          const hs = this.secs();
+          if (hs.includes('heart')) return this.finger || f.secRepaired.includes('heart');
+          const v = hs.filter((t) => VESSELS.includes(t));
+          return v.length > 0 && v.every((t) => this.clamped.includes(t) || f.secRepaired.includes(t));
+        }
         case 9: return f.paused;
         case 10: return f.knifeOut && this.allSecRepaired();
         case 11: return inspected;
@@ -469,7 +514,7 @@ export class ChestGame extends Game {
 
   protected override prereqOf(n: number): number[] {
     const t: Record<number, number[]> = this.kind === 'heart'
-      ? { 4: [3], 5: [4], 6: [5], 7: [6], 8: [7], 10: [8], 11: [6], 12: [10], 13: [10], 15: [14] }
+      ? { 4: [3], 5: [4], 6: [5], 7: [6], 8: this.secs().includes('heart') ? [7] : [6], 10: [8], 11: [6], 12: [10], 13: [10], 15: [14] }
       : { 5: [4], 6: [5], 7: [6], 8: [7], 9: [8], 10: [9], 11: [9], 13: [10], 15: [14] };
     return t[n] ?? [];
   }

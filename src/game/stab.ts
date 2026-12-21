@@ -44,24 +44,40 @@ export type StabClass = 'vessel' | 'liver' | 'spleen' | 'organ' | 'wall' | 'hear
  */
 export function classify(p: StabPoint): StabClass {
   const all = p.hits.map((h) => h[0] as string);
+  // Širdis ar didžiosios krūtinės kraujagyslės – krūtinės atvejis (pilvo organai jame – papildomi sužalojimai)
   if (all.some((t) => ['heart', 'aortaT', 'pulmTrunk', 'svc'].includes(t))) return 'heart';
-  if (p.region === 'chest') {
-    if (all.includes('lungR') || all.includes('lungL') || all.includes('ita')) return 'lung';
-    if (!all.some((t) => !CHEST_ORGANS.includes(t))) return 'chestwall';
-  }
-  const ids = all.filter((t) => !CHEST_ORGANS.includes(t)) as TargetId[];
-  if (ids.includes('aorta') || ids.includes('ivc')) return 'vessel';
-  if (ids.includes('liver')) return 'liver';
-  if (ids.includes('spleen')) return 'spleen';
-  if (ids.length) return 'organ';
-  return 'wall';
+  const abd = all.filter((t) => !CHEST_ORGANS.includes(t)) as TargetId[];
+  // Tik krūtinės organai (plautis, vidinė krūtinės arterija) arba tik krūtinės siena
+  if (!abd.length && p.region === 'chest') return all.length ? 'lung' : 'chestwall';
+  // Pilvo organai (ir per diafragmą pažeistas plautis – jam pleuros drenas, needs_review)
+  if (abd.includes('aorta') || abd.includes('ivc')) return 'vessel';
+  if (abd.includes('liver')) return 'liver';
+  if (abd.includes('spleen')) return 'spleen';
+  if (abd.length) return 'organ';
+  return all.length ? 'lung' : 'wall';
 }
 
-/** Dūris pagal sėklą (tas pats abiem dvikovos žaidėjams); filtras – tik tam tikros klasės. */
+/** Plaučio ar vidinės krūtinės arterijos sužalojimo pusė (pleuros drenui). */
+export function chestSide(p: StabPoint, t: string): 'R' | 'L' {
+  if (t === 'lungR') return 'R';
+  if (t === 'lungL') return 'L';
+  return p.e[0] > 0 ? 'L' : 'R';
+}
+
+/** Ar dūris pažeidė bent vieną organą. */
+export const hasInjury = (p: StabPoint): boolean => p.hits.length > 0;
+
+/**
+ * Dūris pagal sėklą (tas pats abiem dvikovos žaidėjams); filtras – tik tam tikros klasės.
+ * Dūriai be organų sužalojimo parenkami ne dažniau kaip 1 iš 10 partijų (jų pačių netrinant).
+ */
 export function pickStab(seed: number, only?: StabClass[]): StabPoint {
-  const pool = only ? STAB_POINTS.filter((p) => only.includes(classify(p))) : STAB_POINTS;
   const rng = mulberry32((seed ^ 0x7f4a7c15) >>> 0);
-  return pool[Math.floor(rng() * pool.length)]!;
+  const pool0 = only ? STAB_POINTS.filter((p) => only.includes(classify(p))) : STAB_POINTS;
+  const wantEmpty = rng() < 0.1;
+  const pool = pool0.filter((p) => hasInjury(p) !== wantEmpty);
+  const use = pool.length ? pool : pool0;
+  return use[Math.floor(rng() * use.length)]!;
 }
 
 /** Pažeisto organo taškas (kur peilis jį pasiekė). */
@@ -78,4 +94,11 @@ export function describeEntry(p: StabPoint): string {
   const side = Math.abs(x) < 0.03 ? 'ties vidurio linija' : x > 0 ? 'kairėje' : 'dešinėje';
   const level = z < -0.55 ? 'viršutinėje krūtinės dalyje' : z < -0.39 ? 'apatinėje krūtinės dalyje' : z < -0.28 ? 'viršutinėje pilvo dalyje' : z < -0.17 ? 'ties bamba' : 'apatinėje pilvo dalyje';
   return `${level}, ${side}`;
+}
+
+/** Pleuros drenų vietos plaučio ar vidinės krūtinės arterijos sužalojimams (pilvo atvejuose). */
+export function drainTargets(p: StabPoint | null, secs: string[]): ('drainR' | 'drainL')[] {
+  if (!p) return [];
+  const sides = new Set(secs.filter((t) => CHEST_ORGANS.includes(t)).map((t) => chestSide(p, t)));
+  return [...sides].map((x) => (x === 'R' ? 'drainR' : 'drainL'));
 }

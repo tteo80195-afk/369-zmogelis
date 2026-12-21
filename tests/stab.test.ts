@@ -39,13 +39,13 @@ describe('1000 durtinių žaizdų (anatomija)', () => {
   it('dūris priklauso tik nuo sėklos (vienodas abiem žaidėjams)', () => {
     expect(pickStab(77).i).toBe(pickStab(77).i);
   });
-  it('visi 1000 dūrių žaidžiami: atidus chirurgas išgelbsti pacientą ir gauna ≥ 75', () => {
+  it('visi 1000 dūrių žaidžiami: atidus chirurgas be klaidų išgelbsti pacientą ir gauna ≥ 95', () => {
     const bad: string[] = [];
     for (const p of STAB_POINTS) {
       const { game, kind } = createForStab(p, p.i + 1, false);
       playAnyStab(game, kind);
       const sc = game.score();
-      if (!game.outcome?.survived || sc.total < 75) bad.push(`#${p.i} ${kind} ${p.hits.map((h) => h[0]).join('+')} ${sc.total} ${game.outcome?.reason}`);
+      if (!game.outcome?.survived || sc.total < 95) bad.push(`#${p.i} ${kind} ${p.hits.map((h) => h[0]).join('+')} ${sc.total} ${game.outcome?.reason}`);
       if (bad.length >= 10) break;
     }
     expect(bad).toEqual([]);
@@ -54,5 +54,24 @@ describe('1000 durtinių žaizdų (anatomija)', () => {
     const seen = new Set<number>();
     for (let s = 1; s < 20000 && seen.size < 1000; s++) seen.add(pickStab(s).i);
     expect(seen.size).toBeGreaterThan(990);
+  });
+});
+
+describe('Kiekvienas pažeistas organas yra žaidime (T23)', () => {
+  it('visų 1000 dūrių kiekvienas pažeistas organas – pagrindinis arba papildomas sužalojimas', () => {
+    const lost: string[] = [];
+    for (const p of STAB_POINTS) {
+      const { game, kind } = createForStab(p, p.i + 1, false);
+      const main = kind === 'liver' ? ['liver'] : kind === 'spleen' ? ['spleen', 'pancreas'] : [];
+      const have = new Set([...main, ...game.secs()]);
+      for (const [t] of p.hits) if (!have.has(t)) lost.push(`#${p.i} ${kind} ${t}`);
+    }
+    expect(lost).toEqual([]);
+  });
+  it('atsitiktinėje partijoje dūris be organų sužalojimo – ne dažniau kaip 1 iš 10', () => {
+    let empty = 0;
+    for (let s = 1; s <= 2000; s++) if (!pickStab(s).hits.length) empty++;
+    expect(empty / 2000).toBeLessThanOrEqual(0.11);
+    expect(empty).toBeGreaterThan(0);
   });
 });

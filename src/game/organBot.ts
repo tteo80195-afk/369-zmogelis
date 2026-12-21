@@ -3,6 +3,7 @@ import { INSPECT, QUADRANTS, TARGETS, TOOLS, type TargetId } from './data';
 import type { Action } from './engine';
 import type { TriageId } from './master';
 import { ORGAN_WHY, type OrganGame } from './organ';
+import { CHEST_ORGANS, drainTargets } from './stab';
 
 type OAction = Action | { t: 'triage'; id: TriageId } | { t: 'why'; i: number; choice: number };
 const VESSELS: TargetId[] = ['aorta', 'ivc'];
@@ -44,7 +45,8 @@ export function playOrgan(g: OrganGame, opts: { react?: boolean; answerWhy?: boo
     ...vessel.map((v): OAction => ({ t: 'use', tool: 'needle', target: v })),
   ];
   for (const a of seq) doIt(a);
-  for (const t of secs.filter((x) => !VESSELS.includes(x))) {
+  for (const d of drainTargets(g.stab, secs)) doIt({ t: 'use', tool: 'tube', target: d });
+  for (const t of secs.filter((x) => !VESSELS.includes(x) && !CHEST_ORGANS.includes(x))) {
     doIt({ t: 'use', tool: 'forceps', target: t });
     doIt({ t: 'use', tool: 'needle', target: t });
   }

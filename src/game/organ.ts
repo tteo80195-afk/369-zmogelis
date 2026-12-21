@@ -73,7 +73,7 @@ export class OrganGame extends Game {
     const kind = classify(opts.stab);
     // Tik pilvo sienos žaizda: pacientas stabilus
     const patient = kind === 'wall' ? { ...c.patient, hr: 88, sbp: 128, dbp: 80, rr: 16, initialLossMl: 150 } : c.patient;
-    super({ ...c, patient }, seed, { stab: opts.stab });
+    super({ ...c, patient }, seed, { stab: opts.stab, main: [] });
     this.kind = kind;
     this.master = !!opts.master;
     if (!this.master) this.triage.decided = 'operate';

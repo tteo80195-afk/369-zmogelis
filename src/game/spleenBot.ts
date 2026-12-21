@@ -3,12 +3,14 @@ import { QUADRANTS, TARGETS, TOOLS, type TargetId } from './data';
 import type { Action } from './engine';
 import type { TriageId } from './master';
 import { SPLEEN_WHY, SpleenGame } from './spleen';
+import { CHEST_ORGANS, drainTargets } from './stab';
 
 type SAction = Action | { t: 'triage'; id: TriageId } | { t: 'why'; i: number; choice: number };
 
 /** Teisinga blužnies atvejo eiga (pagal žurnalo lentelę). */
-export function spleenPlay(secondary: string | string[] | null, pancreas: boolean): Action[] {
-  const secs = Array.isArray(secondary) ? secondary : secondary ? [secondary] : [];
+export function spleenPlay(secondary: string | string[] | null, pancreas: boolean, drains: ('drainR' | 'drainL')[] = []): Action[] {
+  const all = Array.isArray(secondary) ? secondary : secondary ? [secondary] : [];
+  const secs = all.filter((x) => !CHEST_ORGANS.includes(x));
   const a: Action[] = [
     { t: 'prep', id: 'fixKnife' },
     { t: 'prep', id: 'checklist' },
@@ -41,6 +43,7 @@ export function spleenPlay(secondary: string | string[] | null, pancreas: boolea
     a.push({ t: 'use', tool: 'forceps', target: o });
     if (secs.includes(o)) a.push({ t: 'use', tool: 'needle', target: o });
   }
+  for (const d of drains) a.push({ t: 'use', tool: 'tube', target: d });
   for (const q of QUADRANTS) a.push({ t: 'use', tool: 'forceps', target: q });
   a.push({ t: 'count' });
   if (pancreas) a.push({ t: 'drain' });
@@ -94,7 +97,7 @@ export function playSpleen(g: SpleenGame, opts: { react: boolean; imprecise: num
     doIt({ t: 'triage', id: 'fast' });
     doIt({ t: 'triage', id: g.sv.stable ? 'ct' : 'operate' });
   }
-  if (g.phase !== 'ended') for (const a of spleenPlay(g.secs(), !!g.sv.pancreas)) doIt(a);
+  if (g.phase !== 'ended') for (const a of spleenPlay(g.secs(), !!g.sv.pancreas, drainTargets(g.stab, g.secs()))) doIt(a);
   for (let i = 0; i < 40 && g.phase !== 'ended'; i++) g.tick(30);
   if (opts.answerWhy !== false) SPLEEN_WHY.forEach((w, i) => g.apply({ t: 'why', i, choice: w.correct }));
 }

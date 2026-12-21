@@ -1,9 +1,11 @@
 import type { Action } from './engine';
 import { INSPECT, QUADRANTS, type TargetId } from './data';
+import { CHEST_ORGANS } from './stab';
 
 /** Teisinga eiga pagal medicinos skirtuką (naudojama testams ir demonstracijai). */
-export function correctPlay(secondary: string | string[] | null, choice: 'definitive' | 'damage'): Action[] {
-  const secs = Array.isArray(secondary) ? secondary : secondary ? [secondary] : [];
+export function correctPlay(secondary: string | string[] | null, choice: 'definitive' | 'damage', drains: ('drainR' | 'drainL')[] = []): Action[] {
+  // Krūtinės organai (per diafragmą) pilve nesiuvami – jiems pleuros drenas
+  const secs = (Array.isArray(secondary) ? secondary : secondary ? [secondary] : []).filter((x) => !CHEST_ORGANS.includes(x));
   const a: Action[] = [
     { t: 'prep', id: 'fixKnife' },
     { t: 'prep', id: 'checklist' },
@@ -32,6 +34,7 @@ export function correctPlay(secondary: string | string[] | null, choice: 'defini
     a.push({ t: 'use', tool: 'forceps', target: o });
     if (secs.includes(o)) a.push({ t: 'use', tool: 'needle', target: o });
   }
+  for (const d of drains) a.push({ t: 'use', tool: 'tube', target: d });
   a.push({ t: 'decide', choice });
   for (const q of QUADRANTS) a.push({ t: 'use', tool: 'forceps', target: q });
   a.push({ t: 'count' });

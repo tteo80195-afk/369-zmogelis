@@ -32,11 +32,20 @@ export function playChest(g: ChestGame) {
     }
     doIt({ t: 'pause' });
     doIt({ t: 'use', tool: 'hands', target: 'knife' });
-    for (const t of secs) {
+    for (const t of secs.filter((x) => ['heart', 'lungR', 'lungL', 'ita', ...VESSELS].includes(x))) {
       if (!VESSELS.includes(t) && t !== 'heart') doIt({ t: 'use', tool: 'forceps', target: t });
       doIt({ t: 'use', tool: 'needle', target: t });
     }
     for (const t of ['heart', 'lungR', 'lungL'] as TargetId[]) doIt({ t: 'use', tool: 'forceps', target: t });
+    // Pilvo organai (per diafragmą): pratęsti pjūvį į pilvą, rasti ir susiūti
+    const abd = g.abdSecs();
+    if (abd.length) {
+      doIt({ t: 'extendAbdomen' });
+      for (const t of abd) {
+        doIt({ t: 'use', tool: 'forceps', target: t });
+        doIt({ t: 'use', tool: 'needle', target: t });
+      }
+    }
   };
   const open = () => {
     doIt({ t: 'use', tool: 'scalpel', target: 'skin' });

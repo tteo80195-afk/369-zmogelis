@@ -1,7 +1,7 @@
 import { PHYSIO_DT, Physiology, type Vitals } from '../sim/physiology';
 import { mulberry32 } from '../sim/rng';
 import type { CaseData, CaseVariant } from './caseTypes';
-import { CHEST_ORGANS, describeEntry, type StabPoint } from './stab';
+import { CHEST_ORGANS, chestSide, describeEntry, type StabPoint } from './stab';
 import { INSPECT, QUADRANTS, TARGET_BY_ID, TOOLS, TOOL_BY_ID, type TargetId, type ToolId } from './data';
 
 export type PrepId = 'fixKnife' | 'checklist' | 'orderBlood' | 'antibiotic' | 'warming' | 'prepWide' | 'prepNarrow';
@@ -21,7 +21,9 @@ export type Action =
   | { t: 'table'; tool: ToolId | 'set'; on: boolean }
   /** Krūtinė: pažiūrėti dreno kiekį; nuspręsti – atverti krūtinę ar stebėti. */
   | { t: 'drainCheck' }
-  | { t: 'chestDecide'; choice: 'open' | 'observe' };
+  | { t: 'chestDecide'; choice: 'open' | 'observe' }
+  /** Krūtinė: pratęsti pjūvį į pilvą (sužeisti ir pilvo organai). */
+  | { t: 'extendAbdomen' };
 
 export type Phase = 'prep' | 'op' | 'ended';
 export type Category = 'steps' | 'bleeding' | 'technique' | 'instruments' | 'safety' | 'time' | 'penalty';
@@ -78,6 +80,8 @@ export interface ActionResult {
 
 export interface Flags {
   knifeFixed: boolean;
+  /** Pleuros drenai (per diafragmą ar krūtinę pažeistam plaučiui). */
+  drains: { R: boolean; L: boolean };
   checklist: boolean;
   checklistBeforeIncision: boolean;
   bloodOrdered: boolean;
@@ -134,6 +138,8 @@ export interface Snapshot {
   stab: StabPoint | null;
   /** Atvejo failo id (kepenys, blužnis, kiti organai). */
   caseId: string;
+  /** Kuri kūno sritis atverta (scenai). */
+  region: 'abdomen' | 'chest';
   stepsDone: number;
   hintLevel: number;
   hintStep: number;
@@ -159,7 +165,7 @@ export function isValidAction(a: unknown): a is Action {
   switch (o.t) {
     case 'prep':
       return ['fixKnife', 'checklist', 'orderBlood', 'antibiotic', 'warming', 'prepWide', 'prepNarrow'].includes(String(o.id));
-    case 'begin': case 'pause': case 'count': case 'drain': case 'tempClose': case 'hint': case 'drainCheck':
+    case 'begin': case 'pause': case 'count': case 'drain': case 'tempClose': case 'hint': case 'drainCheck': case 'extendAbdomen':
       return true;
     case 'chestDecide':
       return o.choice === 'open' || o.choice === 'observe';
@@ -302,20 +308,20 @@ export class Game {
   readonly stab: StabPoint | null;
   protected stepW = STEP_TOTAL / 15;
 
-  constructor(c: CaseData, seed: number, opts: { stab?: StabPoint } = {}) {
+  constructor(c: CaseData, seed: number, opts: { stab?: StabPoint; main?: string[] } = {}) {
     this.c = c;
     this.seed = seed;
     const rng = mulberry32(seed);
     this.stab = opts.stab ?? null;
     const v0 = c.variants[Math.floor(rng() * c.variants.length)] ?? c.variants[0]!;
     // Jei atvejo variantas jau sudarytas iš dūrio (meistro lygis), jis paliekamas
-    this.variant = opts.stab && !v0.secondaries ? stabVariant(opts.stab, v0) : v0;
+    this.variant = opts.stab && !v0.secondaries ? stabVariant(opts.stab, v0, opts.main ?? ['liver']) : v0;
     this.physio = new Physiology(c.patient);
     this.stepAt = c.steps.map(() => null);
     this.stepInOrder = c.steps.map(() => true);
     this.hintLevels = c.steps.map(() => 0);
     this.f = {
-      knifeFixed: false, checklist: false, checklistBeforeIncision: false, bloodOrdered: false, antibiotic: false,
+      knifeFixed: false, drains: { R: false, L: false }, checklist: false, checklistBeforeIncision: false, bloodOrdered: false, antibiotic: false,
       warming: false, prepWide: null, incision: false, peritoneumOpen: false, suctioned: false, packed: [],
       packedEver: [], paused: false, falciformClamped: false, falciformDivided: false, retractor: false,
       capsuleTear: false, handCompression: false, pringle: false, knifeOut: false, knifeEarly: false,
@@ -416,6 +422,11 @@ export class Game {
     if (f.capsuleTear && !f.sutured) r += B.capsuleTear;
     r += B.secondaryInjury * this.secs().filter((t) => !f.secRepaired.includes(t)).length;
     return r;
+  }
+
+  /** Kur vyksta operacija (krūtinės atvejis perrašo). */
+  region(): 'abdomen' | 'chest' {
+    return 'abdomen';
   }
 
   /** Papildomas AKS kritimas (pvz., širdies tamponada); poklasiai perrašo. */
@@ -576,6 +587,28 @@ export class Game {
     }
     if (T.inside && !f.peritoneumOpen) return this.no(`${T.lt}: dar nepasiekiama, pilvaplėvė neatverta.`);
     if ((target === 'peritoneum' || target === 'fascia') && !f.incision) return this.no('Pirma reikia odos pjūvio.');
+    // Pleuros drenas: plaučio ar vidinės krūtinės arterijos sužalojimui (pilvo atveju – per diafragmą)
+    if (tool === 'tube' && (target === 'drainR' || target === 'drainL') && this.phase === 'op') {
+      const side = target === 'drainR' ? 'R' : 'L';
+      if (f.drains[side]) return this.waste('Drenas jau įstatytas.');
+      if (!this.dry) f.drains[side] = true;
+      const treat = this.secs().filter((t) => CHEST_ORGANS.includes(t) && this.stab && chestSide(this.stab, t) === side);
+      if (!treat.length) {
+        this.deduct('penalty', 3, 'Pleuros drenas įstatytas ne sužalotoje pusėje');
+        return this.err('Drenas įstatytas, bet ne toje pusėje (−3).', 3);
+      }
+      if (!this.dry) {
+        for (const t of treat) {
+          if (!f.secFound.includes(t)) f.secFound.push(t);
+          if (!f.secRepaired.includes(t)) f.secRepaired.push(t);
+        }
+        this.syncSec();
+      }
+      return this.yes(`Pleuros drenas įstatytas ${side === 'R' ? 'dešinėje' : 'kairėje'}: išteka kraujas.`);
+    }
+    if (tool === 'needle' && CHEST_ORGANS.includes(target) && this.secs().includes(target) && this.region() === 'abdomen') {
+      return this.no(`${T.lt}: pilvo pusėje nepasiekiamas – pleuros drenas sužalotoje pusėje.`);
+    }
     // Papildomo sužalojimo siuvimas (bet kuriame organe, kurį pasiekė peilis)
     if (tool === 'needle' && this.secs().includes(target) && this.phase === 'op') {
       if (!f.secFound.includes(target)) return this.waste(`${T.lt}: žaizda dar nerasta – pirma apžiūrėkite.`);
@@ -1116,6 +1149,7 @@ export class Game {
       variant: this.variant,
       stab: this.stab,
       caseId: this.c.id,
+      region: this.region(),
       stepsDone: this.stepAt.filter((x) => x !== null).length,
       hintLevel: idx < 0 ? 0 : this.hintLevels[idx]!,
       hintStep: idx + 1,
@@ -1146,8 +1180,8 @@ export function fmtTime(s: number): string {
 /** Variantas iš durtinės žaizdos: pažeisti organai (be pagrindinio) – papildomi sužalojimai. */
 const HOLLOW = ['stomach', 'bowel', 'duodenum'];
 export function stabVariant(p: StabPoint, base: CaseVariant, main: string[] = ['liver']): CaseVariant {
-  // Pilvo atvejuose krūtinės organai nevertinami (krūtinės sužalojimai – atskiras atvejis)
-  const secs = p.hits.map((h) => h[0]).filter((t) => !main.includes(t) && !CHEST_ORGANS.includes(t));
+  // Visi peilio kanalo organai (ir per diafragmą pažeistas plautis – jam pleuros drenas)
+  const secs = p.hits.map((h) => h[0]).filter((t) => !main.includes(t));
   return {
     id: `stab-${p.i}`,
     lt: `Durtinė žaizda ${describeEntry(p)}${secs.length ? `; taip pat pažeista: ${secs.length}` : ''}`,
