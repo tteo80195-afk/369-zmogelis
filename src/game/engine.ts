@@ -141,6 +141,29 @@ export interface Snapshot {
   arterial: boolean;
 }
 
+/** Ar gautas (pvz., iš tinklo) veiksmas turi teisingą formą. */
+export function isValidAction(a: unknown): a is Action {
+  if (!a || typeof a !== 'object') return false;
+  const o = a as Record<string, unknown>;
+  switch (o.t) {
+    case 'prep':
+      return ['fixKnife', 'checklist', 'orderBlood', 'antibiotic', 'warming', 'prepWide', 'prepNarrow'].includes(String(o.id));
+    case 'begin': case 'pause': case 'count': case 'drain': case 'tempClose': case 'hint':
+      return true;
+    case 'use':
+      return typeof o.tool === 'string' && Object.hasOwn(TOOL_BY_ID, o.tool) && typeof o.target === 'string' && Object.hasOwn(TARGET_BY_ID, o.target) &&
+        (o.extent === undefined || (typeof o.extent === 'number' && Number.isFinite(o.extent)));
+    case 'decide':
+      return o.choice === 'definitive' || o.choice === 'damage';
+    case 'assist':
+      return o.tool === null || (typeof o.tool === 'string' && Object.hasOwn(TOOL_BY_ID, o.tool));
+    case 'table':
+      return (o.tool === 'set' || (typeof o.tool === 'string' && Object.hasOwn(TOOL_BY_ID, o.tool))) && typeof o.on === 'boolean';
+    default:
+      return false;
+  }
+}
+
 const STEP_W = 40 / 15;
 
 /**

@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import liver from '../src/cases/liver-knife.json';
 import type { CaseData } from '../src/game/caseTypes';
-import { Game, type Action, type ActionResult } from '../src/game/engine';
+import { Game, isValidAction, type ActionResult } from '../src/game/engine';
 
 /**
  * Dvikovos kambariai. Serveris yra vienintelis teisėjas: abu pacientai skaičiuojami čia,
@@ -63,12 +63,24 @@ export function handleConnection(ws: WebSocket): void {
   let room: Room | null = null;
 
   ws.on('message', (raw) => {
+    try {
+      onMessage(raw);
+    } catch (e) {
+      // Vienas blogas pranešimas neturi nuversti serverio kitiems kambariams
+      console.error('Klaida apdorojant pranešimą:', e);
+      send(ws, { type: 'error', msg: 'Serverio klaida apdorojant veiksmą' });
+    }
+  });
+
+  const onMessage = (raw: unknown) => {
+    if (String(raw).length > 4096) return;
     let m: { type: string; [k: string]: unknown };
     try {
       m = JSON.parse(String(raw));
     } catch {
       return;
     }
+    if (!m || typeof m !== 'object') return;
     if (m.type === 'create') {
       const r: Room = { code: code(), seed: 0, players: [], started: false, createdAt: Date.now() };
       me = newPlayer(String(m.name ?? 'Chirurgas'), ws);
@@ -99,12 +111,17 @@ export function handleConnection(ws: WebSocket): void {
       startRoom(r);
     } else if (m.type === 'action' && me?.game) {
       const id = Number(m.id);
+      if (!Number.isFinite(id)) return;
       // Pasikartojantis (persiųstas) veiksmas: grąžinamas tas pats rezultatas, neatliekamas antrą kartą
       if (id <= me.lastActionId) {
         send(ws, { type: 'result', id, result: me.lastResult ?? { ok: false, msg: 'Pasikartojantis veiksmas' } });
         return;
       }
-      const result = me.game.apply(m.action as Action);
+      if (!isValidAction(m.action)) {
+        send(ws, { type: 'result', id, result: { ok: false, msg: 'Neteisingas veiksmas' } });
+        return;
+      }
+      const result = me.game.apply(m.action);
       me.lastActionId = id;
       me.lastResult = result;
       // Būsena iškart po veiksmo, kad žaidėjas iškart matytų pokytį (ir eigos juostą)
@@ -115,7 +132,7 @@ export function handleConnection(ws: WebSocket): void {
       if (room.players.length === 2 && room.players.every((p) => p.wantsRematch)) startRoom(room);
       else send(ws, { type: 'status', text: 'rematch-wait' });
     }
-  });
+  };
 
   ws.on('close', () => {
     if (me) {
