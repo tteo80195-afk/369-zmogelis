@@ -53,6 +53,8 @@ for (const a of acts) {
       if (!p) { fails.push(`${a.tool}@${a.target}: nėra vietos`); continue; }
       await page.mouse.move(p.x, p.y);
       await page.waitForTimeout(80);
+      const picked = await page.evaluate((q) => (window as any).__game.pickAt(q.x, q.y), p);
+      if (picked !== a.target && !(a.target === 'abdomen')) fails.push(`${a.tool}@${a.target}: pelė parenka ${picked}`);
       await page.mouse.click(p.x, p.y);
     }
   }

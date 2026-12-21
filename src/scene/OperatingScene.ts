@@ -427,9 +427,9 @@ export class OperatingScene {
     for (const o of [this.skinClosed, this.incisionBand, this.cutLine]) o.position.y = ym + 0.002;
     this.staples.position.y = ym - 1.082 + 0.003;
     this.npwt.position.y = ym + 0.008;
-    const yk = this.heightAt(-0.12, -0.36);
-    this.knife.position.y = yk + 0.005;
-    this.knifeFix.position.y = yk + 0.008;
+    const yk = this.heightAt(-0.12, -0.33);
+    this.knife.position.set(-0.12, yk + 0.005, -0.33);
+    this.knifeFix.position.set(-0.12, yk + 0.008, -0.33);
     this.woundShapeKey = '';
   }
 
@@ -620,11 +620,44 @@ export class OperatingScene {
       const h = firstHit(new THREE.Vector3(x, 1.0, z));
       this.addZone(id, h ? h.point.clone() : new THREE.Vector3(x, 1.04, z));
     }
+    // Kepenų žaizda: peilio kanalo vieta ant tikro kepenų paviršiaus
+    const liverObjs = (this.byId.get('liver') ?? []).filter((o) => o.name);
+    if (liverObjs.length) {
+      const rc = new THREE.Raycaster(new THREE.Vector3(-0.06, 2, -0.33), new THREE.Vector3(0, -1, 0));
+      const h = rc.intersectObjects(liverObjs, true)[0];
+      if (h) this.placeLiverWound(h.point, h.face?.normal ?? new THREE.Vector3(0, 1, 0));
+    }
     // Servetėlių vietos pagal kvadrantų žymes
     for (const [id, pack] of this.packs) {
       const m = this.markers.get(id);
       if (m) pack.position.set(m.x, m.y + 0.004, m.z);
     }
+  }
+
+  private liverWound: THREE.Mesh | null = null;
+
+  /** Visi su kepenų žaizda susiję objektai perkeliami į tikrą žaizdos vietą. */
+  private placeLiverWound(p: THREE.Vector3, n: THREE.Vector3): void {
+    this.bleedSpot.position.set(p.x, p.y + 0.003, p.z);
+    this.balloon.position.set(p.x, p.y + 0.004, p.z);
+    this.sutures.children.forEach((st, i) => st.position.set(p.x - 0.018 + i * 0.012, p.y + 0.002, p.z));
+    this.liverPacks.children.forEach((pk, i) => pk.position.set(p.x - 0.04 + i * 0.04, p.y + 0.01, p.z - 0.01));
+    this.hands.children.forEach((h, i) => h.position.set(p.x + (i === 0 ? -0.07 : 0.07), p.y + 0.015, p.z - 0.02));
+    // Tamsus žaizdos kanalas (matomas ištraukus peilį)
+    const slit = new THREE.Mesh(
+      new THREE.CircleGeometry(1, 24),
+      new THREE.MeshPhysicalMaterial({ color: 0x2a0303, roughness: 0.15, clearcoat: 1, polygonOffset: true, polygonOffsetFactor: -2 }),
+    );
+    slit.scale.set(0.006, 0.022, 1);
+    slit.position.copy(p).addScaledVector(n, 0.001);
+    slit.lookAt(p.clone().add(n));
+    slit.visible = false;
+    this.cavity.add(slit);
+    this.liverWound = slit;
+    // Peilio ašmenys nukreipti į žaizdą
+    const from = this.knife.position.clone();
+    const dir = p.clone().sub(from).normalize();
+    this.knife.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
   }
 
   private addZone(id: TargetId, p: THREE.Vector3): void {
@@ -638,6 +671,14 @@ export class OperatingScene {
 
   /** Žymės vieta ekrane (NDC), jei žinoma. */
   markerNdc(id: TargetId): { x: number; y: number } | null {
+    if (id === 'knife') {
+      const v = this.knife.localToWorld(new THREE.Vector3(0, 0.08, 0)).project(this.camera);
+      return { x: v.x, y: v.y };
+    }
+    if (id === 'skin' && this.fasciaShut) {
+      const v = this.incisionBand.getWorldPosition(new THREE.Vector3()).project(this.camera);
+      return { x: v.x, y: v.y };
+    }
     const m = this.markers.get(id);
     if (!m) return null;
     const v = m.clone();
@@ -830,6 +871,10 @@ export class OperatingScene {
   /** Grąžina taikinį po pelės žymekliu (NDC koordinatės). */
   pick(ndc: THREE.Vector2): TargetId | null {
     this.ray.setFromCamera(ndc, this.camera);
+    // Parinkimo tvarka: peilis, oda (segikliui), fascija (siuvimui), zonos, visa kita
+    if (this.knife.visible && this.ray.intersectObject(this.knife, true).length) return 'knife';
+    if (this.fasciaShut && this.ray.intersectObject(this.incisionBand, false).length) return 'skin';
+    if (this.fascia.visible && !this.fasciaShut && this.ray.intersectObject(this.fascia, false).length) return 'fascia';
     // Pirmenybė paspaudimo zonoms (iš anksto parinktos matomos kiekvienos struktūros vietos)
     if (this.cavity.visible) {
       const z = this.ray.intersectObjects(this.zones, false)[0];
@@ -897,7 +942,7 @@ export class OperatingScene {
     (this.skinClosed.material as THREE.MeshStandardMaterial).color.setHex(closedDef ? 0x8a5a4a : 0x4a2a6a);
     this.camGoal = s && s.phase !== 'prep' ? CAM_CLOSE : CAM_WIDE;
     this.woundEdges.visible = incised && !closedDef && !f?.tempClosed;
-    this.incisionBand.visible = !incised;
+    this.incisionBand.visible = !incised || (!!f?.fasciaClosed && !closedDef);
     if (!incised) {
       this.woundOpen = 0;
     } else {
@@ -912,6 +957,7 @@ export class OperatingScene {
     (this.fascia.material as THREE.MeshStandardMaterial).color.setHex(fasciaShut ? 0xe8e0cc : 0xf0ead8);
     this.fasciaShut = fasciaShut;
     this.knife.visible = !f?.knifeOut;
+    if (this.liverWound) this.liverWound.visible = !!f?.knifeOut && !f.sutured;
     this.knifeFix.visible = !!f?.knifeFixed && !f?.knifeOut;
     for (const [id, m] of this.packs) m.visible = !!f?.packed.includes(id);
     this.liverPacks.visible = !!f?.liverPacked;

@@ -21,6 +21,50 @@ Kitos komandos:
 | `npm run build` | TypeScript patikra (strict) ir surinkimas į `dist/` |
 | `node scripts/shot.mjs <url> <failas.png>` | Ekrano nuotrauka ir kadrų matavimas be naršyklės lango |
 
+## Kaip žaisti
+
+1. Pradžios ekrane pasirinkite realizmo lygį („Klinikinis“ arba „Švelnus“), grafikos kokybę ir režimą: **Treniruotė** (vienas) arba **Dvikova** (sukuriamas kambarys, nuorodą nusiunčiate varžovui).
+2. **Pasiruošimas (60 s):** įtvirtinkite peilį, atlikite saugos patikrą, užsakykite kraują, suleiskite antibiotiką, įjunkite šildymą, paruoškite lauką. „Pradėti operaciją“ – anksčiau.
+3. **Operacija (iki 15 min):** pasirinkite instrumentą kairėje arba klavišu, tada spauskite struktūrą ant paciento. Užvedus pelę rodomas pavadinimas lietuviškai, angliškai ir lotyniškai.
+4. Veiksmai trunka (pvz., kepenų siuvimas 25 s, apžiūra 6 s): ekrane rodoma eigos juosta, tuo metu pacientas toliau kraujuoja.
+5. **Aptarimas:** taškai pagal dalis, kodėl atimta, laiko juosta, teisinga eiga su šaltiniais, revanšas.
+
+| Valdymas | Veiksmas |
+| --- | --- |
+| Q, 1–9, 0, E, R | Paimti instrumentą (rankos, skalpelis … balionas) |
+| Kairys pelės klavišas | Naudoti instrumentą ant struktūros |
+| Skalpelis: laikyti ir vesti | Pjūvis paruošta linija nuo krūtinkaulio ataugos link gaktos (per trumpas pjūvis – bauda) |
+| Ratukas | Pasukti instrumentą |
+| Dešinys pelės klavišas | Padėti instrumentą |
+| Tarpas / X | Paduoti asistentui (siurbtukas, rankos, skėtiklis) / atsiimti |
+| H | Patarimas (−2 taškai, trys lygiai: ką, kuo, kur) |
+
+Komandos veiksmai (kraujo perpylimas, sprendimas, skaičiavimas, drenas, laikinas uždarymas) – mygtukai dešinėje.
+
+## Testai
+
+| Komanda | Ką tikrina |
+| --- | --- |
+| `npm test` | 37 logikos testai: ATLS klasės, partijos eiga, taškai, eilės tvarka, trukmės, instrumentai |
+| `npx tsx scripts/e2e.ts` | Visa partija naršyklėje, ekrano nuotraukos `shots/` |
+| `npx tsx scripts/e2e-mouse.ts http://localhost:8080/ shots 7` | Visa partija **tik pele ir klaviatūra** (sėkla 7 – kepenų variantas, 1 – tulžies pūslės, 2 – dvylikapirštės) |
+| `npx tsx scripts/pick-test.ts` | Kiekviena struktūra pasiekiama pele |
+| `npm run test:duel` | Dvikova per tinklą: 150 ms vėlinimas, 2 % prarastų žinučių, atsijungimas ir grįžimas |
+| `npm run test:duel-browser` | Dvikova dviejuose naršyklės languose |
+| `npx tsx scripts/perf.ts` | Greitis trims kokybės lygiams ir 10 partijų iš eilės |
+
+Testų pagreitinimas: `?speed=8` (naršyklėje, tik operacijos metu) ir `SPEED=8` (serveriui). Žaidžiant neįjungiama.
+
+## Kas dar laikina arba neveikia
+
+- FPS tikroje vaizdo plokštėje nepamatuotas (kūrimo mašinoje nėra GPU).
+- Minkštų audinių deformacija (T3) ir laisvas pjovimas neįgyvendinti: pjūvis tik paruošta linija.
+- Instrumentai, rankos, operacinė – paprastos formos (žr. ASSETS.md). Pilvo sienos raumenų nėra.
+- Patarimų paryškinimas rodo žiedą struktūros vietoje; paslėptos struktūros (inkstas, dvylikapirštė, raištis) pažymėtos blankiu žiedu.
+- Instrumentų stalo parinkimas pasiruošimo metu dar nedaromas (visi 12 instrumentų visada po ranka).
+- Kalba tik lietuvių (struktūrų pavadinimai ir anglų bei lotynų).
+- Medicininį turinį dar turi patvirtinti chirurgas; žingsniai su `needs_review: true` pažymėti aptarime.
+
 ## Greitis (T10)
 
 Matuojama `npx tsx scripts/perf.ts` (serveris turi veikti). Su tikra vaizdo plokšte: `npx tsx scripts/perf.ts http://localhost:8080/ --gpu`.
