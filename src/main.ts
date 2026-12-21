@@ -10,6 +10,7 @@ import { DuelClient } from './net/duel';
 import { HudStats } from './perf/HudStats';
 import { OperatingScene } from './scene/OperatingScene';
 import { renderDebrief } from './ui/debrief';
+import { Sound } from './ui/audio';
 
 const C = liver as unknown as CaseData;
 document.title = GAME_NAME;
@@ -34,6 +35,7 @@ world
   .then((t) => console.info(`Organų modeliai įkelti: ${t} trikampių`))
   .catch((e) => console.warn('Organų modeliai neįkelti, naudojamos paprastos formos', e));
 const stats = new HudStats(document.body);
+const sound = new Sound();
 
 // ---------- Sąsaja ----------
 const ui = document.createElement('div');
@@ -74,7 +76,11 @@ function toast(msg: string, bad = false) {
 
 async function act(a: Action) {
   if (!client) return;
+  sound.unlock();
+  if (a.t === 'use') world.useAnim();
   const r = await client.send(a);
+  if (a.t === 'use') sound.tool(a.tool, r.ok || !/−/.test(r.msg));
+  if (!r.ok && /−\d/.test(r.msg)) sound.alarm();
   if (a.t === 'hint') {
     lastHint = r.msg;
     renderHint();
@@ -95,6 +101,7 @@ function renderStart() {
     <p>${C.story.lt}</p>
     <label><input type="radio" name="real" value="clinical" checked> Klinikinis realizmas</label>
     <label><input type="radio" name="real" value="gentle"> Švelnus (mažiau kraujo)</label>
+    <label><input type="checkbox" id="mute"> Be garso</label>
     <div class="row">
       <input id="pname" placeholder="Jūsų vardas" maxlength="20" value="${localStorage.getItem('pname') ?? ''}">
     </div>
@@ -107,6 +114,7 @@ function renderStart() {
   const readOpts = () => {
     gentle = (document.querySelector('input[name=real]:checked') as HTMLInputElement).value === 'gentle';
     world.setGentle(gentle);
+    sound.muted = ($('mute') as HTMLInputElement).checked;
     const name = ($('pname') as HTMLInputElement).value.trim() || 'Chirurgas';
     localStorage.setItem('pname', name);
     return name;
@@ -134,6 +142,7 @@ function begin(c: GameClient) {
   c.onSnapshot = (s) => {
     snap = s;
     world.applySnapshot(s);
+    world.setAssistant(s.flags.assistant);
     renderHud();
   };
   c.onOpponent = (o) => {
@@ -163,9 +172,15 @@ function startDuel(name: string, room: string | null) {
 
 // ---------- Instrumentai ----------
 function renderTools() {
-  $('toolList').innerHTML = TOOLS.map(
-    (t) => `<button class="tool ${t.id === tool ? 'sel' : ''}" data-tool="${t.id}" title="${t.en}: ${t.purpose}"><kbd>${t.key}</kbd> ${t.lt}</button>`,
-  ).join('');
+  world.setHeld(tool);
+  const T = TOOL_BY_ID[tool];
+  const allowed = T.allowed.map((a) => TARGET_BY_ID[a].lt).join(', ');
+  $('toolList').innerHTML =
+    TOOLS.map(
+      (t) => `<button class="tool ${t.id === tool ? 'sel' : ''}" data-tool="${t.id}" title="${t.en}: ${t.purpose}"><kbd>${t.key}</kbd> ${t.lt}</button>`,
+    ).join('') +
+    `<div class="toolinfo"><b>${T.lt}</b> <span class="dim">${T.en}</span><br>${T.purpose}.<br><span class="dim">Laikymas:</span> ${T.grip}.<br><span class="dim">Tinka:</span> ${allowed}.<br><span class="bad">Klaidingai:</span> ${T.misuse}.${T.assist ? `<br><span class="dim">Tarpas – paduoti asistentui:</span> ${T.assist}.` : ''}</div>` +
+    `<div class="dim small">Ratukas – pasukti · dešinys klavišas – padėti · Tarpas – paduoti asistentui · X – atsiimti · H – patarimas</div>`;
   $('toolList').querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
     b.addEventListener('click', () => {
       tool = b.dataset.tool as ToolId;
@@ -176,6 +191,12 @@ function renderTools() {
 
 window.addEventListener('keydown', (e) => {
   if ((e.target as HTMLElement).tagName === 'INPUT') return;
+  if (e.code === 'Space' && snap?.phase === 'op') {
+    e.preventDefault();
+    act({ t: 'assist', tool });
+    return;
+  }
+  if ((e.key === 'x' || e.key === 'X') && snap?.phase === 'op') act({ t: 'assist', tool: null });
   const t = TOOLS.find((x) => x.key.toLowerCase() === e.key.toLowerCase());
   if (t) {
     tool = t.id;
@@ -226,6 +247,7 @@ function renderHud() {
   } else if (s.phase === 'op') {
     acts =
       `<h3>Komanda</h3>` +
+      `<div class="small">Asistentas: ${f.assistant ? TOOL_BY_ID[f.assistant].lt : 'laisvas'}</div>` +
       (!f.checklist ? b('prep:checklist', 'Saugos patikra', false) : '') +
       (!f.bloodOrdered ? b('prep:orderBlood', 'Užsakyti kraują', false) : '') +
       (!f.warming ? b('prep:warming', 'Šildymas', false) : '') +
@@ -321,8 +343,18 @@ function refreshDuelVerdict() {
 
 // ---------- Pelė ----------
 const ndc = new THREE.Vector2();
+renderer.domElement.addEventListener('wheel', (e) => {
+  world.rotateHeld(e.deltaY * 0.004);
+}, { passive: true });
+renderer.domElement.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  tool = 'hands';
+  renderTools();
+  toast('Instrumentas padėtas ant stalo');
+});
 renderer.domElement.addEventListener('pointermove', (e) => {
   ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  world.aim(ndc);
   const id = snap ? world.pick(ndc) : null;
   const tip = $('tip');
   if (id) {
@@ -357,12 +389,17 @@ window.addEventListener('resize', () => {
   snap: () => snap,
   startSolo,
   opponent: () => opponent,
+  screenOf: (id: TargetId) => {
+    const p = world.ndcOf(id);
+    return p ? { x: ((p.x + 1) / 2) * window.innerWidth, y: ((1 - p.y) / 2) * window.innerHeight } : null;
+  },
 };
 
 let prev = performance.now();
 renderer.setAnimationLoop(() => {
   const now = performance.now();
   world.update(Math.min(0.1, (now - prev) / 1000));
+  if (snap) sound.monitor(now / 1000, snap.vitals.hr, snap.vitals.spo2, snap.phase !== 'ended' || !snap.vitals.dead);
   prev = now;
   renderer.render(world.scene, world.camera);
   stats.tick(renderer, `${GAME_NAME} ${VERSION}`);

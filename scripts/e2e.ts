@@ -39,6 +39,22 @@ const s0 = await snap();
 const secondary = s0.variant.secondary;
 const choice = s0.variant.id === 'duodenum' ? 'damage' : 'definitive';
 const actions = correctPlay(secondary, choice);
+// Tikri pelės paspaudimai: pradėti operaciją mygtuku, pasirinkti skalpelį klavišu, paspausti odą.
+await page.evaluate(() => (window as any).__game.act({ t: 'prep', id: 'fixKnife' }));
+await page.click('button[data-act="begin"]');
+await page.waitForTimeout(1800);
+await page.keyboard.press('1');
+const skin = await page.evaluate(() => (window as any).__game.screenOf('skin'));
+await page.mouse.move(skin.x, skin.y);
+await page.waitForTimeout(300);
+await page.mouse.click(skin.x, skin.y);
+await page.waitForTimeout(500);
+const clicked = await snap();
+if (!clicked.flags.incision) {
+  console.error('Pelės paspaudimas ant odos nepadarė pjūvio', skin);
+  process.exit(1);
+}
+console.log('Pelė: pjūvis padarytas paspaudus odą', skin);
 let i = 0;
 for (const a of actions) {
   await page.evaluate((a) => (window as any).__game.act(a), a as any);

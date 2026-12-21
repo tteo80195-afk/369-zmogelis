@@ -65,3 +65,6 @@ kbd { display: inline-block; min-width: 18px; text-align: center; font: 11px ui-
 .review { font-size: 11px; color: #ffd27a; border: 1px solid #8a6d1f; border-radius: 4px; padding: 0 4px; }
 a { color: #7fd3ff; }
 .duel-result { background: #12313a; border: 1px solid #2a9c80; border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+.toolinfo { margin-top: 8px; font-size: 12px; background: #0e1a20; border-radius: 6px; padding: 6px 8px; line-height: 1.45; }
+.bad { color: #ff8a8a; }
+#tools { max-height: calc(100vh - 16px); overflow: auto; }

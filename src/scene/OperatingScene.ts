@@ -5,6 +5,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { tissue, TISSUE } from './textures';
 import { buildRoom } from './room';
+import { buildInstrument } from './instruments';
+import type { ToolId } from '../game/data';
 
 /**
  * Operacinė iš paprastų formų (laikini modeliai, žr. ASSETS.md).
@@ -53,6 +55,15 @@ export class OperatingScene {
   private t = 0;
   private lastSnap: Snapshot | null = null;
   private camGoal = CAM_WIDE;
+  private held: THREE.Group | null = null;
+  private heldId: ToolId | null = null;
+  private heldRot = 0;
+  private dip = 0;
+  private readonly heldPos = new THREE.Vector3(0.2, 1.15, -0.1);
+  private readonly heldGoal = new THREE.Vector3(0.2, 1.15, -0.1);
+  private assistantModel: THREE.Group | null = null;
+  private assistantId: ToolId | null = null;
+  private readonly instrumentCache = new Map<ToolId, THREE.Group>();
   private readonly camLook = CAM_WIDE.look.clone();
 
   constructor(aspect: number) {
@@ -420,6 +431,75 @@ export class OperatingScene {
     this.addTarget(o, id, false);
   }
 
+  private instrument(id: ToolId): THREE.Group {
+    let g = this.instrumentCache.get(id);
+    if (!g) {
+      g = buildInstrument(id);
+      this.instrumentCache.set(id, g);
+    }
+    return g;
+  }
+
+  /** Rankoje laikomas instrumentas (seka pelę). */
+  setHeld(id: ToolId): void {
+    if (this.heldId === id) return;
+    if (this.held) this.scene.remove(this.held);
+    this.heldId = id;
+    this.held = this.instrument(id).clone();
+    this.held.scale.setScalar(id === 'retractor' ? 1 : 1.25);
+    this.scene.add(this.held);
+  }
+
+  rotateHeld(delta: number): void {
+    this.heldRot += delta;
+  }
+
+  /** Trumpas „panaudojimo“ judesys. */
+  useAnim(): void {
+    this.dip = 1;
+  }
+
+  /** Asistento laikomas instrumentas rodomas šalia žaizdos. */
+  setAssistant(id: ToolId | null): void {
+    if (this.assistantId === id) return;
+    if (this.assistantModel) this.scene.remove(this.assistantModel);
+    this.assistantModel = null;
+    this.assistantId = id;
+    if (!id) return;
+    const m = this.instrument(id).clone();
+    m.scale.setScalar(1.25);
+    if (id === 'suction') {
+      m.position.set(0.09, 1.04, -0.18);
+      m.rotation.set(0.5, 0, 0.6);
+    } else if (id === 'hands') {
+      m.position.set(-0.06, 1.06, -0.36);
+      m.rotation.set(-1.2, 0, 0);
+    } else {
+      m.position.set(0, 1.1, -0.02);
+    }
+    this.assistantModel = m;
+    this.scene.add(m);
+  }
+
+  /** Pelės padėtis: instrumentas „paliečia“ paviršių po žymekliu. */
+  aim(ndc: THREE.Vector2): void {
+    this.ray.setFromCamera(ndc, this.camera);
+    const hits = this.ray.intersectObjects(this.scene.children.filter((o) => o !== this.held && o !== this.assistantModel), true);
+    const hit = hits.find((h) => isVisible(h.object) && (h.object as THREE.Mesh).material && ((h.object as THREE.Mesh).material as THREE.Material).visible !== false);
+    if (hit) this.heldGoal.copy(hit.point);
+    else this.heldGoal.copy(this.ray.ray.at(1.0, new THREE.Vector3()));
+  }
+
+  /** Taikinio centro vieta ekrane (testams): NDC koordinatės. */
+  ndcOf(id: TargetId): { x: number; y: number } | null {
+    const objs = (this.byId.get(id) ?? []).filter((o) => isVisible(o));
+    const o = objs[objs.length - 1];
+    if (!o) return null;
+    const c = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
+    c.project(this.camera);
+    return { x: c.x, y: c.y };
+  }
+
   /** Grąžina taikinį po pelės žymekliu (NDC koordinatės). */
   pick(ndc: THREE.Vector2): TargetId | null {
     this.ray.setFromCamera(ndc, this.camera);
@@ -489,6 +569,14 @@ export class OperatingScene {
     this.camera.position.lerp(this.camGoal.pos, kc);
     this.camLook.lerp(this.camGoal.look, kc);
     this.camera.lookAt(this.camLook);
+    if (this.held) {
+      this.heldPos.lerp(this.heldGoal, 1 - Math.exp(-dt * 18));
+      this.dip = Math.max(0, this.dip - dt * 4);
+      const lift = 0.004 + Math.sin(this.dip * Math.PI) * -0.003 + (1 - this.dip) * 0.0;
+      this.held.position.copy(this.heldPos).add(new THREE.Vector3(0, lift, 0));
+      // Instrumentas pakreiptas į žiūrovą, sukamas ratuku
+      this.held.rotation.set(-0.55, this.heldRot, 0.25);
+    }
     const s = this.lastSnap;
     const bleed = s?.vitals.bleedMlMin ?? 0;
     const suctionAgo = s ? s.time : 0;

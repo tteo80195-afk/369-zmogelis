@@ -14,7 +14,8 @@ export type Action =
   | { t: 'count' }
   | { t: 'drain' }
   | { t: 'tempClose' }
-  | { t: 'hint' };
+  | { t: 'hint' }
+  | { t: 'assist'; tool: ToolId | null };
 
 export type Phase = 'prep' | 'op' | 'ended';
 export type Category = 'steps' | 'bleeding' | 'technique' | 'instruments' | 'safety' | 'time' | 'penalty';
@@ -105,6 +106,8 @@ export interface Flags {
   fasciaClosed: boolean;
   skinClosed: boolean;
   tempClosed: boolean;
+  /** Ką laiko asistentas. */
+  assistant: ToolId | null;
 }
 
 export interface Snapshot {
@@ -169,7 +172,7 @@ export class Game {
       capsuleTear: false, handCompression: false, pringle: false, knifeOut: false, knifeEarly: false,
       coagulated: false, sutured: false, liverPacked: false, balloon: false, inspected: [], secondaryFound: false,
       secondaryRepaired: false, decision: null, damageIndicatedAtDecision: false, counted: false, drain: false,
-      fasciaClosed: false, skinClosed: false, tempClosed: false,
+      fasciaClosed: false, skinClosed: false, tempClosed: false, assistant: null,
     };
     this.log('info', `Atvejis: ${c.title.lt}. ${c.story.lt}`);
   }
@@ -189,6 +192,10 @@ export class Game {
     this.time += PHYSIO_DT;
     if (this.phase === 'prep' && this.time >= this.c.prepSeconds) this.beginOp();
     if (this.phase === 'op') this.opTime = this.time - this.opStart;
+    if (this.f.assistant === 'suction' && this.f.peritoneumOpen) {
+      this.lastSuction = this.time;
+      this.f.suctioned = true;
+    }
     const base = this.baseBleed();
     this.physio.step(PHYSIO_DT, {
       baseBleedMlMin: base,
@@ -264,6 +271,7 @@ export class Game {
       case 'drain': r = this.drain(); break;
       case 'tempClose': r = this.tempClose(); break;
       case 'hint': r = this.hint(); break;
+      case 'assist': r = this.assist(a.tool); break;
     }
     this.updateSteps();
     return r;
@@ -480,6 +488,24 @@ export class Game {
       return this.yes(`${T.lt} tamponuotas.`);
     }
     return this.waste('Nieko nepakito.');
+  }
+
+  private assist(tool: ToolId | null): ActionResult {
+    if (this.phase !== 'op') return this.no('Asistentas padeda tik operacijos metu.');
+    if (tool === null) {
+      if (this.f.assistant === 'hands') this.f.handCompression = false;
+      this.f.assistant = null;
+      return this.yes('Asistentas atidavė instrumentą.');
+    }
+    if (tool !== 'suction' && tool !== 'hands' && tool !== 'retractor') {
+      return this.no(`Asistentas gali laikyti siurbtuką arba spausti kepenis; ${TOOL_BY_ID[tool].lt} lieka jums.`);
+    }
+    if (tool === 'hands') {
+      if (!this.f.peritoneumOpen) return this.no('Pilvas dar neatvertas.');
+      this.f.handCompression = true;
+    }
+    this.f.assistant = tool;
+    return this.yes(tool === 'suction' ? 'Asistentas nuolat siurbia kraują.' : tool === 'hands' ? 'Asistentas spaudžia kepenis.' : 'Asistentas laiko skėtiklį.');
   }
 
   private pause(): ActionResult {
