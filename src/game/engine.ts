@@ -774,7 +774,14 @@ export class Game {
     this.hintLevels[idx] = lvl + 1;
     this.hintsUsed++;
     const s = this.c.steps[idx]!;
-    const text = lvl === 0 ? s.hint.what : lvl === 1 ? s.hint.with : `Vieta paryškinta: ${s.hint.where.join(', ')}`;
+    const BTN: Record<string, string> = {
+      'prep:fixKnife': '„Įtvirtinti peilį“', 'prep:checklist': '„Saugos patikra“', 'prep:orderBlood': '„Užsakyti kraują“',
+      'prep:antibiotic': '„Antibiotikas“', 'prep:warming': '„Šildymas“', 'prep:prepWide': '„Paruošti lauką plačiai“',
+      'act:pause': '„Pauzė: perpilti kraują“', 'act:decide': 'sprendimo mygtukai', 'act:count': '„Skaičiuoti“',
+      'act:drain': '„Įstatyti dreną“', 'act:tempClose': '„Laikinas uždarymas“',
+    };
+    const where = s.hint.where.map((w) => (Object.hasOwn(TARGET_BY_ID, w) ? TARGET_BY_ID[w as TargetId].lt : BTN[w] ?? w));
+    const text = lvl === 0 ? s.hint.what : lvl === 1 ? s.hint.with : `Vieta paryškinta: ${where.join(', ')}`;
     this.deduct('penalty', 2, `Patarimas (${lvl + 1} lygis), ${s.n} žingsnis`);
     this.log('hint', `Patarimas ${s.n}.${lvl + 1}: ${text}`, 2);
     return { ok: true, msg: text };

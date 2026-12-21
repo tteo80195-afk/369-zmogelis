@@ -344,7 +344,9 @@ function renderHud() {
       (f.decision === 'damage' ? b('tempClose', 'Laikinas uždarymas (neigiamo slėgio tvarstis)', f.tempClosed, lock) : '');
   }
   if (s.phase !== 'ended') {
-    acts += `<button id="hintBtn" data-act="hint" class="hint">Patarimas: −2 taškai${s.hintLevel ? ` (lygis ${s.hintLevel + 1}/3)` : ''}</button>`;
+    acts += s.hintLevel >= 3
+      ? `<button id="hintBtn" class="hint" disabled>Šiam žingsniui panaudoti visi 3 patarimai</button>`
+      : `<button id="hintBtn" data-act="hint" class="hint">Patarimas: −2 taškai${s.hintLevel ? ` (${s.hintLevel + 1}/3 lygis)` : ''}</button>`;
   }
   const actsEl = $('acts');
   if (actsEl.dataset.html !== acts) {
