@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "serve": "tsx server/index.ts",
     "test": "vitest run",
-    "e2e": "node scripts/e2e.mjs"
+    "e2e": "tsx scripts/e2e.ts"
   },
   "dependencies": {
     "three": "^0.188.0",

@@ -1,0 +1,456 @@
+import * as THREE from 'three';
+import type { Snapshot } from '../game/engine';
+import type { TargetId } from '../game/data';
+
+/**
+ * Operacinė iš paprastų formų (laikini modeliai, žr. ASSETS.md).
+ * Pacientas guli aukštielninkas: galva −z, kojos +z. Kamera iš kojų pusės, todėl
+ * paciento dešinė (kepenys) yra ekrano kairėje.
+ */
+export class OperatingScene {
+  readonly scene = new THREE.Scene();
+  readonly camera: THREE.PerspectiveCamera;
+  private readonly targets: THREE.Object3D[] = [];
+  private readonly byId = new Map<TargetId, THREE.Object3D[]>();
+  private readonly highlighted = new Set<THREE.Mesh>();
+  private readonly ray = new THREE.Raycaster();
+
+  // Būsenai priklausomi objektai
+  private readonly skinClosed: THREE.Mesh;
+  private readonly woundEdges: THREE.Group;
+  private readonly peritoneum: THREE.Mesh;
+  private readonly cavity: THREE.Group;
+  private readonly bloodPool: THREE.Mesh;
+  private readonly bloodMat: THREE.MeshStandardMaterial;
+  private readonly knife: THREE.Group;
+  private readonly knifeFix: THREE.Mesh;
+  private readonly packs = new Map<TargetId, THREE.Mesh>();
+  private readonly liverPacks: THREE.Group;
+  private readonly retractor: THREE.Group;
+  private readonly pringleClamp: THREE.Mesh;
+  private readonly hands: THREE.Group;
+  private readonly balloon: THREE.Mesh;
+  private readonly sutures: THREE.Group;
+  private readonly falciformMesh: THREE.Mesh;
+  private readonly secondaryMark: THREE.Mesh;
+  private readonly fascia: THREE.Mesh;
+  private readonly staples: THREE.Group;
+  private readonly npwt: THREE.Mesh;
+  private readonly bleedSpot: THREE.Mesh;
+  private gentle = false;
+  private torsoMat!: THREE.MeshPhysicalMaterial;
+  private readonly windowPlanes = [
+    new THREE.Plane(new THREE.Vector3(-1, 0, 0), -0.14),
+    new THREE.Plane(new THREE.Vector3(1, 0, 0), -0.14),
+    new THREE.Plane(new THREE.Vector3(0, 0, -1), -0.47),
+    new THREE.Plane(new THREE.Vector3(0, 0, 1), -0.03),
+    new THREE.Plane(new THREE.Vector3(0, -1, 0), 1.0),
+  ];
+  private t = 0;
+  private lastSnap: Snapshot | null = null;
+
+  constructor(aspect: number) {
+    const s = this.scene;
+    s.background = new THREE.Color(0x0a1014);
+    s.fog = new THREE.Fog(0x0a1014, 4, 9);
+    this.camera = new THREE.PerspectiveCamera(40, aspect, 0.05, 30);
+    this.camera.position.set(0, 1.62, 0.42);
+    this.camera.lookAt(0, 1.0, -0.24);
+
+    // Šviesa: operacinė lempa ir tamsesnis kambarys
+    s.add(new THREE.HemisphereLight(0x9fb8c8, 0x1a1410, 0.35));
+    const lamp = new THREE.SpotLight(0xfff6e8, 14, 5, Math.PI / 7, 0.6, 1.2);
+    lamp.position.set(0.15, 2.7, 0.25);
+    lamp.target.position.set(0, 1, -0.1);
+    lamp.castShadow = true;
+    lamp.shadow.mapSize.set(1024, 1024);
+    lamp.shadow.bias = -0.0005;
+    s.add(lamp, lamp.target);
+    const fill = new THREE.DirectionalLight(0xbcd4ff, 0.4);
+    fill.position.set(-2, 3, 2);
+    s.add(fill);
+
+    // Grindys ir stalas
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshStandardMaterial({ color: 0x1d2a2e, roughness: 0.9 }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    s.add(floor);
+    const steel = new THREE.MeshStandardMaterial({ color: 0x9aa4aa, metalness: 0.9, roughness: 0.25 });
+    const tableTop = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 2.1), new THREE.MeshStandardMaterial({ color: 0x23323a, roughness: 0.7 }));
+    tableTop.position.set(0, 0.84, -0.2);
+    tableTop.receiveShadow = true;
+    const column = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.8, 16), steel);
+    column.position.set(0, 0.42, -0.2);
+    s.add(tableTop, column);
+
+    // Apklotai (žali)
+    const drapeMat = new THREE.MeshStandardMaterial({ color: 0x1f5248, roughness: 0.95 });
+    const drapeL = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.02, 2.0), drapeMat);
+    drapeL.position.set(-0.42, 1.03, -0.2);
+    const drapeR = drapeL.clone();
+    drapeR.position.x = 0.42;
+    const drapeTop = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.02, 0.5), drapeMat);
+    drapeTop.position.set(0, 1.04, -0.72);
+    const drapeBottom = drapeTop.clone();
+    drapeBottom.position.z = 0.55;
+    s.add(drapeL, drapeR, drapeTop, drapeBottom);
+
+    // Kūnas
+    const skinMat = new THREE.MeshPhysicalMaterial({
+      color: 0xc98f74, roughness: 0.55, sheen: 0.4, sheenColor: new THREE.Color(0xffc0a0), side: THREE.DoubleSide,
+      // Pilvo langas: atvėrus pilvą kūno paviršius šioje dėžėje nepiešiamas (clipIntersection).
+      clippingPlanes: [], clipIntersection: true,
+    });
+    this.torsoMat = skinMat;
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.75, 8, 24), skinMat);
+    torso.rotation.x = Math.PI / 2;
+    torso.scale.set(1.05, 1, 0.62);
+    torso.position.set(0, 0.97, -0.2);
+    torso.castShadow = true;
+    torso.receiveShadow = true;
+    s.add(torso);
+
+    // Odos vidurio linija (pjūvio vieta)
+    this.skinClosed = new THREE.Mesh(
+      new THREE.BoxGeometry(0.012, 0.004, 0.5),
+      new THREE.MeshStandardMaterial({ color: 0x7a3a8a, emissive: 0x2a0a30, roughness: 0.6 }),
+    );
+    this.skinClosed.position.set(0, 1.078, -0.22);
+    this.addTarget(this.skinClosed, 'skin');
+
+    // Atverta žaizda: kraštai ir ertmė
+    this.woundEdges = new THREE.Group();
+    const edgeMat = new THREE.MeshStandardMaterial({ color: 0xc46a5a, roughness: 0.5 });
+    for (const sx of [-1, 1]) {
+      const e = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 0.52), edgeMat);
+      e.position.set(sx * 0.15, 1.07, -0.22);
+      this.woundEdges.add(e);
+    }
+    s.add(this.woundEdges);
+
+    this.peritoneum = new THREE.Mesh(
+      new THREE.BoxGeometry(0.27, 0.004, 0.5),
+      new THREE.MeshPhysicalMaterial({ color: 0xe8c3b6, roughness: 0.3, transmission: 0.2, transparent: true, opacity: 0.9 }),
+    );
+    this.peritoneum.position.set(0, 1.06, -0.22);
+    this.addTarget(this.peritoneum, 'peritoneum');
+
+    this.fascia = new THREE.Mesh(
+      new THREE.BoxGeometry(0.27, 0.004, 0.5),
+      new THREE.MeshStandardMaterial({ color: 0xf0ead8, roughness: 0.4 }),
+    );
+    this.fascia.position.set(0, 1.065, -0.22);
+    this.addTarget(this.fascia, 'fascia');
+
+    this.cavity = new THREE.Group();
+    s.add(this.cavity);
+    const cavityBox = new THREE.Mesh(
+      new THREE.BoxGeometry(0.29, 0.1, 0.52),
+      new THREE.MeshStandardMaterial({ color: 0x4a1612, roughness: 0.7, side: THREE.BackSide }),
+    );
+    cavityBox.position.set(0, 1.0, -0.22);
+    this.cavity.add(cavityBox);
+    const cavityHit = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.01, 0.5), new THREE.MeshBasicMaterial({ visible: false }));
+    cavityHit.position.set(0, 0.955, -0.22);
+    this.cavity.add(cavityHit);
+    this.addTarget(cavityHit, 'abdomen', false);
+
+    const wet = (color: number, rough = 0.28) =>
+      new THREE.MeshPhysicalMaterial({ color, roughness: rough, clearcoat: 0.8, clearcoatRoughness: 0.2, sheen: 0.3 });
+
+    // Diafragma
+    const diaphragm = new THREE.Mesh(new THREE.SphereGeometry(0.16, 24, 12, 0, Math.PI * 2, 0, Math.PI / 3), wet(0xa04a42, 0.5));
+    diaphragm.scale.set(0.9, 0.35, 0.4);
+    diaphragm.rotation.x = -Math.PI / 2.2;
+    diaphragm.position.set(0, 1.0, -0.47);
+    this.cavityTarget(diaphragm, 'diaphragm');
+
+    // Kepenys (paciento dešinė = ekrano kairė)
+    const liver = new THREE.Mesh(new THREE.SphereGeometry(0.1, 32, 20), wet(0x6e1f1a, 0.22));
+    liver.scale.set(1.25, 0.42, 0.9);
+    liver.position.set(-0.06, 1.02, -0.36);
+    this.cavityTarget(liver, 'liver');
+
+    this.falciformMesh = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.05, 0.12), wet(0xe0b0a0, 0.4));
+    this.falciformMesh.position.set(0.02, 1.05, -0.38);
+    this.cavityTarget(this.falciformMesh, 'falciform');
+
+    const gall = new THREE.Mesh(new THREE.SphereGeometry(0.025, 16, 12), wet(0x3f7a3a, 0.2));
+    gall.scale.set(1, 0.7, 1.6);
+    gall.position.set(-0.03, 1.005, -0.28);
+    this.cavityTarget(gall, 'gallbladder');
+
+    const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.08, 12), wet(0xd8a890, 0.35));
+    hd.rotation.z = Math.PI / 2.4;
+    hd.position.set(0.0, 1.0, -0.27);
+    this.cavityTarget(hd, 'hepatoduodenal');
+
+    const stomach = new THREE.Mesh(new THREE.SphereGeometry(0.07, 24, 16), wet(0xc98a80, 0.35));
+    stomach.scale.set(1.1, 0.5, 0.9);
+    stomach.position.set(0.08, 1.005, -0.33);
+    this.cavityTarget(stomach, 'stomach');
+
+    const duo = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.012, 10, 24, Math.PI * 1.3), wet(0xd49a86, 0.35));
+    duo.rotation.x = -Math.PI / 2;
+    duo.position.set(0.03, 0.99, -0.22);
+    this.cavityTarget(duo, 'duodenum');
+
+    const kidney = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), wet(0x7a2e28, 0.3));
+    kidney.scale.set(0.8, 0.6, 1.4);
+    kidney.position.set(-0.1, 0.975, -0.2);
+    this.cavityTarget(kidney, 'kidney');
+
+    const bowel = new THREE.Group();
+    const bowelMat = wet(0xe0a090, 0.3);
+    for (let i = 0; i < 7; i++) {
+      const loop = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.013, 10, 20), bowelMat);
+      loop.rotation.x = -Math.PI / 2 + (i % 2) * 0.4;
+      loop.position.set(((i % 3) - 1) * 0.07, 0.99, -0.14 + Math.floor(i / 3) * 0.07);
+      bowel.add(loop);
+    }
+    this.cavityTarget(bowel, 'bowel');
+
+    // Kvadrantų zonos (servetėlėms)
+    const quadPos: [TargetId, number, number][] = [
+      ['quad_RUQ', -0.1, -0.3], ['quad_LUQ', 0.1, -0.3], ['quad_RLQ', -0.1, -0.08], ['quad_LLQ', 0.1, -0.08], ['pelvis', 0, 0.0],
+    ];
+    const packMat = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.9 });
+    for (const [id, x, z] of quadPos) {
+      const zone = new THREE.Mesh(
+        new THREE.CircleGeometry(0.035, 20),
+        new THREE.MeshBasicMaterial({ color: 0x7fd3ff, transparent: true, opacity: 0.22, depthWrite: false }),
+      );
+      zone.rotation.x = -Math.PI / 2;
+      zone.position.set(x, 1.055, z);
+      this.cavityTarget(zone, id);
+      const pack = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.012, 0.05), packMat);
+      pack.position.set(x, 1.04, z);
+      pack.visible = false;
+      this.cavity.add(pack);
+      this.packs.set(id, pack);
+    }
+
+    this.liverPacks = new THREE.Group();
+    for (let i = 0; i < 3; i++) {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.012, 0.05), packMat);
+      p.position.set(-0.1 + i * 0.04, 1.06, -0.38);
+      p.rotation.y = i * 0.3;
+      this.liverPacks.add(p);
+    }
+    this.cavity.add(this.liverPacks);
+
+    // Kraujas
+    this.bloodMat = new THREE.MeshPhysicalMaterial({ color: 0x6a0000, roughness: 0.1, clearcoat: 1, transparent: true, opacity: 0.85 });
+    this.bloodPool = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.002, 0.5), this.bloodMat);
+    this.bloodPool.position.set(0, 0.96, -0.22);
+    this.cavity.add(this.bloodPool);
+    this.bleedSpot = new THREE.Mesh(new THREE.SphereGeometry(0.018, 12, 8), new THREE.MeshStandardMaterial({ color: 0xa00000, emissive: 0x400000, roughness: 0.1 }));
+    this.bleedSpot.position.set(-0.11, 1.055, -0.3);
+    this.cavity.add(this.bleedSpot);
+
+    // Peilis dešinėje pašonėje
+    this.knife = new THREE.Group();
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.12, 14), new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.6 }));
+    handle.position.y = 0.06;
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.008, 0.02), steel);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.12, 0.003), steel);
+    blade.position.y = -0.06;
+    this.knife.add(handle, guard, blade);
+    this.knife.position.set(-0.155, 1.06, -0.33);
+    this.knife.rotation.z = 0.55;
+    this.addTarget(this.knife, 'knife');
+    this.knifeFix = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.01, 8, 20), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }));
+    this.knifeFix.rotation.x = Math.PI / 2;
+    this.knifeFix.position.set(-0.155, 1.065, -0.33);
+    s.add(this.knifeFix);
+
+    // Skėtiklis
+    this.retractor = new THREE.Group();
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.012, 0.012), steel);
+    bar.position.set(0, 1.1, 0.03);
+    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.06, 0.012), steel);
+    armL.position.set(-0.17, 1.07, 0.03);
+    const armR = armL.clone();
+    armR.position.x = 0.17;
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.5), steel);
+    rail.position.set(-0.22, 1.1, -0.22);
+    const rail2 = rail.clone();
+    rail2.position.x = 0.22;
+    this.retractor.add(bar, armL, armR, rail, rail2);
+    s.add(this.retractor);
+
+    this.pringleClamp = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.008, 0.012), steel);
+    this.pringleClamp.position.set(0.0, 1.015, -0.27);
+    this.pringleClamp.rotation.y = 0.6;
+    this.cavity.add(this.pringleClamp);
+
+    this.hands = new THREE.Group();
+    const gloveMat = new THREE.MeshStandardMaterial({ color: 0xe8d9b5, roughness: 0.5 });
+    for (const sx of [-1, 1]) {
+      const h = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.09, 4, 12), gloveMat);
+      h.rotation.x = Math.PI / 2;
+      h.position.set(-0.06 + sx * 0.07, 1.08, -0.36);
+      this.hands.add(h);
+    }
+    s.add(this.hands);
+
+    this.balloon = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 8), new THREE.MeshStandardMaterial({ color: 0xeedd66, roughness: 0.3 }));
+    this.balloon.position.set(-0.11, 1.055, -0.3);
+    this.cavity.add(this.balloon);
+
+    this.sutures = new THREE.Group();
+    const sutMat = new THREE.MeshStandardMaterial({ color: 0x3050c0 });
+    for (let i = 0; i < 4; i++) {
+      const st = new THREE.Mesh(new THREE.TorusGeometry(0.008, 0.0015, 6, 12), sutMat);
+      st.position.set(-0.125 + i * 0.012, 1.058, -0.3);
+      st.rotation.y = Math.PI / 2;
+      this.sutures.add(st);
+    }
+    this.cavity.add(this.sutures);
+
+    this.secondaryMark = new THREE.Mesh(new THREE.SphereGeometry(0.01, 10, 8), new THREE.MeshStandardMaterial({ color: 0x5a3a10, emissive: 0x201000 }));
+    this.cavity.add(this.secondaryMark);
+
+    this.staples = new THREE.Group();
+    for (let i = 0; i < 10; i++) {
+      const st = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.004, 0.004), steel);
+      st.position.set(0, 1.082, -0.44 + i * 0.048);
+      this.staples.add(st);
+    }
+    s.add(this.staples);
+
+    this.npwt = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.02, 0.55), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.9 }));
+    this.npwt.position.set(0, 1.08, -0.22);
+    s.add(this.npwt);
+
+    // Instrumentų stalas
+    const mayo = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.02, 0.35), steel);
+    mayo.position.set(0.7, 1.05, 0.25);
+    s.add(mayo);
+
+    this.applySnapshot(null);
+  }
+
+  setGentle(g: boolean): void {
+    this.gentle = g;
+    this.bloodMat.color.set(g ? 0x3a1a1a : 0x6a0000);
+  }
+
+  private addTarget(o: THREE.Object3D, id: TargetId, add = true): void {
+    o.userData.target = id;
+    if (add) this.scene.add(o);
+    this.targets.push(o);
+    const list = this.byId.get(id) ?? [];
+    list.push(o);
+    this.byId.set(id, list);
+    o.traverse((c) => {
+      if ((c as THREE.Mesh).isMesh) {
+        c.castShadow = true;
+        c.receiveShadow = true;
+      }
+    });
+  }
+
+  private cavityTarget(o: THREE.Object3D, id: TargetId): void {
+    this.cavity.add(o);
+    this.addTarget(o, id, false);
+  }
+
+  /** Grąžina taikinį po pelės žymekliu (NDC koordinatės). */
+  pick(ndc: THREE.Vector2): TargetId | null {
+    this.ray.setFromCamera(ndc, this.camera);
+    const hits = this.ray.intersectObjects(this.targets.filter((t) => isVisible(t)), true);
+    for (const h of hits) {
+      let o: THREE.Object3D | null = h.object;
+      while (o && o.userData.target === undefined) o = o.parent;
+      if (o) return o.userData.target as TargetId;
+    }
+    return null;
+  }
+
+  highlight(ids: string[]): void {
+    for (const m of this.highlighted) {
+      const mat = m.material as THREE.MeshStandardMaterial;
+      if (mat.emissive) mat.emissive.setHex(m.userData.baseEmissive ?? 0);
+    }
+    this.highlighted.clear();
+    for (const id of ids) {
+      for (const o of this.byId.get(id as TargetId) ?? []) {
+        o.traverse((c) => {
+          const m = c as THREE.Mesh;
+          const mat = m.material as THREE.MeshStandardMaterial | undefined;
+          if (m.isMesh && mat?.emissive) {
+            if (m.userData.baseEmissive === undefined) m.userData.baseEmissive = mat.emissive.getHex();
+            this.highlighted.add(m);
+          }
+        });
+      }
+    }
+  }
+
+  applySnapshot(s: Snapshot | null): void {
+    this.lastSnap = s;
+    const f = s?.flags;
+    const incised = !!f?.incision;
+    const open = !!f?.peritoneumOpen;
+    const closedDef = !!(f?.fasciaClosed && f?.skinClosed);
+    this.skinClosed.visible = !incised || closedDef;
+    (this.skinClosed.material as THREE.MeshStandardMaterial).color.setHex(closedDef ? 0x8a5a4a : 0x7a3a8a);
+    this.woundEdges.visible = incised && !closedDef && !f?.tempClosed;
+    this.torsoMat.clippingPlanes = incised && !closedDef && !f?.tempClosed ? this.windowPlanes : [];
+    this.peritoneum.visible = incised && !open;
+    this.cavity.visible = open && !closedDef && !f?.tempClosed;
+    this.fascia.visible = !!(f?.decision === 'definitive' && !f.fasciaClosed && open);
+    this.knife.visible = !f?.knifeOut;
+    this.knifeFix.visible = !!f?.knifeFixed && !f?.knifeOut;
+    for (const [id, m] of this.packs) m.visible = !!f?.packed.includes(id);
+    this.liverPacks.visible = !!f?.liverPacked;
+    this.retractor.visible = !!f?.retractor && !closedDef && !f?.tempClosed;
+    this.pringleClamp.visible = !!f?.pringle;
+    this.hands.visible = !!f?.handCompression && this.cavity.visible;
+    this.balloon.visible = !!f?.balloon;
+    this.sutures.visible = !!f?.sutured;
+    this.staples.visible = closedDef;
+    this.npwt.visible = !!f?.tempClosed;
+    const sec = s?.variant.secondary;
+    this.secondaryMark.visible = !!(sec && f?.secondaryFound && !f.secondaryRepaired);
+    if (sec === 'gallbladder') this.secondaryMark.position.set(-0.03, 1.025, -0.28);
+    else this.secondaryMark.position.set(0.05, 1.005, -0.22);
+  }
+
+  update(dt: number): void {
+    this.t += dt;
+    const s = this.lastSnap;
+    const bleed = s?.vitals.bleedMlMin ?? 0;
+    const suctionAgo = s ? s.time : 0;
+    void suctionAgo;
+    // Kraujo lygis ertmėje: kyla nuo kraujavimo, krenta išsiurbus
+    const level = Math.min(1, bleed / 300);
+    const target = s?.flags.suctioned ? 0.2 + level * 0.8 : 1;
+    const cur = this.bloodPool.scale.y;
+    this.bloodPool.scale.y = cur + (target * 18 - cur) * Math.min(1, dt * 0.5);
+    this.bloodPool.position.y = 0.955 + this.bloodPool.scale.y * 0.001;
+    this.bloodMat.opacity = this.gentle ? 0.5 : 0.85;
+    // Pulsuojantis kraujavimo taškas (arterinis šviesesnis)
+    const knifeOut = !!s?.flags.knifeOut;
+    this.bleedSpot.visible = knifeOut && bleed > 15;
+    const hr = s?.vitals.hr ?? 80;
+    const pulse = 1 + 0.35 * Math.max(0, Math.sin(this.t * Math.PI * 2 * (hr / 60)));
+    this.bleedSpot.scale.setScalar(Math.min(2.2, 0.6 + bleed / 200) * pulse);
+    // Paryškinimas
+    const k = 0.5 + 0.5 * Math.sin(this.t * 6);
+    for (const m of this.highlighted) {
+      const mat = m.material as THREE.MeshStandardMaterial;
+      mat.emissive.setRGB(0.1 + 0.5 * k, 0.4 * k, 0.05);
+    }
+  }
+}
+
+function isVisible(o: THREE.Object3D): boolean {
+  let c: THREE.Object3D | null = o;
+  while (c) {
+    if (!c.visible) return false;
+    c = c.parent;
+  }
+  return true;
+}

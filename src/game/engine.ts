@@ -1,0 +1,782 @@
+import { PHYSIO_DT, Physiology, type Vitals } from '../sim/physiology';
+import { mulberry32 } from '../sim/rng';
+import type { CaseData, CaseVariant } from './caseTypes';
+import { INSPECT, QUADRANTS, TARGET_BY_ID, TOOL_BY_ID, type TargetId, type ToolId } from './data';
+
+export type PrepId = 'fixKnife' | 'checklist' | 'orderBlood' | 'antibiotic' | 'warming' | 'prepWide' | 'prepNarrow';
+
+export type Action =
+  | { t: 'prep'; id: PrepId }
+  | { t: 'begin' }
+  | { t: 'use'; tool: ToolId; target: TargetId }
+  | { t: 'pause' }
+  | { t: 'decide'; choice: 'definitive' | 'damage' }
+  | { t: 'count' }
+  | { t: 'drain' }
+  | { t: 'tempClose' }
+  | { t: 'hint' };
+
+export type Phase = 'prep' | 'op' | 'ended';
+export type Category = 'steps' | 'bleeding' | 'technique' | 'instruments' | 'safety' | 'time' | 'penalty';
+
+export const CATEGORY_LT: Record<Category, string> = {
+  steps: 'Būtini žingsniai',
+  bleeding: 'Kraujavimo valdymas',
+  technique: 'Technika',
+  instruments: 'Instrumentų pasirinkimas',
+  safety: 'Sauga',
+  time: 'Laikas',
+  penalty: 'Baudos',
+};
+
+export const CATEGORY_MAX: Record<Exclude<Category, 'penalty'>, number> = {
+  steps: 40, bleeding: 20, technique: 15, instruments: 10, safety: 10, time: 5,
+};
+
+export interface GameEvent {
+  t: number;
+  kind: 'step' | 'error' | 'hint' | 'info' | 'end';
+  text: string;
+  points?: number;
+  source?: string;
+}
+
+export interface Deduction {
+  category: Category;
+  points: number;
+  reason: string;
+  source?: string;
+}
+
+export interface ScoreResult {
+  total: number;
+  raw: number;
+  parts: Record<Exclude<Category, 'penalty'>, number>;
+  penalties: number;
+  deductions: Deduction[];
+  survived: boolean;
+  bloodLostMl: number;
+}
+
+export interface Outcome {
+  survived: boolean;
+  closed: boolean;
+  reason: string;
+}
+
+export interface ActionResult {
+  ok: boolean;
+  msg: string;
+}
+
+export interface Flags {
+  knifeFixed: boolean;
+  checklist: boolean;
+  checklistBeforeIncision: boolean;
+  bloodOrdered: boolean;
+  antibiotic: boolean;
+  warming: boolean;
+  prepWide: boolean | null;
+  incision: boolean;
+  peritoneumOpen: boolean;
+  suctioned: boolean;
+  packed: TargetId[];
+  packedEver: TargetId[];
+  paused: boolean;
+  falciformClamped: boolean;
+  falciformDivided: boolean;
+  retractor: boolean;
+  capsuleTear: boolean;
+  handCompression: boolean;
+  pringle: boolean;
+  knifeOut: boolean;
+  knifeEarly: boolean;
+  coagulated: boolean;
+  sutured: boolean;
+  liverPacked: boolean;
+  balloon: boolean;
+  inspected: TargetId[];
+  secondaryFound: boolean;
+  secondaryRepaired: boolean;
+  decision: 'definitive' | 'damage' | null;
+  damageIndicatedAtDecision: boolean;
+  counted: boolean;
+  drain: boolean;
+  fasciaClosed: boolean;
+  skinClosed: boolean;
+  tempClosed: boolean;
+}
+
+export interface Snapshot {
+  phase: Phase;
+  time: number;
+  prepLeft: number;
+  opTime: number;
+  opLeft: number;
+  vitals: Vitals;
+  flags: Flags;
+  variant: CaseVariant;
+  stepsDone: number;
+  hintLevel: number;
+  hintStep: number;
+  events: GameEvent[];
+  outcome: Outcome | null;
+  score: ScoreResult | null;
+  damageIndicated: boolean;
+}
+
+const STEP_W = 40 / 15;
+
+export class Game {
+  readonly c: CaseData;
+  readonly seed: number;
+  readonly variant: CaseVariant;
+  readonly physio: Physiology;
+  phase: Phase = 'prep';
+  time = 0;
+  opStart = -1;
+  opTime = 0;
+  readonly f: Flags;
+  /** Kada atliktas kiekvienas žingsnis (s nuo pradžios) ir ar tinkama tvarka. */
+  readonly stepAt: (number | null)[];
+  readonly stepInOrder: boolean[];
+  readonly events: GameEvent[] = [];
+  readonly deductions: Deduction[] = [];
+  wrongUses = 0;
+  wasted = 0;
+  hintsUsed = 0;
+  /** Patarimo lygis kiekvienam žingsniui (0–3). */
+  readonly hintLevels: number[];
+  bleedControlledAt: number | null = null;
+  lastSuction = -999;
+  outcome: Outcome | null = null;
+  private finalScore: ScoreResult | null = null;
+  private acc = 0;
+
+  constructor(c: CaseData, seed: number) {
+    this.c = c;
+    this.seed = seed;
+    const rng = mulberry32(seed);
+    this.variant = c.variants[Math.floor(rng() * c.variants.length)] ?? c.variants[0]!;
+    this.physio = new Physiology(c.patient);
+    this.stepAt = c.steps.map(() => null);
+    this.stepInOrder = c.steps.map(() => true);
+    this.hintLevels = c.steps.map(() => 0);
+    this.f = {
+      knifeFixed: false, checklist: false, checklistBeforeIncision: false, bloodOrdered: false, antibiotic: false,
+      warming: false, prepWide: null, incision: false, peritoneumOpen: false, suctioned: false, packed: [],
+      packedEver: [], paused: false, falciformClamped: false, falciformDivided: false, retractor: false,
+      capsuleTear: false, handCompression: false, pringle: false, knifeOut: false, knifeEarly: false,
+      coagulated: false, sutured: false, liverPacked: false, balloon: false, inspected: [], secondaryFound: false,
+      secondaryRepaired: false, decision: null, damageIndicatedAtDecision: false, counted: false, drain: false,
+      fasciaClosed: false, skinClosed: false, tempClosed: false,
+    };
+    this.log('info', `Atvejis: ${c.title.lt}. ${c.story.lt}`);
+  }
+
+  // ---------- Laikas ----------
+
+  tick(dt: number): void {
+    if (this.phase === 'ended') return;
+    this.acc += dt;
+    while (this.acc >= PHYSIO_DT - 1e-9 && (this.phase as Phase) !== 'ended') {
+      this.acc -= PHYSIO_DT;
+      this.stepOnce();
+    }
+  }
+
+  private stepOnce(): void {
+    this.time += PHYSIO_DT;
+    if (this.phase === 'prep' && this.time >= this.c.prepSeconds) this.beginOp();
+    if (this.phase === 'op') this.opTime = this.time - this.opStart;
+    const base = this.baseBleed();
+    this.physio.step(PHYSIO_DT, {
+      baseBleedMlMin: base,
+      abdomenOpen: this.f.peritoneumOpen && !this.f.tempClosed && !this.f.skinClosed,
+      warming: this.f.warming,
+      transfusing: this.f.paused,
+      ventilated: this.phase === 'op',
+    });
+    if (this.bleedControlledAt === null && this.f.knifeOut && this.physio.v.bleedMlMin <= 10) {
+      this.bleedControlledAt = this.opTime;
+      this.log('info', 'Kraujavimas sustabdytas (≤ 10 ml/min).');
+    }
+    if (this.physio.v.dead) {
+      this.finish({ survived: false, closed: false, reason: this.physio.v.deathReason ?? 'Pacientas mirė' });
+      return;
+    }
+    if (this.phase === 'op' && this.opTime >= this.c.operationSeconds) {
+      this.finish({ survived: true, closed: false, reason: 'Baigėsi operacijos laikas (pacientas gyvas, bet pilvas neuždarytas)' });
+    }
+  }
+
+  private beginOp(): void {
+    if (this.phase !== 'prep') return;
+    this.phase = 'op';
+    this.opStart = this.time;
+    this.log('info', 'Pasiruošimas baigtas. Operacija prasideda: pacientas užmigdytas ir ventiliuojamas.');
+  }
+
+  /** Kraujavimas be krešėjimo įtakos, ml/min. Reikšmės iš atvejo failo (žaidimo parametrai). */
+  baseBleed(opts: { releaseHands?: boolean } = {}): number {
+    const B = this.c.bleeding;
+    const f = this.f;
+    let r: number;
+    if (!f.knifeOut) {
+      r = B.knifeIn;
+      if (f.liverPacked) r = Math.min(r, B.packed);
+    } else {
+      r = B.knifeOutNothing;
+      if (f.handCompression && !opts.releaseHands) r = Math.min(r, B.handCompression);
+      if (f.pringle && !opts.releaseHands) r = Math.min(r, B.pringle);
+      if (f.liverPacked) r = Math.min(r, B.packed);
+      if (f.balloon) r = Math.min(r, B.balloon);
+      if (f.sutured) r = Math.min(r, B.ligated);
+      if (f.coagulated) r *= B.coagulationFactor;
+    }
+    if (f.capsuleTear && !f.sutured) r += B.capsuleTear;
+    if (this.variant.secondary && !f.secondaryRepaired) r += B.secondaryInjury;
+    return r;
+  }
+
+  /** Žalos kontrolė indikuotina: šaltis, rūgštėjimas, blogas krešėjimas arba žarnų turinio tarša (Vanderbilt). */
+  damageIndicated(): boolean {
+    const v = this.physio.v;
+    return v.temp < 35 || v.ph < 7.2 || v.coag > 1.5 || (!!this.variant.contamination && this.f.secondaryFound);
+  }
+
+  // ---------- Veiksmai ----------
+
+  apply(a: Action): ActionResult {
+    if (this.phase === 'ended') return this.no('Partija baigta.');
+    let r: ActionResult;
+    switch (a.t) {
+      case 'prep': r = this.prep(a.id); break;
+      case 'begin':
+        if (this.phase !== 'prep') return this.no('Operacija jau vyksta.');
+        this.beginOp();
+        r = this.yes('Operacija pradėta anksčiau.');
+        break;
+      case 'use': r = this.use(a.tool, a.target); break;
+      case 'pause': r = this.pause(); break;
+      case 'decide': r = this.decide(a.choice); break;
+      case 'count': r = this.count(); break;
+      case 'drain': r = this.drain(); break;
+      case 'tempClose': r = this.tempClose(); break;
+      case 'hint': r = this.hint(); break;
+    }
+    this.updateSteps();
+    return r;
+  }
+
+  private prep(id: PrepId): ActionResult {
+    const f = this.f;
+    switch (id) {
+      case 'fixKnife':
+        if (f.knifeOut) return this.no('Peilis jau ištrauktas.');
+        if (f.knifeFixed) return this.no('Peilis jau įtvirtintas.');
+        f.knifeFixed = true;
+        return this.yes('Peilis įtvirtintas tvarsčiais.');
+      case 'checklist':
+        if (f.checklist) return this.no('Patikra jau atlikta.');
+        f.checklist = true;
+        f.checklistBeforeIncision = !f.incision;
+        return this.yes('Saugos patikra atlikta: tapatybė, procedūra, alergijos, kraujo netekimo rizika.');
+      case 'orderBlood':
+        if (f.bloodOrdered) return this.no('Kraujas jau užsakytas.');
+        f.bloodOrdered = true;
+        this.physio.orderBlood(this.c.bloodUnits);
+        return this.yes(`Užsakyta ${this.c.bloodUnits} kraujo vienetų.`);
+      case 'antibiotic':
+        if (f.antibiotic) return this.no('Antibiotikas jau suleistas.');
+        f.antibiotic = true;
+        return this.yes('Suleistas profilaktinis antibiotikas.');
+      case 'warming':
+        if (f.warming) return this.no('Šildymas jau įjungtas.');
+        f.warming = true;
+        return this.yes('Įjungta šildymo antklodė ir kraujo šildytuvas.');
+      case 'prepWide':
+      case 'prepNarrow':
+        if (f.incision) return this.no('Laukas jau paruoštas, pjūvis padarytas.');
+        if (f.prepWide !== null) return this.no('Laukas jau paruoštas.');
+        f.prepWide = id === 'prepWide';
+        return this.yes(f.prepWide ? 'Oda paruošta nuo smakro iki kelių, peilis paliktas lauke.' : 'Paruoštas tik pilvas.');
+    }
+  }
+
+  private use(tool: ToolId, target: TargetId): ActionResult {
+    const f = this.f;
+    const T = TARGET_BY_ID[target];
+    const tool_ = TOOL_BY_ID[tool];
+    if (this.phase === 'prep' && !(tool === 'hands' && target === 'knife')) {
+      return this.no('Pirmiausia baikite pasiruošimą arba spauskite „Pradėti operaciją“.');
+    }
+    if (T.inside && !f.peritoneumOpen) return this.no(`${T.lt}: dar nepasiekiama, pilvaplėvė neatverta.`);
+    if ((target === 'peritoneum' || target === 'fascia') && !f.incision) return this.no('Pirma reikia odos pjūvio.');
+
+    if (!tool_.allowed.includes(target)) {
+      const sharp: ToolId[] = ['scalpel', 'scissors', 'kelly', 'cautery', 'needle', 'stapler', 'vascular'];
+      if (T.damage > 0 && sharp.includes(tool)) {
+        this.deduct('penalty', T.damage, `Sužalota sveika struktūra: ${T.lt} (${tool_.lt})`);
+        this.wrongUses++;
+        this.deduct('instruments', 1, `Netinkamas instrumentas: ${tool_.lt} ant „${T.lt}“`);
+        return this.err(`${tool_.lt} sužalojo struktūrą: ${T.lt} (−${T.damage}).`, T.damage);
+      }
+      if (target === 'peritoneum' && tool === 'scalpel' && !f.peritoneumOpen) {
+        f.peritoneumOpen = true;
+        this.deduct('penalty', 5, 'Pilvaplėvė atverta skalpeliu: pažeista žarna');
+        this.wrongUses++;
+        this.deduct('instruments', 1, 'Netinkamas instrumentas: skalpelis pilvaplėvei atverti');
+        return this.err('Pilvaplėvė atverta skalpeliu – pažeista žarna (−5).', 5);
+      }
+      this.wrongUses++;
+      this.deduct('instruments', 1, `Netinkamas instrumentas: ${tool_.lt} ant „${T.lt}“`);
+      return this.err(`${tool_.lt} netinka šiai vietai: ${T.lt} (−1).`, 1);
+    }
+
+    switch (`${tool}@${target}`) {
+      case 'scalpel@skin':
+        if (f.incision) return this.waste('Pjūvis jau padarytas.');
+        f.incision = true;
+        return this.yes('Vidurinis pjūvis nuo krūtinkaulio ataugos iki gaktos, peilis aplenktas.');
+      case 'scissors@peritoneum':
+        if (f.peritoneumOpen) return this.waste('Pilvaplėvė jau atverta.');
+        f.peritoneumOpen = true;
+        return this.yes('Pilvaplėvė atsargiai atverta. Pilve daug kraujo.');
+      case 'scissors@falciform':
+        if (f.falciformDivided) return this.waste('Raištis jau perkirptas.');
+        f.falciformDivided = true;
+        if (!f.falciformClamped) {
+          this.deduct('penalty', 3, 'Perkirptas nesuspaustas pjautuvinis raištis');
+          return this.err('Raištis perkirptas nesuspaustas ir kraujuoja (−3).', 3);
+        }
+        return this.yes('Pjautuvinis raištis perkirptas.');
+      case 'kelly@falciform':
+      case 'needle@falciform':
+        if (f.falciformClamped) return this.waste('Raištis jau suspaustas.');
+        f.falciformClamped = true;
+        return this.yes('Pjautuvinis raištis suspaustas ir perrištas.');
+      case 'vascular@hepatoduodenal':
+        if (f.pringle) return this.waste('Pringle jau užspaustas.');
+        f.pringle = true;
+        return this.yes('Pringle manevras: užspaustas kepenų ir dvylikapirštės raištis.');
+      case 'cautery@liver':
+        if (!f.knifeOut) return this.waste('Peilis dar kepenyse.');
+        if (f.coagulated) return this.waste('Paviršius jau koaguliuotas.');
+        f.coagulated = true;
+        return this.yes('Kepenų paviršius koaguliuotas.');
+      case 'cautery@skin':
+      case 'cautery@fascia':
+      case 'cautery@peritoneum':
+        return this.yes('Smulkus kraujavimas sustabdytas.');
+      case 'suction@abdomen':
+      case 'suction@liver':
+      case 'suction@pelvis':
+      case 'suction@quad_RUQ':
+      case 'suction@quad_LUQ':
+      case 'suction@quad_RLQ':
+      case 'suction@quad_LLQ':
+        this.lastSuction = this.time;
+        if (!f.suctioned) {
+          f.suctioned = true;
+          return this.yes('Kraujas išsiurbtas, matomumas geras.');
+        }
+        return this.yes('Išsiurbta, laukas švarus.');
+      case 'sponges@liver':
+        if (!f.knifeOut) return this.waste('Peilis dar kepenyse.');
+        if (f.liverPacked) return this.waste('Kepenys jau tamponuotos.');
+        f.liverPacked = true;
+        return this.yes('Kepenys tamponuotos servetėlėmis.');
+      case 'retractor@abdomen':
+        if (f.retractor) return this.waste('Skėtiklis jau įstatytas.');
+        f.retractor = true;
+        if (!f.falciformDivided) {
+          f.capsuleTear = true;
+          this.deduct('penalty', 5, 'Skėtiklis įstatytas neperkirpus raiščio: plyšo kepenų kapsulė');
+          return this.err('Traukiant kepenis plyšo jų kapsulė (−5).', 5);
+        }
+        return this.yes('Balfour skėtiklis įstatytas.');
+      case 'needle@liver': {
+        if (!f.knifeOut) return this.waste('Peilis dar kepenyse.');
+        if (f.sutured) return this.waste('Jau susiūta.');
+        const blind = this.physio.v.bleedMlMin > 150 && this.time - this.lastSuction > 20;
+        f.sutured = true;
+        if (blind) {
+          this.deduct('penalty', 5, 'Aklos gilios siūlės kraujo pilname lauke pažeidė tulžies latakus');
+          return this.err('Siūta aklai kraujo pilname lauke – pažeisti latakai (−5).', 5);
+        }
+        return this.yes('Kraujagyslės perrištos, žaizda susiūta.');
+      }
+      case 'needle@fascia':
+        if (!f.decision) return this.no('Pirma nuspręskite: galutinis sutvarkymas ar žalos kontrolė.');
+        if (f.decision === 'damage') return this.no('Pasirinkta žalos kontrolė: naudokite laikiną uždarymą.');
+        if (f.fasciaClosed) return this.waste('Fascija jau susiūta.');
+        f.fasciaClosed = true;
+        return this.yes('Fascija susiūta.');
+      case 'needle@gallbladder':
+      case 'needle@duodenum':
+        if (this.variant.secondary === target && f.secondaryFound) {
+          if (f.secondaryRepaired) return this.waste('Jau susiūta.');
+          f.secondaryRepaired = true;
+          return this.yes(`${T.lt}: žaizda susiūta.`);
+        }
+        return this.waste(`${T.lt}: žaizdos nėra, siūti nereikia.`);
+      case 'stapler@skin':
+        if (!f.fasciaClosed) return this.no('Pirma susiūkite fasciją.');
+        if (f.skinClosed) return this.waste('Oda jau uždaryta.');
+        f.skinClosed = true;
+        this.updateSteps();
+        this.tryCloseEnd();
+        return this.yes('Oda uždaryta segikliu.');
+      case 'balloon@liver':
+        if (!f.knifeOut) return this.waste('Peilis dar kepenyse.');
+        if (f.balloon) return this.waste('Balionas jau įvestas.');
+        f.balloon = true;
+        return this.yes('Balioninis kateteris įvestas į žaizdos kanalą ir išpūstas.');
+      case 'hands@liver':
+        if (f.handCompression) return this.waste('Kepenys jau suspaustos.');
+        f.handCompression = true;
+        return this.yes('Kepenys suspaustos rankomis.');
+      case 'hands@knife':
+        if (f.knifeOut) return this.waste('Peilis jau ištrauktas.');
+        f.knifeOut = true;
+        if (!f.peritoneumOpen) {
+          f.knifeEarly = true;
+          this.deduct('penalty', 15, 'Peilis ištrauktas prieš atveriant pilvą');
+          return this.err('Peilis ištrauktas prieš atveriant pilvą: staigus kraujavimas (−15).', 15);
+        }
+        return this.yes('Peilis ištrauktas matant jo kelią.');
+      case 'hands@abdomen':
+        return this.waste('Pilvas apčiuopiamas.');
+      default:
+        break;
+    }
+    // Pincetas
+    if (tool === 'forceps') {
+      if (INSPECT.includes(target)) {
+        if (f.inspected.includes(target)) return this.waste(`${T.lt} jau apžiūrėta.`);
+        f.inspected.push(target);
+        if (this.variant.secondary === target) {
+          f.secondaryFound = true;
+          return this.yes(`${T.lt}: RASTA ANTRA ŽAIZDA. Ją reikia susiūti.`);
+        }
+        return this.yes(`${T.lt}: sveika.`);
+      }
+      if (QUADRANTS.includes(target)) {
+        if (!f.packed.includes(target)) return this.waste(`${T.lt}: servetėlių nėra.`);
+        f.packed = f.packed.filter((q) => q !== target);
+        return this.yes(`${T.lt}: servetėlė išimta.`);
+      }
+      if (target === 'liver' && f.liverPacked) {
+        f.liverPacked = false;
+        return this.yes('Servetėlės nuo kepenų išimtos.');
+      }
+      return this.waste('Audinys palaikytas pincetu.');
+    }
+    if (tool === 'sponges' && QUADRANTS.includes(target)) {
+      if (f.packed.includes(target)) return this.waste(`${T.lt} jau tamponuotas.`);
+      f.packed.push(target);
+      if (!f.packedEver.includes(target)) f.packedEver.push(target);
+      return this.yes(`${T.lt} tamponuotas.`);
+    }
+    return this.waste('Nieko nepakito.');
+  }
+
+  private pause(): ActionResult {
+    if (this.phase !== 'op') return this.no('Operacija dar neprasidėjo.');
+    if (this.f.paused) return this.no('Kraujas jau perpilamas.');
+    if (!this.f.bloodOrdered) return this.no('Kraujas neužsakytas: pirmiausia užsakykite kraują.');
+    this.f.paused = true;
+    return this.yes('Pauzė: anesteziologas perpila kraują per šildytuvą.');
+  }
+
+  private decide(choice: 'definitive' | 'damage'): ActionResult {
+    if (!this.f.peritoneumOpen) return this.no('Dar per anksti spręsti.');
+    if (this.f.decision) return this.no('Sprendimas jau priimtas.');
+    this.f.decision = choice;
+    this.f.damageIndicatedAtDecision = this.damageIndicated();
+    if (choice === 'definitive' && this.f.damageIndicatedAtDecision) {
+      return this.err('Pasirinktas galutinis sutvarkymas, nors pacientas šąla, rūgštėja ar yra tarša.', 0);
+    }
+    return this.yes(choice === 'damage' ? 'Pasirinkta žalos kontrolė.' : 'Pasirinktas galutinis sutvarkymas.');
+  }
+
+  private count(): ActionResult {
+    if (!this.f.peritoneumOpen) return this.no('Pilvas dar neatvertas.');
+    this.f.counted = true;
+    const inside = this.f.packed.length + (this.f.liverPacked ? 1 : 0);
+    return this.yes(
+      `Suskaičiuota: pilve ${inside} servetėlių paketai (kvadrantuose ${this.f.packed.length}` +
+        (this.f.liverPacked ? ', ant kepenų 1' : '') + '). Adatos ir instrumentai sutampa.',
+    );
+  }
+
+  private drain(): ActionResult {
+    if (!this.f.peritoneumOpen) return this.no('Pilvas dar neatvertas.');
+    if (this.f.decision !== 'definitive') return this.no('Drenas statomas galutinio sutvarkymo metu.');
+    if (this.f.drain) return this.no('Drenas jau įstatytas.');
+    this.f.drain = true;
+    return this.yes('Įstatytas drenas prie kepenų.');
+  }
+
+  private tempClose(): ActionResult {
+    if (!this.f.peritoneumOpen) return this.no('Pilvas dar neatvertas.');
+    if (this.f.decision !== 'damage') return this.no('Laikinas uždarymas skirtas žalos kontrolei.');
+    if (this.f.tempClosed) return this.no('Jau uždaryta.');
+    this.f.tempClosed = true;
+    this.updateSteps();
+    this.tryCloseEnd();
+    return this.yes('Pilvas laikinai uždarytas neigiamo slėgio tvarsčiu.');
+  }
+
+  private hint(): ActionResult {
+    const idx = this.stepAt.findIndex((x) => x === null);
+    if (idx < 0) return this.no('Visi žingsniai atlikti.');
+    const lvl = this.hintLevels[idx]!;
+    if (lvl >= 3) return this.no('Šiam žingsniui jau parodyti visi patarimai.');
+    this.hintLevels[idx] = lvl + 1;
+    this.hintsUsed++;
+    const s = this.c.steps[idx]!;
+    const text = lvl === 0 ? s.hint.what : lvl === 1 ? s.hint.with : `Vieta paryškinta: ${s.hint.where.join(', ')}`;
+    this.deduct('penalty', 2, `Patarimas (${lvl + 1} lygis), ${s.n} žingsnis`);
+    this.log('hint', `Patarimas ${s.n}.${lvl + 1}: ${text}`, 2);
+    return { ok: true, msg: text };
+  }
+
+  // ---------- Žingsniai ----------
+
+  private stepCondition(n: number): boolean {
+    const f = this.f;
+    switch (n) {
+      case 1: return f.knifeFixed;
+      case 2: return f.checklist && f.bloodOrdered && f.antibiotic && f.warming;
+      case 3: return f.prepWide === true;
+      case 4: return f.incision;
+      case 5: return f.peritoneumOpen && f.suctioned;
+      case 6: return f.packedEver.length === QUADRANTS.length;
+      case 7: return f.paused;
+      case 8: return f.falciformDivided && f.retractor;
+      case 9: return f.handCompression && f.pringle;
+      case 10: return f.knifeOut;
+      case 11: return f.knifeOut && (f.sutured || f.liverPacked || f.balloon);
+      case 12: return INSPECT.every((o) => f.inspected.includes(o)) && (!this.variant.secondary || f.secondaryRepaired);
+      case 13: return f.decision !== null;
+      case 14: return f.counted;
+      case 15: return f.tempClosed || (f.drain && f.fasciaClosed && f.skinClosed);
+      default: return false;
+    }
+  }
+
+  private updateSteps(): void {
+    for (let i = 0; i < this.c.steps.length; i++) {
+      if (this.stepAt[i] !== null) continue;
+      if (!this.stepCondition(i + 1)) continue;
+      this.stepAt[i] = this.time;
+      const inOrder = this.stepAt.slice(0, i).every((x) => x !== null);
+      this.stepInOrder[i] = inOrder;
+      const s = this.c.steps[i]!;
+      this.log('step', `${s.n}. ${s.lt}${inOrder ? '' : ' (ne eilės tvarka)'}`);
+    }
+  }
+
+  /** Žingsnis, kurį žaidėjas turėtų daryti dabar (pirmas neatliktas). */
+  currentStep(): number {
+    const i = this.stepAt.findIndex((x) => x === null);
+    return i < 0 ? this.c.steps.length + 1 : i + 1;
+  }
+
+  private tryCloseEnd(): void {
+    const f = this.f;
+    const closed = f.tempClosed || (f.fasciaClosed && f.skinClosed);
+    if (!closed) return;
+    f.handCompression = false;
+    f.pringle = false;
+    // Paliktos servetėlės
+    const leftQuadrant = f.packed.length;
+    const leftLiver = f.liverPacked && f.decision !== 'damage';
+    const unrecordedLiver = f.liverPacked && f.decision === 'damage' && !f.counted;
+    if (leftQuadrant > 0 || leftLiver || unrecordedLiver) {
+      this.deduct('penalty', 15, 'Paliktas neįrašytas tamponas pilve');
+      this.log('error', 'Pilve paliktos neįrašytos servetėlės (−15).', 15);
+    }
+    if (f.decision === 'definitive' && f.damageIndicatedAtDecision) {
+      this.deduct('penalty', 0, 'Sandariai užsiūtas ištinęs pilvas: padidėja jo slėgis');
+    }
+    const bleed = this.baseBleed({ releaseHands: true }) * this.physio.v.coag;
+    let reason = '';
+    if (bleed > 20) reason = `Pilvas uždarytas nesustabdžius kraujavimo (${bleed.toFixed(0)} ml/min): pacientas mirė po operacijos.`;
+    else if (this.variant.secondary && !f.secondaryRepaired)
+      reason = 'Praleista antra žaizda: pacientas mirė po operacijos.';
+    else if (f.decision === 'definitive' && f.damageIndicatedAtDecision)
+      reason = 'Ilga galutinė operacija šaltam, rūgštėjančiam pacientui: pacientas mirė.';
+    if (reason) this.finish({ survived: false, closed: true, reason });
+    else this.finish({ survived: true, closed: true, reason: 'Pacientas gyvas, pilvas uždarytas.' });
+  }
+
+  private finish(o: Outcome): void {
+    if (this.phase === 'ended') return;
+    this.updateSteps();
+    this.phase = 'ended';
+    this.outcome = o;
+    this.log('end', o.reason);
+    this.finalScore = this.computeScore();
+  }
+
+  // ---------- Taškai ----------
+
+  score(): ScoreResult {
+    return this.finalScore ?? this.computeScore();
+  }
+
+  private computeScore(): ScoreResult {
+    const v = this.physio.v;
+    const f = this.f;
+    const ded: Deduction[] = [];
+    const survived = this.outcome ? this.outcome.survived : !v.dead;
+
+    // Būtini žingsniai (40)
+    let steps = 0;
+    this.c.steps.forEach((s, i) => {
+      if (this.stepAt[i] === null) {
+        ded.push({ category: 'steps', points: STEP_W, reason: `Neatliktas ${s.n} žingsnis: ${s.lt}. ${s.error}`, source: s.source });
+      } else if (!this.stepInOrder[i]) {
+        steps += STEP_W / 2;
+        ded.push({ category: 'steps', points: STEP_W / 2, reason: `${s.n} žingsnis atliktas ne eilės tvarka: ${s.lt}`, source: s.source });
+      } else steps += STEP_W;
+    });
+
+    // Kraujavimo valdymas (20): 12 už netektą kiekį, 8 už laiką iki sustabdymo
+    const opLoss = v.lostMl - this.c.patient.initialLossMl;
+    const lossPart = 12 * clamp01(1 - (opLoss - 400) / 1600);
+    if (lossPart < 12) ded.push({ category: 'bleeding', points: 12 - lossPart, reason: `Operacijos metu netekta ${opLoss.toFixed(0)} ml kraujo (be atskaitos iki 400 ml)` });
+    let timePart = 0;
+    if (this.bleedControlledAt !== null) {
+      timePart = 8 * clamp01(1 - (this.bleedControlledAt - 240) / 600);
+      if (timePart < 8) ded.push({ category: 'bleeding', points: 8 - timePart, reason: `Kraujavimas sustabdytas tik po ${fmtTime(this.bleedControlledAt)} (be atskaitos iki 4:00)` });
+    } else ded.push({ category: 'bleeding', points: 8, reason: 'Kraujavimas nebuvo sustabdytas iki ≤ 10 ml/min' });
+    const bleeding = lossPart + timePart;
+
+    // Technika (15): judesių taupumas (OSATS)
+    const techLoss = Math.min(8, this.wasted * 0.5);
+    if (techLoss > 0) ded.push({ category: 'technique', points: techLoss, reason: `Nereikalingi judesiai: ${this.wasted} (po 0,5)`, source: 'OSATS' });
+    let technique = 15 - techLoss;
+    if (f.capsuleTear || f.knifeEarly) {
+      technique -= 3;
+      ded.push({ category: 'technique', points: 3, reason: 'Audiniai netausoti: kepenų žaizda padidinta' });
+    }
+    technique = Math.max(0, technique);
+
+    // Instrumentai (10)
+    const instruments = Math.max(0, 10 - this.wrongUses);
+
+    // Sauga (10)
+    let safety = 0;
+    if (f.checklist && f.checklistBeforeIncision) safety += 4;
+    else ded.push({ category: 'safety', points: 4, reason: 'Saugos patikra neatlikta prieš pjūvį', source: 'PSO saugos patikra' });
+    if (f.counted) safety += 4;
+    else ded.push({ category: 'safety', points: 4, reason: 'Servetėlės ir instrumentai nesuskaičiuoti prieš uždarymą' });
+    if (f.prepWide) safety += 2;
+    else ded.push({ category: 'safety', points: 2, reason: 'Laukas paruoštas per siauras arba neparuoštas', source: 'Vanderbilt' });
+
+    // Laikas (5): tik pacientui išgyvenus ir uždarius
+    let time = 0;
+    if (survived && this.outcome?.closed) {
+      time = 5 * clamp01(1 - (this.opTime - 480) / 420);
+      if (time < 5) ded.push({ category: 'time', points: 5 - time, reason: `Operacijos trukmė ${fmtTime(this.opTime)} (be atskaitos iki 8:00)` });
+    } else ded.push({ category: 'time', points: 5, reason: 'Laiko taškai skiriami tik išgyvenus ir uždarius pilvą' });
+
+    // Baudos
+    let penalties = 0;
+    let instrLeft = 10;
+    for (const d of this.deductions) {
+      if (d.category === 'penalty') {
+        penalties += d.points;
+        if (d.points > 0) ded.push(d);
+      } else if (d.category === 'instruments' && instrLeft > 0) {
+        ded.push({ ...d, points: Math.min(d.points, instrLeft) });
+        instrLeft -= d.points;
+      }
+    }
+
+    const parts = { steps, bleeding, technique, instruments, safety, time };
+    const raw = steps + bleeding + technique + instruments + safety + time - penalties;
+    let total = Math.max(0, Math.min(100, raw));
+    if (!survived && total > 40) {
+      ded.push({ category: 'penalty', points: total - 40, reason: 'Pacientas mirė: rezultatas ne didesnis kaip 40' });
+      total = 40;
+    }
+    return {
+      total: Math.round(total * 10) / 10,
+      raw,
+      parts,
+      penalties,
+      deductions: ded,
+      survived,
+      bloodLostMl: v.lostMl,
+    };
+  }
+
+  // ---------- Pagalbinės ----------
+
+  private log(kind: GameEvent['kind'], text: string, points?: number): void {
+    const e: GameEvent = { t: Math.round(this.time * 10) / 10, kind, text };
+    if (points !== undefined) e.points = points;
+    this.events.push(e);
+  }
+
+  private deduct(category: Category, points: number, reason: string, source?: string): void {
+    const d: Deduction = { category, points, reason };
+    if (source) d.source = source;
+    this.deductions.push(d);
+  }
+
+  private yes(msg: string): ActionResult {
+    this.log('info', msg);
+    return { ok: true, msg };
+  }
+
+  private no(msg: string): ActionResult {
+    return { ok: false, msg };
+  }
+
+  private err(msg: string, points: number): ActionResult {
+    this.log('error', msg, points);
+    return { ok: false, msg };
+  }
+
+  private waste(msg: string): ActionResult {
+    this.wasted++;
+    return { ok: false, msg };
+  }
+
+  snapshot(eventsTail = 40): Snapshot {
+    const idx = this.stepAt.findIndex((x) => x === null);
+    return {
+      phase: this.phase,
+      time: this.time,
+      prepLeft: Math.max(0, this.c.prepSeconds - this.time),
+      opTime: this.opTime,
+      opLeft: Math.max(0, this.c.operationSeconds - this.opTime),
+      vitals: { ...this.physio.v },
+      flags: structuredClone(this.f),
+      variant: this.variant,
+      stepsDone: this.stepAt.filter((x) => x !== null).length,
+      hintLevel: idx < 0 ? 0 : this.hintLevels[idx]!,
+      hintStep: idx + 1,
+      events: this.events.slice(-eventsTail),
+      outcome: this.outcome,
+      score: this.phase === 'ended' ? this.score() : null,
+      damageIndicated: this.damageIndicated(),
+    };
+  }
+}
+
+function clamp01(x: number): number {
+  return Math.max(0, Math.min(1, x));
+}
+
+export function fmtTime(s: number): string {
+  const m = Math.floor(s / 60);
+  const ss = Math.floor(s % 60);
+  return `${m}:${ss.toString().padStart(2, '0')}`;
+}
