@@ -1,0 +1,132 @@
+{
+  "id": "suaugusiems-08-alergija",
+  "audience": "suaugusiems",
+  "n": 8,
+  "title": "Sunki alergija",
+  "intro": "Kavinėje vyras suvalgė pyragą su riešutais. Jam tinsta lūpos, švokščia, ant odos bėrimas. Kišenėje – adrenalino švirkštiklis.",
+  "art": "allergy",
+  "call112": "immediate",
+  "moreHelp": "Anafilaksija: skambinti 112 iškart.",
+  "declinePerS": 0.8,
+  "harmHit": 18,
+  "timeLimitS": 100,
+  "bystanders": [
+    "walk",
+    "waitpen"
+  ],
+  "actions": [
+    {
+      "id": "walk",
+      "text": "Pastatyti ant kojų ir vesti į lauką",
+      "harmful": true,
+      "consequence": "Gali staiga apalpti ir pablogėti.",
+      "reason": "Žmogus turi sėdėti arba gulėti.",
+      "alternative": "Pasodink arba paguldyk.",
+      "lesson": "statyti ant kojų sunkios alergijos metu",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "waitpen",
+      "text": "Palaukti, ar praeis, švirkštiklį pasilikti vėlesniam",
+      "harmful": true,
+      "consequence": "Tinimas gali uždaryti kvėpavimo takus.",
+      "reason": "Adrenalinas suleidžiamas kuo greičiau.",
+      "alternative": "Iškart padėk suleisti adrenaliną į šlaunies išorę.",
+      "lesson": "delsti suleisti adrenalino",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "arm",
+      "text": "Švirkšti adrenaliną į ranką",
+      "harmful": true,
+      "consequence": "Ne ten, kur rekomenduojama.",
+      "reason": "Švirkštiklis dedamas į šlaunies išorę.",
+      "alternative": "Švirkšk į šlaunies išorę.",
+      "lesson": "švirkšti ne į šlaunį",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "call",
+      "text": "Skambinti 112",
+      "harmful": false,
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "sit",
+      "text": "Pasodinti arba paguldyti",
+      "harmful": false,
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "pen",
+      "text": "Adrenalino švirkštiklis į šlaunies išorę",
+      "harmful": false,
+      "sources": [
+        "erc-fa-2025"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "sit",
+      "kind": "tap",
+      "choice": "Pasodinti arba paguldyti",
+      "text": "Neleisk stotis ir vaikščioti.",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "pen",
+      "kind": "place",
+      "choice": "Padėti suleisti adrenaliną",
+      "text": "Kur?",
+      "spots": [
+        {
+          "id": "thigh",
+          "label": "Šlaunies išorė",
+          "ok": true,
+          "why": "ERC 2025: į šlaunies išorę."
+        },
+        {
+          "id": "arm",
+          "label": "Žastas",
+          "ok": false,
+          "why": "Švirkštiklis – į šlaunies išorę."
+        },
+        {
+          "id": "belly",
+          "label": "Pilvas",
+          "ok": false,
+          "why": "Švirkštiklis – į šlaunies išorę."
+        }
+      ],
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "stay",
+      "kind": "tap",
+      "choice": "Likti šalia ir stebėti kvėpavimą",
+      "text": "Būk šalia. Jei nebeatsako ir kvėpuoja nenormaliai – gaivink.",
+      "sources": [
+        "erc-lay-2025"
+      ]
+    }
+  ],
+  "sources": [
+    "erc-fa-2025",
+    "erc-lay-2025"
+  ]
+}

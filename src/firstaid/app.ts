@@ -452,6 +452,16 @@ function doTask(t: FaTask) {
     const kd = (e: KeyboardEvent) => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); press(); } };
     window.addEventListener('keydown', kd);
     root.querySelector('#pump')!.addEventListener('pointerdown', (e) => { e.preventDefault(); press(); });
+  } else if (t.kind === 'count') {
+    const need = t.count ?? 5;
+    let n = 0;
+    screen(`${head}<div class="rhythm"><button class="pump" id="cnt">${kids ? 'Smūgis' : 'Atlikti'}</button><div class="clock" id="cntTxt">0 / ${need}</div></div>`);
+    root.querySelector('#cnt')!.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      n++;
+      root.querySelector('#cntTxt')!.textContent = `${n} / ${need}`;
+      if (n >= need) done(1);
+    });
   } else if (t.kind === 'place') {
     let q = 1;
     screen(`${head}<div class="spots">${shuffle(t.spots ?? []).map((p) => `<button class="spot" data-id="${p.id}">${esc(p.label)}</button>`).join('')}</div><div id="why"></div>`);

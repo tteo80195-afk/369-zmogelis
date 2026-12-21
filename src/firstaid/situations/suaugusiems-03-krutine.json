@@ -1,0 +1,112 @@
+{
+  "id": "suaugusiems-03-krutine",
+  "audience": "suaugusiems",
+  "n": 3,
+  "title": "Atvira krūtinės žaizda",
+  "intro": "Peštynėse vyras gavo dūrį į krūtinę. Iš žaizdos girdėti šnypštimas, jis kvėpuoja sunkiai.",
+  "art": "chest",
+  "call112": "immediate",
+  "moreHelp": "Krūtinės žaizda ir sunkus kvėpavimas: skambinti 112 iškart.",
+  "declinePerS": 0.6,
+  "harmHit": 18,
+  "timeLimitS": 120,
+  "bystanders": [
+    "tape",
+    "cover"
+  ],
+  "actions": [
+    {
+      "id": "tape",
+      "text": "Užklijuoti žaizdą sandariai pleistru",
+      "harmful": true,
+      "consequence": "Oras nebegali išeiti, kvėpuoti darosi sunkiau.",
+      "reason": "ERC 2025: atvira krūtinės žaizda paliekama atvira.",
+      "alternative": "Palik žaizdą atvirą, stebėk kvėpavimą.",
+      "lesson": "užklijuoti atviros krūtinės žaizdos",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "cover",
+      "text": "Uždėti storą tvarstį ant visos žaizdos",
+      "harmful": true,
+      "consequence": "Žaizda uždengiama ir oras gali kauptis krūtinėje.",
+      "reason": "Žaizdos neuždengti tvarsčiu.",
+      "alternative": "Spausk tik kraujuojantį kraštą, jei reikia.",
+      "lesson": "uždengti atviros krūtinės žaizdos",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "film",
+      "text": "Užspausti plastiko plėvele",
+      "harmful": true,
+      "consequence": "Plėvelė užsandarina žaizdą.",
+      "reason": "Ventiliuojamą tvarstį deda tik apmokyti ir su specialiu tvarsčiu.",
+      "alternative": "Palik atvirą; jei apmokytas – specialus ventiliuojamas tvarstis.",
+      "lesson": "dėti plėvelės ant krūtinės žaizdos",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "open",
+      "text": "Palikti žaizdą atvirą",
+      "harmful": false,
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "watch",
+      "text": "Stebėti kvėpavimą",
+      "harmful": false,
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "edge",
+      "text": "Spausti tik kraujuojantį kraštą",
+      "harmful": false,
+      "sources": [
+        "erc-fa-2025"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "open",
+      "kind": "tap",
+      "choice": "Palikti žaizdą atvirą",
+      "text": "Žaizdos neuždenk.",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "edge",
+      "kind": "hold",
+      "minutes": 2,
+      "choice": "Spausti tik kraujuojantį kraštą",
+      "text": "Kraujuoja kraštas – spausk tiesiai jį, žaizdos neuždengdamas.",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "watch",
+      "kind": "tap",
+      "choice": "Stebėti kvėpavimą ir žaizdą",
+      "text": "Stebėk, ar žaizdos neužkemša krešulys, ir kaip jis kvėpuoja.",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    }
+  ],
+  "sources": [
+    "erc-fa-2025"
+  ]
+}

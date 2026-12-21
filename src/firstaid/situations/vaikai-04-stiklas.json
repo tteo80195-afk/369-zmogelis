@@ -1,0 +1,99 @@
+{
+  "id": "vaikai-04-stiklas",
+  "audience": "vaikams",
+  "n": 4,
+  "title": "Žaizdoje stiklas",
+  "intro": "Draugas užlipo ant sudužusio butelio. Pėdoje įstrigo stiklo šukė.",
+  "art": "glass",
+  "call112": "none",
+  "moreHelp": "Jei žaizdoje kas nors įstrigo – visada reikia suaugusiojo ir gydytojo.",
+  "declinePerS": 0.2,
+  "harmHit": 20,
+  "actions": [
+    {
+      "id": "pull",
+      "text": "Ištraukti stiklą",
+      "harmful": true,
+      "consequence": "Žaizda gali pradėti stipriau kraujuoti.",
+      "reason": "Įstrigusio daikto netraukti – tai padaro gydytojai.",
+      "alternative": "Palik stiklą vietoje ir pašauk suaugusįjį.",
+      "lesson": "traukti įstrigusio stiklo",
+      "sources": [
+        "nhs-cuts"
+      ]
+    },
+    {
+      "id": "presson",
+      "text": "Stipriai spausti tiesiai ant stiklo",
+      "harmful": true,
+      "consequence": "Stiklas įsminga giliau.",
+      "reason": "Ant įstrigusio daikto spausti negalima.",
+      "alternative": "Spausk tik šalia, abipus stiklo.",
+      "lesson": "spausti ant įstrigusio daikto",
+      "sources": [
+        "nhs-cuts"
+      ]
+    },
+    {
+      "id": "walk",
+      "text": "Eiti toliau ant sužeistos kojos",
+      "harmful": true,
+      "consequence": "Stiklas gali įsmigti giliau.",
+      "reason": "Sužeistas turi ramiai sėdėti.",
+      "alternative": "Pasodink draugą ir laikykite koją ramiai.",
+      "lesson": "vaikščioti su įstrigusiu stiklu",
+      "sources": [],
+      "needs_review": true
+    },
+    {
+      "id": "adult",
+      "text": "Pašaukti suaugusįjį",
+      "harmful": false,
+      "sources": [
+        "erc-lay-2025"
+      ]
+    },
+    {
+      "id": "around",
+      "text": "Spausti šalia stiklo, abipus",
+      "harmful": false,
+      "sources": [
+        "nhs-cuts"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "call",
+      "kind": "tap",
+      "choice": "Pašaukti suaugusįjį",
+      "text": "Šauk garsiai: „Reikia pagalbos!“",
+      "sources": [
+        "erc-lay-2025"
+      ]
+    },
+    {
+      "id": "still",
+      "kind": "tap",
+      "choice": "Laikyti koją ramiai, stiklo neliesti",
+      "text": "Stiklo netrauk. Laikyk koją ramiai.",
+      "sources": [
+        "nhs-cuts"
+      ]
+    },
+    {
+      "id": "around",
+      "kind": "hold",
+      "minutes": 5,
+      "choice": "Spausti šalia stiklo, abipus",
+      "text": "Spausk švariu audiniu abipus stiklo, ne ant jo. 5 minutes (1 sekundė = 1 minutė).",
+      "sources": [
+        "nhs-cuts"
+      ]
+    }
+  ],
+  "sources": [
+    "nhs-cuts",
+    "erc-lay-2025"
+  ]
+}

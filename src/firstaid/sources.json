@@ -1,10 +1,42 @@
 {
-  "erc-fa-2025": { "title": "ERC pirmoji pagalba 2025", "url": "https://sofia.medicalistes.fr/spip/IMG/pdf/european_resuscitation_council_guidelines_2025_first_aid.pdf" },
-  "erc-lay-2025": { "title": "ERC visiems, 2025", "url": "https://www.erc.edu/media/p5ymaeej/gl2025_layperson_book_ipdf-v11-e.pdf" },
-  "cdc-seizure": { "title": "CDC: pirmoji pagalba traukuliams", "url": "https://cdc.gov/epilepsy/about/first-aid.htm" },
-  "nwc-mistakes": { "title": "Nationwide Children’s: dažnos klaidos", "url": "https://www.nationwidechildrens.org/family-resources-education/family-resources-library/common-first-aid-mistakes" },
-  "stjohn-myths": { "title": "St John apie mitus", "url": "https://www.nzherald.co.nz/nz/st-john-exposes-10-medical-myths/7CBJUS5TFCPMPIWTDM4ILN6LHU/" },
-  "nhs-burns": { "title": "NHS: nudegimai ir nuplikymai", "url": "https://www.nhs.uk/conditions/burns-and-scalds/" },
-  "nhs-nosebleed": { "title": "NHS: kraujavimas iš nosies", "url": "https://www.nhs.uk/conditions/nosebleed/" },
-  "nhs-hypo": { "title": "NHS: mažas cukraus kiekis kraujyje", "url": "https://www.nhs.uk/conditions/low-blood-sugar-hypoglycaemia/" }
+  "erc-fa-2025": {
+    "title": "ERC pirmoji pagalba 2025",
+    "url": "https://sofia.medicalistes.fr/spip/IMG/pdf/european_resuscitation_council_guidelines_2025_first_aid.pdf"
+  },
+  "erc-lay-2025": {
+    "title": "ERC visiems, 2025",
+    "url": "https://www.erc.edu/media/p5ymaeej/gl2025_layperson_book_ipdf-v11-e.pdf"
+  },
+  "cdc-seizure": {
+    "title": "CDC: pirmoji pagalba traukuliams",
+    "url": "https://cdc.gov/epilepsy/about/first-aid.htm"
+  },
+  "nwc-mistakes": {
+    "title": "Nationwide Children’s: dažnos klaidos",
+    "url": "https://www.nationwidechildrens.org/family-resources-education/family-resources-library/common-first-aid-mistakes"
+  },
+  "stjohn-myths": {
+    "title": "St John apie mitus",
+    "url": "https://www.nzherald.co.nz/nz/st-john-exposes-10-medical-myths/7CBJUS5TFCPMPIWTDM4ILN6LHU/"
+  },
+  "nhs-burns": {
+    "title": "NHS: nudegimai ir nuplikymai",
+    "url": "https://www.nhs.uk/conditions/burns-and-scalds/"
+  },
+  "nhs-nosebleed": {
+    "title": "NHS: kraujavimas iš nosies",
+    "url": "https://www.nhs.uk/conditions/nosebleed/"
+  },
+  "nhs-hypo": {
+    "title": "NHS: mažas cukraus kiekis kraujyje",
+    "url": "https://www.nhs.uk/conditions/low-blood-sugar-hypoglycaemia/"
+  },
+  "nhs-cuts": {
+    "title": "NHS: įpjovimai ir nubrozdinimai",
+    "url": "https://www.nhs.uk/conditions/cuts-and-grazes/"
+  },
+  "nhs-stroke": {
+    "title": "NHS: insulto požymiai (FAST)",
+    "url": "https://www.nhs.uk/conditions/stroke/symptoms/"
+  }
 }

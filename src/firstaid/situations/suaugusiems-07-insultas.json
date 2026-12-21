@@ -1,0 +1,131 @@
+{
+  "id": "suaugusiems-07-insultas",
+  "audience": "suaugusiems",
+  "n": 7,
+  "title": "Insultas",
+  "intro": "Kaimynė kalbėdama staiga ima neaiškiai tarti žodžius, viena veido pusė nusvirusi.",
+  "art": "stroke",
+  "call112": "immediate",
+  "moreHelp": "Įtarus insultą – skambinti 112 iškart, net jei požymiai praeina.",
+  "declinePerS": 0.4,
+  "harmHit": 18,
+  "timeLimitS": 120,
+  "bystanders": [
+    "wait",
+    "food"
+  ],
+  "actions": [
+    {
+      "id": "wait",
+      "text": "Palaukti, gal praeis",
+      "harmful": true,
+      "consequence": "Prarandamas laikas, kai gydymas veiksmingiausias.",
+      "reason": "Net jei požymiai praeina, pagalbos reikia iškart.",
+      "alternative": "Skambink 112 iškart.",
+      "lesson": "laukti, kol insulto požymiai praeis",
+      "sources": [
+        "nhs-stroke",
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "food",
+      "text": "Duoti atsigerti ar pavalgyti",
+      "harmful": true,
+      "consequence": "Ji gali paspringti.",
+      "reason": "Insulto metu rijimas gali būti sutrikęs.",
+      "alternative": "Nieko neduok per burną.",
+      "lesson": "duoti valgyti ar gerti įtarus insultą",
+      "sources": [],
+      "needs_review": true
+    },
+    {
+      "id": "drive",
+      "text": "Pasodinti į savo automobilį ir vežti pačiam",
+      "harmful": true,
+      "consequence": "Kelyje negaunama pagalba, gaištamas laikas.",
+      "reason": "Skambinama 112 – dispečeris patars.",
+      "alternative": "Skambink 112.",
+      "lesson": "vežti pačiam vietoj skambučio",
+      "sources": [],
+      "needs_review": true
+    },
+    {
+      "id": "fast",
+      "text": "Patikrinti veidą, rankas, kalbą",
+      "harmful": false,
+      "sources": [
+        "nhs-stroke"
+      ]
+    },
+    {
+      "id": "call",
+      "text": "Skambinti 112",
+      "harmful": false,
+      "sources": [
+        "nhs-stroke",
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "time",
+      "text": "Užsirašyti, kada prasidėjo",
+      "harmful": false,
+      "sources": [],
+      "needs_review": true
+    }
+  ],
+  "tasks": [
+    {
+      "id": "fast",
+      "kind": "place",
+      "choice": "Patikrinti FAST",
+      "text": "Ką tikrini?",
+      "spots": [
+        {
+          "id": "fast",
+          "label": "Veidas, rankos, kalba – ir laikas skambinti",
+          "ok": true,
+          "why": "FAST: veidas, rankos, kalba, laikas."
+        },
+        {
+          "id": "pulse",
+          "label": "Pulsą ant kaklo",
+          "ok": false,
+          "why": "Insultą atpažinti padeda FAST požymiai."
+        },
+        {
+          "id": "pupils",
+          "label": "Akių vyzdžius žibintuvėliu",
+          "ok": false,
+          "why": "Tai ne FAST požymiai."
+        }
+      ],
+      "sources": [
+        "nhs-stroke"
+      ]
+    },
+    {
+      "id": "time",
+      "kind": "tap",
+      "choice": "Užsirašyti, kada prasidėjo",
+      "text": "Užrašyk laiką.",
+      "sources": [],
+      "needs_review": true
+    },
+    {
+      "id": "stay",
+      "kind": "tap",
+      "choice": "Likti šalia, kol atvyks greitoji",
+      "text": "Būk šalia ir stebėk.",
+      "sources": [
+        "erc-fa-2025"
+      ],
+      "needs_review": true
+    }
+  ],
+  "sources": [
+    "nhs-stroke",
+    "erc-fa-2025"
+  ]
+}

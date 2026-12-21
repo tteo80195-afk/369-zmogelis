@@ -72,6 +72,37 @@ ${state !== 'better' ? '<text x="140" y="140" fill="#9fb8c4" font-size="14" font
 ${body(170, 120)}${face(170, 85, 36, state, false)}
 ${state === 'better' ? '<rect x="240" y="100" width="30" height="20" rx="4" fill="#fff"/><text x="244" y="114" font-size="10" fill="#333">gliuk.</text>' : ''}`, false, '#161b1f');
     }
+    case 'glass': {
+      const glint = state === 'better' ? '' : '<path d="M262 198 l8 -16 l6 18 Z" fill="#bfe8ff" stroke="#6ab" stroke-width="1.5"/>';
+      return frame(`<rect x="0" y="215" width="400" height="45" fill="${kids ? '#c8f0c0' : '#2a3036'}"/>${body(150, 110)}${face(150, 75, 34, state, kids)}
+<rect x="170" y="190" width="110" height="24" rx="12" fill="${kids ? '#ffd3b0' : '#d9a88a'}"/>${glint}<path d="M320 220 l10 -8 l8 10 l-12 4 Z" fill="#9ad" opacity=".7"/>`, kids, kids ? '#e8fff0' : '#1f262b');
+    }
+    case 'choke': {
+      return frame(`<rect x="60" y="185" width="280" height="14" rx="6" fill="#c9a27a"/>${body(200, 120)}${face(200, 82, 38, state, kids)}
+${state === 'better' ? '' : '<path d="M185 125 q15 -8 30 0" stroke="#ffd3b0" stroke-width="12" stroke-linecap="round" fill="none"/>'}<circle cx="90" cy="178" r="10" fill="#f6c36a"/>`, kids, kids ? '#fff0f6' : '#1f262b');
+    }
+    case 'drown': {
+      const y = state === 'worse' ? 150 : state === 'better' ? 120 : 135;
+      return frame(`<rect x="0" y="130" width="400" height="130" fill="#4aa8e0"/><path d="M0 140 q25 -10 50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0" stroke="#bfe8ff" stroke-width="4" fill="none"/>
+<rect x="0" y="200" width="90" height="60" fill="#c9a27a"/>${face(250, y, 26, state, kids)}<path d="M215 ${y + 10} l-15 -25 M285 ${y + 10} l15 -25" stroke="#ffd3b0" stroke-width="8" stroke-linecap="round"/>
+${state === 'better' ? `<circle cx="250" cy="${y + 30}" r="22" fill="none" stroke="#ff5a3a" stroke-width="10"/>` : ''}`, kids, kids ? '#dff4ff' : '#1f262b');
+    }
+    case 'chest': {
+      return frame(`<rect x="0" y="200" width="400" height="60" fill="#3a3f44"/><rect x="110" y="110" width="110" height="100" rx="24" fill="#5a4a40"/>${face(165, 80, 32, state, false)}
+<ellipse cx="185" cy="150" rx="7" ry="11" fill="#5a0606"/>${state !== 'better' ? '<path d="M200 140 q14 -6 24 4" stroke="#9fb8c4" stroke-width="2" fill="none" stroke-dasharray="3 3"/>' : ''}`, false, '#161b1f');
+    }
+    case 'stroke': {
+      return frame(`<rect x="0" y="200" width="400" height="60" fill="#3a3f44"/>${body(200, 120)}<circle cx="200" cy="80" r="38" fill="#d9a88a"/>
+<circle cx="186" cy="74" r="4" fill="#2a1a1a"/><circle cx="214" cy="${state === 'better' ? 74 : 78}" r="4" fill="#2a1a1a"/>
+<path d="M184 98 Q200 ${state === 'better' ? 106 : 100} 216 ${state === 'better' ? 98 : 108}" stroke="#5a2a1a" stroke-width="3" fill="none"/>
+<path d="M162 70 Q200 30 238 70 Q200 50 162 70Z" fill="#8a8a8a"/>`, false, '#161b1f');
+    }
+    case 'allergy': {
+      const sw = state === 'worse' ? 1.25 : state === 'better' ? 1 : 1.12;
+      return frame(`<rect x="0" y="200" width="400" height="60" fill="#3a3f44"/>${body(190, 120)}${face(190, 82, 36, state, false)}
+<ellipse cx="190" cy="${98}" rx="${14 * sw}" ry="${6 * sw}" fill="#c06a6a"/>${state !== 'better' ? '<g fill="#e07a7a" opacity=".8"><circle cx="175" cy="140" r="4"/><circle cx="200" cy="155" r="5"/><circle cx="185" cy="170" r="4"/></g>' : ''}
+<rect x="270" y="150" width="60" height="16" rx="8" fill="#f2b632"/><rect x="320" y="153" width="16" height="10" rx="3" fill="#2a6ad8"/>`, false, '#161b1f');
+    }
     default:
       return frame(`${face(200, 120, 50, state, kids)}`, kids, kids ? '#fff2cc' : '#1f262b');
   }

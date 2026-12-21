@@ -18,7 +18,7 @@ export interface FaAction {
   needs_review?: boolean;
 }
 
-export type TaskKind = 'tap' | 'hold' | 'rhythm' | 'place' | 'sequence' | 'watch';
+export type TaskKind = 'tap' | 'hold' | 'rhythm' | 'place' | 'sequence' | 'watch' | 'count';
 
 export interface FaTask {
   id: string;

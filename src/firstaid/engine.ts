@@ -108,6 +108,11 @@ export function validateSituation(s: FaSituation, knownSources: Set<string>): st
   const harmful = s.actions.filter((a) => a.harmful);
   if (harmful.length * 2 < s.actions.length) e.push(`${s.id}: bent pusė veiksmų turi būti klaidos`);
   if (s.audience === 'suaugusiems' && harmful.length < 3) e.push(`${s.id}: suaugusiems bent 3 tikėtinos klaidos`);
+  if (s.audience === 'vaikams') {
+    const vis = visibleActions(s);
+    if (vis.filter((a) => a.harmful).length * 2 < vis.length) e.push(`${s.id}: vaikams matomų veiksmų bent pusė turi būti klaidos`);
+    if (vis.filter((a) => a.harmful).length < 2) e.push(`${s.id}: vaikams bent 2 matomos klaidos`);
+  }
   for (const a of s.actions) {
     if (a.harmful && (!a.consequence || !a.reason || !a.alternative || !a.lesson)) e.push(`${s.id}/${a.id}: žalingam reikia pasekmės, priežasties, alternatyvos ir pamokos`);
     if (!a.needs_review && a.sources.length === 0) e.push(`${s.id}/${a.id}: be šaltinio ir be needs_review`);

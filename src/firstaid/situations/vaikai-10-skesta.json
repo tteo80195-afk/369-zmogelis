@@ -1,0 +1,126 @@
+{
+  "id": "vaikai-10-skesta",
+  "audience": "vaikams",
+  "n": 10,
+  "title": "Draugas skęsta",
+  "intro": "Prie ežero draugas nuplaukė per toli ir ima skęsti. Jis plaka rankomis.",
+  "art": "drown",
+  "call112": "immediate",
+  "moreHelp": "Skęstant – visada iškart kviesti suaugusiuosius ir 112.",
+  "declinePerS": 0.6,
+  "harmHit": 20,
+  "actions": [
+    {
+      "id": "jump",
+      "text": "Šokti į vandenį jo gelbėti",
+      "harmful": true,
+      "consequence": "Gali nuskęsti ir tu.",
+      "reason": "Neapmokytam į vandenį lipti negalima.",
+      "alternative": "Likęs ant kranto mesk ką nors, kas plūduriuoja.",
+      "lesson": "šokti į vandenį gelbėti",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "wade",
+      "text": "Įbristi giliau ir tiesti ranką",
+      "harmful": true,
+      "consequence": "Gali įtraukti ir tave.",
+      "reason": "Reikia likti ant kranto.",
+      "alternative": "Tiesk lazdą ar mesk ratą nuo kranto.",
+      "lesson": "bristi į vandenį gelbėti",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "silent",
+      "text": "Tyliai bėgti namo, nieko nesakius",
+      "harmful": true,
+      "consequence": "Niekas nesužino, kad reikia pagalbos.",
+      "reason": "Pirma – šaukti ir kviesti pagalbą.",
+      "alternative": "Šauk garsiai ir kviesk suaugusiuosius.",
+      "lesson": "tylėti, kai kas nors skęsta",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "shout",
+      "text": "Šaukti suaugusiuosius",
+      "harmful": false,
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "ring",
+      "text": "Mesti gelbėjimo ratą ar kamuolį",
+      "harmful": false,
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "stick",
+      "text": "Tiesti lazdą nuo kranto",
+      "harmful": false,
+      "sources": [
+        "erc-fa-2025"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "shout",
+      "kind": "tap",
+      "choice": "Šaukti suaugusiuosius",
+      "text": "Šauk garsiai: „Pagalbos! Skęsta!“",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "ring",
+      "kind": "place",
+      "choice": "Mesti ką nors, kas plūduriuoja",
+      "text": "Ką mesi?",
+      "spots": [
+        {
+          "id": "ring",
+          "label": "Gelbėjimo ratą",
+          "ok": true,
+          "why": "Plūduriuojantis daiktas laiko virš vandens."
+        },
+        {
+          "id": "ball",
+          "label": "Kamuolį",
+          "ok": true,
+          "why": "Kamuolys plūduriuoja."
+        },
+        {
+          "id": "stone",
+          "label": "Akmenį",
+          "ok": false,
+          "why": "Akmuo nuskęsta ir gali sužeisti."
+        }
+      ],
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "stick",
+      "kind": "tap",
+      "choice": "Likti ant kranto ir tiesti lazdą",
+      "text": "Atsigulk ant kranto ir tiesk lazdą. Į vandenį nelipk.",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    }
+  ],
+  "sources": [
+    "erc-fa-2025"
+  ]
+}

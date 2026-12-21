@@ -63,6 +63,11 @@ for (const aud of ['vaikams', 'suaugusiems'] as const) {
           await page.keyboard.press('Space');
           await page.waitForTimeout(545);
         }
+      } else if (t.kind === 'count') {
+        for (let i = 0; i < (t.count ?? 5); i++) {
+          await page.locator('#cnt').dispatchEvent('pointerdown');
+          await page.waitForTimeout(120);
+        }
       } else if (t.kind === 'place') {
         const ok = t.spots!.find((p) => p.ok)!;
         await tap(`.spot[data-id="${ok.id}"]`);

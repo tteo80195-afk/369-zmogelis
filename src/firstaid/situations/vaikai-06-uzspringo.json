@@ -1,0 +1,108 @@
+{
+  "id": "vaikai-06-uzspringo",
+  "audience": "vaikams",
+  "n": 6,
+  "title": "Draugas užspringo",
+  "intro": "Draugas valgė ir staiga užspringo. Jis griebiasi už kaklo.",
+  "art": "choke",
+  "call112": "when-worse",
+  "moreHelp": "Jei draugas nebegali kosėti ar kalbėti – suaugęs iškart skambina 112.",
+  "declinePerS": 0.6,
+  "harmHit": 20,
+  "actions": [
+    {
+      "id": "fingers",
+      "text": "Kišti pirštus jam į burną",
+      "harmful": true,
+      "consequence": "Kąsnis gali įstrigti dar giliau.",
+      "reason": "Pirštais aklai burnoje ieškoti negalima.",
+      "alternative": "Ragink kosėti, pašauk suaugusįjį.",
+      "lesson": "kišti pirštų į burną užspringusiam",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "stopcough",
+      "text": "Liepti nekosėti ir palaukti",
+      "harmful": true,
+      "consequence": "Be kosulio kąsnis neišeina.",
+      "reason": "Kosulys padeda išstumti kąsnį.",
+      "alternative": "Ragink kosėti stipriai.",
+      "lesson": "liepti užspringusiam nekosėti",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "hitcough",
+      "text": "Daužyti per nugarą, nors jis garsiai kosi",
+      "harmful": true,
+      "consequence": "Trukdai jam pačiam iškosėti.",
+      "reason": "Kol kosi – tegul kosi.",
+      "alternative": "Smūgiai per nugarą tik tada, kai nebegali kosėti.",
+      "lesson": "trukdyti kosėti",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "cough",
+      "text": "Raginti kosėti",
+      "harmful": false,
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "adult",
+      "text": "Pašaukti suaugusįjį",
+      "harmful": false,
+      "sources": [
+        "erc-lay-2025"
+      ]
+    },
+    {
+      "id": "back",
+      "text": "Jei nebegali kosėti – iki 5 smūgių tarp menčių",
+      "harmful": false,
+      "sources": [
+        "erc-fa-2025"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "call",
+      "kind": "tap",
+      "choice": "Pašaukti suaugusįjį",
+      "text": "Šauk garsiai: „Reikia pagalbos!“",
+      "sources": [
+        "erc-lay-2025"
+      ]
+    },
+    {
+      "id": "cough",
+      "kind": "tap",
+      "choice": "Raginti kosėti",
+      "text": "Sakyk: „Kosėk stipriai!“",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    },
+    {
+      "id": "back",
+      "kind": "count",
+      "count": 5,
+      "choice": "Nebegali kosėti – smūgiai tarp menčių",
+      "text": "Tik žaidime! Ant draugo nebandyk. Palenk į priekį ir iki 5 kartų smūgiuok delnu tarp menčių.",
+      "sources": [
+        "erc-fa-2025"
+      ]
+    }
+  ],
+  "sources": [
+    "erc-fa-2025",
+    "erc-lay-2025"
+  ]
+}
