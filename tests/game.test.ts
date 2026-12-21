@@ -173,7 +173,7 @@ describe('Eilės tvarka: tik būtinos sąlygos', () => {
     play(g, reordered);
     expect(g.events.some((e) => e.text.includes('be Pringle'))).toBe(true);
     expect(g.physio.v.lostMl - ok.physio.v.lostMl).toBeGreaterThan(600);
-    expect(g.score().total).toBeLessThan(ok.score().total - 8);
+    expect(g.score().total).toBeLessThan(ok.score().total - 5);
   });
 });
 
@@ -252,5 +252,40 @@ describe('Sprendimų svoris', () => {
     expect(g.apply({ t: 'tempClose' }).ok).toBe(false);
     while (g.busy) g.tick(0.5);
     expect(g.f.packed).toHaveLength(0);
+  });
+});
+
+describe('Staigus kraujavimas ištraukus peilį', () => {
+  const upToKnife = (pringle: boolean) => {
+    const g = new Game(C, seedFor('liver'));
+    const acts = correctPlay(null, 'definitive');
+    const k = acts.findIndex((a) => a.t === 'use' && a.target === 'knife');
+    play(g, acts.slice(0, k).filter((a) => pringle || !(a.t === 'use' && a.tool === 'vascular')));
+    return { g, knife: acts[k]! };
+  };
+  for (const pringle of [true, false]) {
+    it(`netekimas lygus JSON reikšmei (${pringle ? 'su' : 'be'} Pringle), pritaikomas vieną kartą`, () => {
+      const { g, knife } = upToKnife(pringle);
+      const before = g.physio.v.lostMl;
+      g.apply(knife);
+      while (g.busy) g.tick(0.05);
+      const burst = pringle ? C.bleeding.burstWithPringleMl : C.bleeding.burstNoPringleMl;
+      // Per trukmę (4 s) dar prisideda nuolatinis kraujavimas, bet ne antras staigus netekimas
+      const extra = g.physio.v.lostMl - before;
+      expect(extra).toBeGreaterThanOrEqual(burst);
+      expect(extra).toBeLessThan(burst + 60);
+    });
+  }
+  it('be Pringle, bet greitai suspaudus, tamponavus ir susiuvus – išgyvena su mažesniu rezultatu', () => {
+    const ok = new Game(C, seedFor('liver'));
+    play(ok, correctPlay(null, 'definitive'));
+    const g = new Game(C, seedFor('liver'));
+    const acts = correctPlay(null, 'definitive').filter((a) => !(a.t === 'use' && a.tool === 'vascular'));
+    const k = acts.findIndex((a) => a.t === 'use' && a.target === 'knife');
+    // Iškart po peilio: tamponuoti kepenis, tada koaguliuoti ir siūti
+    const fast = [...acts.slice(0, k + 1), { t: 'use', tool: 'sponges', target: 'liver' } as Action, ...acts.slice(k + 1)];
+    play(g, fast, 2);
+    expect(g.outcome?.survived).toBe(true);
+    expect(g.score().total).toBeLessThan(ok.score().total - 3);
   });
 });

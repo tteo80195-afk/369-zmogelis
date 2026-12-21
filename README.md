@@ -1,5 +1,13 @@
 # Skalpelis (darbinis pavadinimas)
 
+## Kaip paleisti (Windows, trys žingsniai)
+
+1. Vieną kartą įdiekite **Node.js** (versija „LTS“) iš [nodejs.org](https://nodejs.org) – spauskite „Next“ iki galo.
+2. Šiame puslapyje spauskite žalią mygtuką **Code → Download ZIP**, atsisiųstą failą išarchyvuokite (dešinys pelės klavišas → „Extract All“).
+3. Išarchyvuotame aplanke dukart spustelėkite **`paleisti.bat`**. Pirmą kartą diegimas užtrunka kelias minutes, tada naršyklė atsidaro adresu http://localhost:8080.
+
+Dvikovai: pradžios ekrane spauskite „Dvikova: sukurti kambarį“ ir nusiųskite nuorodą varžovui tame pačiame tinkle (vietoje `localhost` įrašykite savo kompiuterio IP adresą).
+
 3D operacijų žaidimas naršyklėje chirurgams ir kitiems gydytojams. Mokomasis žaidimas, ne sertifikuotas mokymas: medicininį turinį dar turi patvirtinti praktikuojantis chirurgas.
 
 ## Būsena (2026-12-21, pirma versija)

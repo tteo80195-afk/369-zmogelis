@@ -255,6 +255,8 @@ export class Game {
   readonly hintLevels: number[];
   bleedControlledAt: number | null = null;
   lastSuction = -999;
+  /** Bandomasis vykdymas (dryRun): jokių nuolatinių pasekmių. */
+  private dry = false;
   /** Narkozės sukeltas AKS sumažėjimas be kraujo perpylimo (mmHg). */
   anesthesiaDrop = 0;
   /** Kiek sekundžių AKS žemiau šoko ribos. */
@@ -483,7 +485,15 @@ export class Game {
       stepAt: [...this.stepAt],
       stepInOrder: [...this.stepInOrder],
     };
-    const r = this.use(tool, target, extent);
+    this.dry = true;
+    const savedLost = this.physio.v.lostMl;
+    let r: ActionResult;
+    try {
+      r = this.use(tool, target, extent);
+    } finally {
+      this.dry = false;
+      this.physio.v.lostMl = savedLost;
+    }
     saved.stepAt.forEach((v, i) => (this.stepAt[i] = v));
     saved.stepInOrder.forEach((v, i) => (this.stepInOrder[i] = v));
     Object.assign(this.f, saved.f);
@@ -641,8 +651,8 @@ export class Game {
         if (f.knifeOut) return this.waste('Peilis jau ištrauktas.');
         f.knifeOut = true;
         // Staigus kraujavimas iš kanalo: be paruošto Pringle – didelis
-        this.physio.burst(f.pringle ? this.c.bleeding.burstWithPringleMl : this.c.bleeding.burstNoPringleMl);
-        if (!f.pringle) this.log('error', `Peilis ištrauktas be Pringle: staigiai netekta ~${this.c.bleeding.burstNoPringleMl} ml kraujo.`);
+        if (!this.dry) this.physio.burst(f.pringle ? this.c.bleeding.burstWithPringleMl : this.c.bleeding.burstNoPringleMl);
+        if (!f.pringle && !this.dry) this.log('error', `Peilis ištrauktas be Pringle: staigiai netekta ~${this.c.bleeding.burstNoPringleMl} ml kraujo.`);
         if (!f.peritoneumOpen) {
           f.knifeEarly = true;
           this.deduct('penalty', 15, 'Peilis ištrauktas prieš atveriant pilvą');
