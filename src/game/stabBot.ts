@@ -6,6 +6,8 @@ import { playOrgan } from './organBot';
 import { correctPlay } from './script';
 import type { SpleenGame } from './spleen';
 import { playSpleen } from './spleenBot';
+import type { ChestGame } from './chest';
+import { playChest } from './chestBot';
 
 function wait(g: Game, s: number) {
   while (g.busy && g.phase !== 'ended') g.tick(0.25);
@@ -40,6 +42,7 @@ export function playLiverStab(g: Game) {
 /** Atidus chirurgas bet kuriam iš 1000 dūrių (be meistro). */
 export function playAnyStab(g: Game, kind: CaseKind) {
   if (kind === 'liver') return playLiverStab(g);
+  if (kind === 'chest') return playChest(g as ChestGame);
   if (kind === 'spleen') return playSpleen(g as SpleenGame, { react: false, imprecise: 0 });
   return playOrgan(g as OrganGame);
 }

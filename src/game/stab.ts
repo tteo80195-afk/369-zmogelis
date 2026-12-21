@@ -17,25 +17,39 @@ export interface StabPoint {
   len: number;
   /** Pažeisti organai (žaidimo taikiniai) ir gylis nuo odos (mm), eilės tvarka. */
   hits: [TargetId, number][];
+  /** Kūno sritis: pilvas arba krūtinė. */
+  region: 'abdomen' | 'chest';
 }
 
 /** Modelio pavadinimas → žaidimo taikinys. */
 const NAME: Record<string, TargetId> = { colon: 'bowel', splenichilum: 'spleen' };
 
-export const STAB_POINTS: StabPoint[] = (points as { e: number[]; d: number[]; len: number; hits: [string, number][] }[]).map((p, i) => {
+/** Krūtinės organai: abdominalinėse klasėse nevertinami (žr. classify). */
+export const CHEST_ORGANS = ['heart', 'lungR', 'lungL', 'aortaT', 'pulmTrunk', 'svc', 'ita'];
+
+export const STAB_POINTS: StabPoint[] = (points as { e: number[]; d: number[]; len: number; hits: [string, number][]; region?: string }[]).map((p, i) => {
   const hits: [TargetId, number][] = [];
   for (const [n, mm] of p.hits) {
     const id = (NAME[n] ?? n) as TargetId;
     if (!hits.some((h) => h[0] === id)) hits.push([id, mm]);
   }
-  return { i, e: p.e as StabPoint['e'], d: p.d as StabPoint['d'], len: p.len, hits };
+  return { i, e: p.e as StabPoint['e'], d: p.d as StabPoint['d'], len: p.len, hits, region: p.region === 'chest' ? 'chest' : 'abdomen' };
 });
 
-export type StabClass = 'vessel' | 'liver' | 'spleen' | 'organ' | 'wall';
+export type StabClass = 'vessel' | 'liver' | 'spleen' | 'organ' | 'wall' | 'heart' | 'lung' | 'chestwall';
 
-/** Kuris atvejis: didelė kraujagyslė, kepenys, blužnis, kiti organai ar tik pilvo siena. */
+/**
+ * Kuris atvejis. Krūtinė: širdis ar didžiosios kraujagyslės (krūtinkaulio perpjovimas), plautis (drenas ir sprendimas),
+ * tik krūtinės siena. Pilvas: didelė kraujagyslė, kepenys, blužnis, kiti organai ar tik pilvo siena.
+ */
 export function classify(p: StabPoint): StabClass {
-  const ids = p.hits.map((h) => h[0]);
+  const all = p.hits.map((h) => h[0] as string);
+  if (all.some((t) => ['heart', 'aortaT', 'pulmTrunk', 'svc'].includes(t))) return 'heart';
+  if (p.region === 'chest') {
+    if (all.includes('lungR') || all.includes('lungL') || all.includes('ita')) return 'lung';
+    if (!all.some((t) => !CHEST_ORGANS.includes(t))) return 'chestwall';
+  }
+  const ids = all.filter((t) => !CHEST_ORGANS.includes(t)) as TargetId[];
   if (ids.includes('aorta') || ids.includes('ivc')) return 'vessel';
   if (ids.includes('liver')) return 'liver';
   if (ids.includes('spleen')) return 'spleen';

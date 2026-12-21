@@ -15,8 +15,9 @@ import { correctPlay } from '../src/game/script';
 const C = liver as unknown as CaseData;
 
 describe('Instrumentai (T6)', () => {
-  it('12 instrumentų iš pirmo rinkinio ir rankos', () => {
-    expect(TOOLS.filter((t) => t.id !== 'hands')).toHaveLength(12);
+  it('12 pilvo instrumentų, 2 krūtinės (pjūklas, pleuros drenas) ir rankos', () => {
+    expect(TOOLS.filter((t) => t.id !== 'hands')).toHaveLength(14);
+    expect(TOOLS.some((t) => t.id === 'saw') && TOOLS.some((t) => t.id === 'tube')).toBe(true);
   });
   it('kiekvienas turi paskirtį, leistinus audinius, griebimą ir klaidingo naudojimo pasekmę', () => {
     for (const t of TOOLS) {
@@ -40,7 +41,8 @@ describe('Instrumentai (T6)', () => {
         if (r.ok && JSON.stringify(g.f) !== before) changed.add(t.id);
       }
     }
-    expect([...changed].sort()).toEqual(TOOLS.map((t) => t.id).sort());
+    // Krūtinės instrumentai tikrinami krūtinės atvejyje (tests/stab.test.ts)
+    expect([...changed].sort()).toEqual(TOOLS.map((t) => t.id).filter((id) => id !== 'saw' && id !== 'tube').sort());
   });
   it('kiekviena struktūra turi LT, EN ir lotynišką pavadinimą', () => {
     for (const t of TARGETS) {

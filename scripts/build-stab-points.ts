@@ -74,18 +74,21 @@ function hits(m: Mesh, o: V3, d: V3, len: number): number[] {
 const organs = [
   ...(await load('public/models/abdomen.glb', { colon: 'colon', portal: 'hepatoduodenal', hepaticArtery: 'hepatoduodenal', bileDuct: 'bileduct' })),
   ...(await load('public/models/spleen.glb', { hilum: 'splenichilum' })),
+  // Krūtinė: šonkauliai peilio nesustabdo (dūris tarp šonkaulių), todėl jie nevertinami
+  ...(await load('public/models/chest.glb', { aortaT: 'aortaT', pulmTrunk: 'pulmTrunk', ita: 'ita' })).filter((o) => o.name !== 'ribs'),
 ];
 const skin = organs.find((o) => o.name === 'skin')!;
 const inner = organs.filter((o) => o.name !== 'skin');
 
 const rng = mulberry32(2026);
-const points: { e: number[]; d: number[]; len: number; hits: [string, number][] }[] = [];
+const points: { e: number[]; d: number[]; len: number; hits: [string, number][]; region?: string }[] = [];
 let tries = 0;
 while (points.length < 1000 && tries < 20000) {
   tries++;
-  // Priekinė pilvo siena ir apatinė krūtinės dalis (nuo žasto linijos iki kirkšnių), x – kairė/dešinė
+  // 65 % – pilvas ir apatinė krūtinės dalis, 35 % – krūtinė (nuo 2 iki 7 šonkaulio)
+  const chest = rng() < 0.35;
   const x = (rng() - 0.5) * 0.3;
-  const z = -0.46 + rng() * 0.38;
+  const z = chest ? -0.63 + rng() * 0.2 : -0.46 + rng() * 0.38;
   const down = hits(skin, [x, 2, z], [0, -1, 0], 3);
   if (!down.length) continue;
   const e: V3 = [x, 2 - down[0]!, z];
@@ -105,7 +108,7 @@ while (points.length < 1000 && tries < 20000) {
     else prev[1] = Math.min(prev[1], depth);
   }
   h.sort((a, b) => a[1] - b[1]);
-  points.push({ e: e.map((v) => Math.round(v * 1e4) / 1e4), d: d.map((v) => Math.round(v * 1e4) / 1e4), len: Math.round(len * 1000), hits: h });
+  points.push({ e: e.map((v) => Math.round(v * 1e4) / 1e4), d: d.map((v) => Math.round(v * 1e4) / 1e4), len: Math.round(len * 1000), hits: h, region: chest ? 'chest' : 'abdomen' } as never);
 }
 writeFileSync('src/cases/stab-points.json', JSON.stringify(points));
 const freq: Record<string, number> = {};

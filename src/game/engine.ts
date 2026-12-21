@@ -1,7 +1,7 @@
 import { PHYSIO_DT, Physiology, type Vitals } from '../sim/physiology';
 import { mulberry32 } from '../sim/rng';
 import type { CaseData, CaseVariant } from './caseTypes';
-import { describeEntry, type StabPoint } from './stab';
+import { CHEST_ORGANS, describeEntry, type StabPoint } from './stab';
 import { INSPECT, QUADRANTS, TARGET_BY_ID, TOOLS, TOOL_BY_ID, type TargetId, type ToolId } from './data';
 
 export type PrepId = 'fixKnife' | 'checklist' | 'orderBlood' | 'antibiotic' | 'warming' | 'prepWide' | 'prepNarrow';
@@ -18,7 +18,10 @@ export type Action =
   | { t: 'hint' }
   | { t: 'assist'; tool: ToolId | null }
   /** Pasiruošimo metu: padėti instrumentą ant stalo arba nuimti; 'set' – standartinis rinkinys. */
-  | { t: 'table'; tool: ToolId | 'set'; on: boolean };
+  | { t: 'table'; tool: ToolId | 'set'; on: boolean }
+  /** Krūtinė: pažiūrėti dreno kiekį; nuspręsti – atverti krūtinę ar stebėti. */
+  | { t: 'drainCheck' }
+  | { t: 'chestDecide'; choice: 'open' | 'observe' };
 
 export type Phase = 'prep' | 'op' | 'ended';
 export type Category = 'steps' | 'bleeding' | 'technique' | 'instruments' | 'safety' | 'time' | 'penalty';
@@ -156,8 +159,10 @@ export function isValidAction(a: unknown): a is Action {
   switch (o.t) {
     case 'prep':
       return ['fixKnife', 'checklist', 'orderBlood', 'antibiotic', 'warming', 'prepWide', 'prepNarrow'].includes(String(o.id));
-    case 'begin': case 'pause': case 'count': case 'drain': case 'tempClose': case 'hint':
+    case 'begin': case 'pause': case 'count': case 'drain': case 'tempClose': case 'hint': case 'drainCheck':
       return true;
+    case 'chestDecide':
+      return o.choice === 'open' || o.choice === 'observe';
     case 'use':
       return typeof o.tool === 'string' && Object.hasOwn(TOOL_BY_ID, o.tool) && typeof o.target === 'string' && Object.hasOwn(TARGET_BY_ID, o.target) &&
         (o.extent === undefined || (typeof o.extent === 'number' && Number.isFinite(o.extent)));
@@ -358,7 +363,7 @@ export class Game {
         : Math.min(PG.anesthesiaSbpDrop, this.anesthesiaDrop + rate * PHYSIO_DT);
     }
     this.physio.step(PHYSIO_DT, {
-      sbpOffset: this.anesthesiaDrop,
+      sbpOffset: this.anesthesiaDrop + this.extraSbpDrop(),
       baseBleedMlMin: base,
       abdomenOpen: this.f.peritoneumOpen && !this.f.tempClosed && !this.f.skinClosed,
       warming: this.f.warming,
@@ -413,6 +418,11 @@ export class Game {
     return r;
   }
 
+  /** Papildomas AKS kritimas (pvz., širdies tamponada); poklasiai perrašo. */
+  protected extraSbpDrop(): number {
+    return 0;
+  }
+
   /** Papildomi pažeisti organai (vienas iš variantų arba keli iš durtinės žaizdos). */
   secs(): TargetId[] {
     const v = this.variant;
@@ -454,6 +464,7 @@ export class Game {
       case 'hint': r = this.hint(); break;
       case 'assist': r = this.assist(a.tool); break;
       case 'table': r = this.tableAct(a.tool, a.on); break;
+      default: r = this.no('Šiame atvejyje tokio veiksmo nėra.');
     }
     this.updateSteps();
     return r;
@@ -751,7 +762,7 @@ export class Game {
     const t = this.f.table;
     if (tool === 'set') {
       for (const x of TOOLS) if (!t.includes(x.id)) t.push(x.id);
-      return this.yes('Ant stalo padėtas standartinis laparotomijos rinkinys (12 instrumentų).');
+      return this.yes(`Ant stalo padėtas standartinis rinkinys (${TOOLS.length - 1} instrumentai).`);
     }
     if (on && !t.includes(tool)) t.push(tool);
     if (!on) this.f.table = t.filter((x) => x !== tool);
@@ -938,15 +949,15 @@ export class Game {
     }
     const bleed = this.baseBleed({ releaseHands: true }) * this.physio.v.coag;
     let reason = '';
-    if (bleed > 20) reason = `Pilvas uždarytas nesustabdžius kraujavimo (${bleed.toFixed(0)} ml/min): pacientas mirė po operacijos.`;
+    if (bleed > 20) reason = `Uždaryta nesustabdžius kraujavimo (${bleed.toFixed(0)} ml/min): pacientas mirė po operacijos.`;
     else if (!this.allSecRepaired())
       reason = 'Praleista žaizda kitame organe: pacientas mirė po operacijos.';
     else if (f.decision === 'definitive' && f.damageIndicatedAtDecision)
       reason = 'Ilga galutinė operacija šaltam, rūgštėjančiam pacientui: pacientas mirė.';
     else if (this.physio.v.sbp < this.c.physiologyGame.closeMinSbp)
-      reason = `Pilvas uždarytas esant AKS ${this.physio.v.sbp.toFixed(0)}: nepakankamai perpilta kraujo, pacientas mirė po operacijos.`;
+      reason = `Uždaryta esant AKS ${this.physio.v.sbp.toFixed(0)}: nepakankamai perpilta kraujo, pacientas mirė po operacijos.`;
     if (reason) this.finish({ survived: false, closed: true, reason });
-    else this.finish({ survived: true, closed: true, reason: 'Pacientas gyvas, pilvas uždarytas.' });
+    else this.finish({ survived: true, closed: true, reason: 'Pacientas gyvas, žaizda uždaryta.' });
   }
 
   protected finish(o: Outcome): void {
@@ -1135,7 +1146,8 @@ export function fmtTime(s: number): string {
 /** Variantas iš durtinės žaizdos: pažeisti organai (be pagrindinio) – papildomi sužalojimai. */
 const HOLLOW = ['stomach', 'bowel', 'duodenum'];
 export function stabVariant(p: StabPoint, base: CaseVariant, main: string[] = ['liver']): CaseVariant {
-  const secs = p.hits.map((h) => h[0]).filter((t) => !main.includes(t));
+  // Pilvo atvejuose krūtinės organai nevertinami (krūtinės sužalojimai – atskiras atvejis)
+  const secs = p.hits.map((h) => h[0]).filter((t) => !main.includes(t) && !CHEST_ORGANS.includes(t));
   return {
     id: `stab-${p.i}`,
     lt: `Durtinė žaizda ${describeEntry(p)}${secs.length ? `; taip pat pažeista: ${secs.length}` : ''}`,

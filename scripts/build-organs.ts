@@ -5,20 +5,25 @@
  * Pakeitimai: pasirinkti pilvo organai, viršūnės sujungtos, tinklelis supaprastintas (meshoptimizer),
  * koordinatės perskaičiuotos į metrus ir gulinčio paciento padėtį.
  *
- * Naudojimas: npx tsx scripts/build-organs.ts <aplankas su FJ*.obj>
+ * Naudojimas: npx tsx scripts/build-organs.ts <aplankas su FJ*.obj> [abdomen|chest|thigh]
+ * chest – širdis, plaučiai, šonkaulių lankas ir didžiosios kraujagyslės (krūtinės durtinėms žaizdoms);
+ * thigh – šlaunų oda, šlaunikauliai ir šlaunies arterijos (šlaunies durtinėms žaizdoms).
  */
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { Document, NodeIO } from '@gltf-transform/core';
 import { MeshoptSimplifier } from 'meshoptimizer';
+import * as THREE from 'three';
+import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 
 const dir = process.argv[2];
 if (!dir) throw new Error('Nurodykite aplanką su OBJ failais');
+const SET = (process.argv[3] ?? 'abdomen') as 'abdomen' | 'chest' | 'thigh';
 
 const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => `FJ${a + i}`);
 
 /** Grupė → OBJ failai ir trikampių tikslas. */
-const GROUPS: Record<string, { files: string[]; tris: number; keep?: (x: number, y: number, z: number) => boolean }> = {
+const ABDOMEN: Record<string, { files: string[]; tris: number; keep?: (x: number, y: number, z: number) => boolean; hull?: number }> = {
   liver: { files: ['FJ2816', 'FJ2818', 'FJ2819', 'FJ2820', 'FJ2821', 'FJ2822', 'FJ2823', 'FJ2824'], tris: 16000 },
   gallbladder: { files: ['FJ2817'], tris: 1500 },
   stomach: { files: ['FJ2564'], tris: 2500 },
@@ -39,6 +44,36 @@ const GROUPS: Record<string, { files: string[]; tris: number; keep?: (x: number,
   // Liemens oda (be rankų, kaklo ir kojų): FMA7163 skin
   skin: { files: ['FJ2810'], tris: 16000, keep: (x, _y, z) => z > 700 && z < 1470 && Math.abs(x) < 185 },
 };
+
+/** Failų sąrašas pagal FMA sąvoką (partof_element_parts.txt). */
+function filesOf(...fma: string[]): string[] {
+  const list = readFileSync(join(dir, '..', 'partof_element_parts.txt'), 'utf8').split('\n').map((l) => l.split('\t'));
+  return list.filter((r) => fma.includes(r[0]!)).map((r) => r[2]!.trim());
+}
+
+const CHEST: typeof ABDOMEN = SET !== 'chest' ? {} : {
+  heart: { files: filesOf('FMA7088'), tris: 6000 },
+  // Rinkinyje plaučių audinio paviršiaus nėra (tik bronchų medis ir kraujagyslės):
+  // plautis = iškiliasis apvalkalas aplink jo bronchų ir kraujagyslių medį, praplėstas 22 mm (bronchai ir kraujagyslės nesiekia pleuros)
+  lungR: { files: filesOf('FMA7309'), tris: 3000, hull: 0.022 },
+  lungL: { files: filesOf('FMA7310'), tris: 3000, hull: 0.022 },
+  ribs: { files: filesOf('FMA7480'), tris: 9000 },
+  aortaT: { files: filesOf('FMA87217'), tris: 1200 },
+  svc: { files: filesOf('FMA4720'), tris: 600 },
+  pulmTrunk: { files: filesOf('FMA8612'), tris: 600 },
+  ita: { files: filesOf('FMA3969'), tris: 400 },
+};
+
+const THIGH: typeof ABDOMEN = SET !== 'thigh' ? {} : {
+  // Šlaunys: oda tarp kirkšnies ir kelio, šlaunikauliai, šlaunies arterijos
+  skinThigh: { files: ['FJ2810'], tris: 9000, keep: (x, _y, z) => z > 430 && z < 860 && Math.abs(x) < 190 },
+  femurR: { files: filesOf('FMA24474'), tris: 1500 },
+  femurL: { files: filesOf('FMA24475'), tris: 1500 },
+  femArtR: { files: filesOf('FMA70249'), tris: 1200 },
+  femArtL: { files: filesOf('FMA70250'), tris: 1200 },
+};
+
+const GROUPS = SET === 'chest' ? CHEST : SET === 'thigh' ? THIGH : ABDOMEN;
 
 /** mm (BodyParts3D: x – paciento kairė, −y – priekis, z – aukštyn) → m scenoje (gulintis, galva −z, priekis +y). */
 function tf(x: number, y: number, z: number): [number, number, number] {
@@ -107,7 +142,7 @@ function compact(pos: Float32Array, idx: Uint32Array): { pos: Float32Array; idx:
 await MeshoptSimplifier.ready;
 const doc = new Document();
 const buffer = doc.createBuffer();
-const scene = doc.createScene('abdomen');
+const scene = doc.createScene(SET);
 let totalTris = 0;
 for (const [name, g] of Object.entries(GROUPS)) {
   const pos: number[] = [];
@@ -119,6 +154,20 @@ for (const [name, g] of Object.entries(GROUPS)) {
       continue;
     }
     parseObj(readFileSync(p, 'utf8'), pos, idx, g.keep);
+  }
+  if (g.hull !== undefined) {
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i < pos.length; i += 3) pts.push(new THREE.Vector3(pos[i], pos[i + 1], pos[i + 2]));
+    const c = pts.reduce((a, b) => a.add(b), new THREE.Vector3()).multiplyScalar(1 / pts.length);
+    for (const p of pts) p.add(p.clone().sub(c).normalize().multiplyScalar(g.hull));
+    const hullGeo = new ConvexGeometry(pts);
+    const hp = hullGeo.getAttribute('position');
+    pos.length = 0;
+    idx.length = 0;
+    for (let i = 0; i < hp.count; i++) {
+      pos.push(hp.getX(i), hp.getY(i), hp.getZ(i));
+      idx.push(i);
+    }
   }
   const w = weld(pos, idx);
   const target = Math.min(w.idx.length, g.tris * 3);
@@ -147,5 +196,5 @@ for (const [name, g] of Object.entries(GROUPS)) {
 }
 doc.getRoot().getAsset().copyright = 'BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International';
 mkdirSync('public/models', { recursive: true });
-await new NodeIO().write('public/models/abdomen.glb', doc);
-console.log(`Iš viso ${totalTris} trikampių → public/models/abdomen.glb`);
+await new NodeIO().write(`public/models/${SET}.glb`, doc);
+console.log(`Iš viso ${totalTris} trikampių → public/models/${SET}.glb`);

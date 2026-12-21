@@ -1,6 +1,9 @@
 import liver from '../cases/liver-knife.json';
 import spleen from '../cases/spleen-trauma.json';
 import stabCase from '../cases/stab-abdomen.json';
+import chestLung from '../cases/chest-lung.json';
+import chestHeart from '../cases/chest-heart.json';
+import { ChestGame } from './chest';
 import type { CaseData } from './caseTypes';
 import { Game } from './engine';
 import { MasterGame } from './master';
@@ -12,9 +15,11 @@ export const CASES = {
   liver: liver as unknown as CaseData,
   spleen: spleen as unknown as CaseData,
   stab: stabCase as unknown as CaseData,
+  chestLung: chestLung as unknown as CaseData,
+  chestHeart: chestHeart as unknown as CaseData,
 };
 
-export type CaseKind = 'liver' | 'spleen' | 'organ';
+export type CaseKind = 'liver' | 'spleen' | 'organ' | 'chest';
 
 /**
  * Partija iš 1000 dūrių: sėkla parenka dūrį, anatomija – atvejį (kepenys, blužnis ar kiti organai / kraujagyslė / tik pilvo siena).
@@ -28,6 +33,8 @@ export function createStabGame(seed: number, master: boolean, only?: ReturnType<
 export function createForStab(stab: StabPoint, seed: number, master: boolean): { game: Game; kind: CaseKind; stab: StabPoint } {
   const cls = classify(stab);
   if (cls === 'liver') return { game: master ? new MasterGame(CASES.liver, seed, { stab }) : new Game(CASES.liver, seed, { stab }), kind: 'liver', stab };
+  if (cls === 'heart') return { game: new ChestGame(CASES.chestHeart, seed, { stab, master }), kind: 'chest', stab };
+  if (cls === 'lung' || cls === 'chestwall') return { game: new ChestGame(CASES.chestLung, seed, { stab, master }), kind: 'chest', stab };
   if (cls === 'spleen') return { game: new SpleenGame(CASES.spleen, seed, { stab, master }), kind: 'spleen', stab };
   return { game: new OrganGame(CASES.stab, seed, { stab, master }), kind: 'organ', stab };
 }

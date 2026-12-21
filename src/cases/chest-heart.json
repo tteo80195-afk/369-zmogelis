@@ -1,0 +1,352 @@
+{
+  "id": "chest-heart",
+  "title": {
+    "lt": "Durtinė krūtinės žaizda: širdis",
+    "en": "Durtinė krūtinės žaizda: širdis"
+  },
+  "story": {
+    "lt": "Vyras, peilis įsmigęs krūtinėje ties krūtinkauliu. Peilis paliktas žaizdoje.",
+    "en": "Vyras, peilis įsmigęs krūtinėje ties krūtinkauliu. Peilis paliktas žaizdoje."
+  },
+  "patient": {
+    "weightKg": 75,
+    "initialLossMl": 900,
+    "hr": 130,
+    "sbp": 78,
+    "dbp": 60,
+    "rr": 30,
+    "spo2": 92,
+    "temp": 35.8
+  },
+  "patientSource": "Pacientas išgalvotas; skaičiai – žaidimo parametrai (needs_review)",
+  "equipment": [
+    "Operacinė",
+    "6 kraujo vienetai (užsakius)",
+    "Krūtinės instrumentų rinkinys",
+    "Pleuros drenai"
+  ],
+  "prepSeconds": 60,
+  "operationSeconds": 900,
+  "bloodUnits": 6,
+  "variants": [
+    {
+      "id": "stab",
+      "lt": "Durtinė krūtinės žaizda",
+      "secondary": null
+    }
+  ],
+  "variantSource": "1000 dūrių per organų modelius",
+  "bleeding": {
+    "note": "Žaidimo parametrai, needs_review (ml/min)",
+    "needs_review": true,
+    "openRule": 1500,
+    "lungBase": 15,
+    "lungPerMm": 0.55,
+    "lungMax": 90,
+    "ita": 45,
+    "heart": 110,
+    "heartFinger": 25,
+    "vessel": 220,
+    "repaired": 3,
+    "pericardCap": 150,
+    "tamponadeSbpPerMl": 0.35,
+    "knifeInFactor": 0.35,
+    "knifeOutBurstMl": 250,
+    "secondaryInjury": 10,
+    "coagulationFactor": 0.85
+  },
+  "physiologyGame": {
+    "note": "Žaidimo parametrai, needs_review",
+    "anesthesiaSbpDrop": 14,
+    "anesthesiaDropMinutes": 3,
+    "closeMinSbp": 60,
+    "shockDeathSbp": 45,
+    "shockDeathSeconds": 60
+  },
+  "steps": [
+    {
+      "n": 1,
+      "id": "fix-knife",
+      "lt": "Peilio netraukti, jį įtvirtinti",
+      "tools": "Tvarsčiai",
+      "error": "Ištraukus dingsta užspaudimo efektas, prasideda sunkiai valdomas kraujavimas",
+      "hint": {
+        "what": "Peilio netraukite. Pirmiausia jį įtvirtinkite, kad nejudėtų.",
+        "with": "Tvarsčiai: mygtukas „Įtvirtinti peilį“ pasiruošimo skydelyje.",
+        "where": [
+          "prep:fixKnife"
+        ]
+      },
+      "source": "NZMSJ 2023: likęs peilis pilve (ištrauka)",
+      "needs_review": true
+    },
+    {
+      "n": 2,
+      "id": "safety",
+      "lt": "Saugos patikra, kraujas, antibiotikas, šildymas",
+      "tools": "Patikros lapas",
+      "error": "Praleista patikra: prarandami saugos taškai",
+      "hint": {
+        "what": "Atlikite saugos patikrą, užsakykite kraują, suleiskite antibiotiką ir įjunkite šildymą.",
+        "with": "Pasiruošimo skydelio mygtukai.",
+        "where": [
+          "prep:checklist",
+          "prep:orderBlood",
+          "prep:antibiotic",
+          "prep:warming"
+        ]
+      },
+      "source": "PSO saugos patikra (ištrauka); Vanderbilt: Trauma Laparotomy",
+      "needs_review": true
+    },
+    {
+      "n": 3,
+      "id": "prep-skin",
+      "lt": "Paruošti odą nuo smakro iki kelių, peilį palikti lauke",
+      "tools": "Antiseptikas, apklotai",
+      "error": "Per mažas laukas: vėliau nepasiekiama krūtinė ar kirkšnis",
+      "hint": {
+        "what": "Paruoškite platų lauką: nuo smakro iki kelių.",
+        "with": "Antiseptikas ir apklotai: „Paruošti lauką plačiai“.",
+        "where": [
+          "prep:prepWide"
+        ]
+      },
+      "source": "Vanderbilt: Trauma Laparotomy",
+      "needs_review": false
+    },
+    {
+      "n": 4,
+      "id": "incision",
+      "lt": "Odos pjūvis krūtinkaulio vidurio linija",
+      "tools": "Skalpelis",
+      "error": "Delsimas",
+      "hint": {
+        "what": "Pjaukite odą krūtinkaulio vidurio linija.",
+        "with": "Skalpelis.",
+        "where": [
+          "skin"
+        ]
+      },
+      "source": "Vanderbilt: Sternotomy",
+      "needs_review": true
+    },
+    {
+      "n": 5,
+      "id": "sternotomy",
+      "lt": "Perpjauti krūtinkaulį",
+      "tools": "Krūtinkaulio pjūklas",
+      "error": "Pjūklas ne vidurio linija",
+      "hint": {
+        "what": "Perpjaukite krūtinkaulį.",
+        "with": "Krūtinkaulio pjūklas.",
+        "where": [
+          "sternum"
+        ]
+      },
+      "source": "Vanderbilt: Sternotomy",
+      "needs_review": true
+    },
+    {
+      "n": 6,
+      "id": "retractor",
+      "lt": "Įstatyti skėtiklį",
+      "tools": "Skėtiklis",
+      "error": "Blogai matyti",
+      "hint": {
+        "what": "Įstatykite skėtiklį.",
+        "with": "Skėtiklis.",
+        "where": [
+          "chest"
+        ]
+      },
+      "source": "Vanderbilt: Sternotomy",
+      "needs_review": true
+    },
+    {
+      "n": 7,
+      "id": "pericardiotomy",
+      "lt": "Atverti širdiplėvę – pašalinti kraują (tamponadą)",
+      "tools": "Žirklės",
+      "error": "Tamponada nepašalinta – širdis sustoja",
+      "hint": {
+        "what": "Atverkite širdiplėvę.",
+        "with": "Žirklės.",
+        "where": [
+          "pericardium"
+        ]
+      },
+      "source": "Medicinos skirtukas (5 atvejis)",
+      "needs_review": true
+    },
+    {
+      "n": 8,
+      "id": "finger",
+      "lt": "Užspausti širdies žaizdą pirštu",
+      "tools": "Ranka",
+      "error": "Nevaldomas kraujavimas",
+      "hint": {
+        "what": "Užspauskite žaizdą pirštu.",
+        "with": "Rankos.",
+        "where": [
+          "heart"
+        ]
+      },
+      "source": "Medicinos skirtukas (5 atvejis)",
+      "needs_review": true
+    },
+    {
+      "n": 9,
+      "id": "pause",
+      "lt": "Pauzė anesteziologui: perpilti kraują",
+      "tools": "Kraujo komponentai",
+      "error": "Tęsiant be pauzės krinta spaudimas",
+      "hint": {
+        "what": "Sustokite ir leiskite anesteziologui perpilti kraują.",
+        "with": "Mygtukas „Pauzė: perpilti kraują“.",
+        "where": [
+          "act:pause"
+        ]
+      },
+      "source": "Vanderbilt: Trauma Laparotomy",
+      "needs_review": false
+    },
+    {
+      "n": 10,
+      "id": "repair",
+      "lt": "Susiūti širdies ar kraujagyslės žaizdą",
+      "tools": "Adatkotis, siūlai",
+      "error": "Siūlas per vainikinę arteriją",
+      "hint": {
+        "what": "Susiūkite žaizdą.",
+        "with": "Adatkotis.",
+        "where": [
+          "heart"
+        ]
+      },
+      "source": "Medicinos skirtukas (5 atvejis)",
+      "needs_review": true
+    },
+    {
+      "n": 11,
+      "id": "inspect",
+      "lt": "Apžiūrėti širdį ir abu plaučius",
+      "tools": "Pincetas",
+      "error": "Praleista žaizda",
+      "hint": {
+        "what": "Apžiūrėkite širdį ir plaučius.",
+        "with": "Pincetas.",
+        "where": [
+          "heart",
+          "lungR",
+          "lungL"
+        ]
+      },
+      "source": "Medicinos skirtukas (5 atvejis)",
+      "needs_review": true
+    },
+    {
+      "n": 12,
+      "id": "drains",
+      "lt": "Drenai",
+      "tools": "Pleuros drenai",
+      "error": "Neišleistas kraujas",
+      "hint": {
+        "what": "Įstatykite drenus.",
+        "with": "Pleuros drenas.",
+        "where": [
+          "drainR",
+          "drainL"
+        ]
+      },
+      "source": "Medicinos skirtukas (5 atvejis)",
+      "needs_review": true
+    },
+    {
+      "n": 13,
+      "id": "hemostasis",
+      "lt": "Patikrinti hemostazę",
+      "tools": "Koaguliatorius, siurbtukas",
+      "error": "Kraujavimas po operacijos",
+      "hint": {
+        "what": "Išsiurbkite ir koaguliuokite.",
+        "with": "Koaguliatorius.",
+        "where": [
+          "chest"
+        ]
+      },
+      "source": "Medicinos skirtukas (5 atvejis)",
+      "needs_review": true
+    },
+    {
+      "n": 14,
+      "id": "count",
+      "lt": "Suskaičiuoti servetėles, adatas, instrumentus",
+      "tools": "Skaičiavimo lenta",
+      "error": "Paliktas daiktas: −15",
+      "hint": {
+        "what": "Suskaičiuokite servetėles ir instrumentus; nereikalingas servetėles išimkite.",
+        "with": "Mygtukas „Skaičiuoti“, servetėles išimti pincetu.",
+        "where": [
+          "act:count"
+        ]
+      },
+      "source": "PSO saugos patikra (ištrauka)",
+      "needs_review": true
+    },
+    {
+      "n": 15,
+      "id": "close",
+      "lt": "Sutvirtinti krūtinkaulį vielomis, susiūti odą",
+      "tools": "Adatkotis, segiklis",
+      "error": "Nesandari krūtinė",
+      "hint": {
+        "what": "Sutvirtinkite krūtinkaulį ir uždarykite odą.",
+        "with": "Adatkotis, segiklis.",
+        "where": [
+          "sternum",
+          "skin"
+        ]
+      },
+      "source": "Vanderbilt: Sternotomy",
+      "needs_review": true
+    }
+  ],
+  "sources": [
+    {
+      "id": "WSES 2020",
+      "title": "WSES 2020 kepenų traumos gairės",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7106618"
+    },
+    {
+      "id": "Vanderbilt",
+      "title": "Vanderbilt Global Surgical Atlas: Trauma Laparotomy",
+      "url": "https://www.vumc.org/global-surgical-atlas/sites/default/files/public_files/PDF/Trauma-Laparotomy.pdf"
+    },
+    {
+      "id": "ATLS",
+      "title": "ATLS kraujo netekimo klasės (lentelė)",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10241213/table/t0001"
+    },
+    {
+      "id": "PMC7141982",
+      "title": "Damage control resuscitation: mirtinoji triada",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7141982"
+    },
+    {
+      "id": "OSATS",
+      "title": "OSATS technikos vertinimo skalė",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4572744"
+    },
+    {
+      "id": "Vanderbilt: Sternotomy",
+      "title": "Vanderbilt Global Surgical Atlas: Sternotomy",
+      "url": "https://www.vumc.org/global-surgical-atlas/sites/default/files/public_files/PDF/Sternotomy.pdf"
+    },
+    {
+      "id": "Medicinos skirtukas (5 atvejis)",
+      "title": "Projekto medicinos skirtukas: 5 atvejis (dūris į krūtinę)",
+      "url": "https://claude.ai/artifact/DeSdaBJ9MGFjTeQd1RoCwN"
+    }
+  ]
+}

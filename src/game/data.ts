@@ -2,14 +2,18 @@
 
 export type ToolId =
   | 'hands' | 'scalpel' | 'scissors' | 'forceps' | 'kelly' | 'vascular' | 'cautery'
-  | 'suction' | 'sponges' | 'retractor' | 'needle' | 'stapler' | 'balloon';
+  | 'suction' | 'sponges' | 'retractor' | 'needle' | 'stapler' | 'balloon'
+  // Krūtinė: krūtinkaulio pjūklas ir pleuros drenas
+  | 'saw' | 'tube';
 
 export type TargetId =
   | 'skin' | 'knife' | 'peritoneum' | 'abdomen' | 'quad_RUQ' | 'quad_LUQ' | 'quad_RLQ' | 'quad_LLQ' | 'pelvis'
   | 'liver' | 'falciform' | 'hepatoduodenal' | 'gallbladder' | 'stomach' | 'duodenum' | 'bowel'
   | 'diaphragm' | 'kidney' | 'fascia' | 'pancreas' | 'aorta' | 'ivc' | 'kidneyL' | 'bileduct'
   // Blužnies atvejis (T22)
-  | 'spleen' | 'splenichilum' | 'splenorenal' | 'splenocolic' | 'splenophrenic' | 'shortgastric';
+  | 'spleen' | 'splenichilum' | 'splenorenal' | 'splenocolic' | 'splenophrenic' | 'shortgastric'
+  // Krūtinė (durtinė krūtinės žaizda)
+  | 'chest' | 'sternum' | 'pericardium' | 'heart' | 'lungR' | 'lungL' | 'aortaT' | 'pulmTrunk' | 'svc' | 'ita' | 'drainR' | 'drainL';
 
 export interface ToolInfo {
   id: ToolId;
@@ -28,19 +32,21 @@ export interface ToolInfo {
 }
 
 export const TOOLS: ToolInfo[] = [
-  { id: 'hands', key: 'Q', lt: 'Rankos', en: 'Hands', purpose: 'Kepenų suspaudimas, peilio ištraukimas', allowed: ['liver', 'knife', 'abdomen', 'spleen'], misuse: 'Per stiprus spaudimas plėšia kapsulę; peilio traukimas prieš atveriant pilvą: staigus kraujavimas (−15)', grip: 'Delnai abipus kepenų', assist: 'Asistentas spaudžia kepenis, kol jūs siuvate' },
+  { id: 'hands', key: 'Q', lt: 'Rankos', en: 'Hands', purpose: 'Kepenų suspaudimas, peilio ištraukimas', allowed: ['liver', 'knife', 'abdomen', 'spleen', 'heart', 'lungR', 'lungL', 'chest'], misuse: 'Per stiprus spaudimas plėšia kapsulę; peilio traukimas prieš atveriant pilvą: staigus kraujavimas (−15)', grip: 'Delnai abipus kepenų', assist: 'Asistentas spaudžia kepenis, kol jūs siuvate' },
   { id: 'scalpel', key: '1', lt: 'Skalpelis nr. 10', en: 'Scalpel #10', purpose: 'Odos pjūvis', allowed: ['skin'], misuse: 'Ant organų ar pilvaplėvės: pažeidžiama žarna ar organas (nuo −3 iki −10)', grip: 'Kaip pieštukas, smilius ant nugarėlės' },
-  { id: 'scissors', key: '2', lt: 'Žirklės Metzenbaum', en: 'Metzenbaum scissors', purpose: 'Pilvaplėvės atvėrimas, raiščio perkirpimas', allowed: ['peritoneum', 'falciform', 'splenorenal', 'splenocolic', 'splenophrenic'], misuse: 'Ant organų: sužalojimas; nesuspaustas raištis kraujuoja (−3)', grip: 'Nykštys ir bevardis piršte žieduose' },
-  { id: 'forceps', key: '3', lt: 'Pincetas DeBakey', en: 'DeBakey forceps', purpose: 'Audinių laikymas, organų apžiūra, servetėlių išėmimas', allowed: ['bileduct', 'kidneyL', 'pancreas', 'aorta', 'ivc', 'hepatoduodenal', 'falciform', 'gallbladder', 'stomach', 'duodenum', 'bowel', 'diaphragm', 'kidney', 'quad_RUQ', 'quad_LUQ', 'quad_RLQ', 'quad_LLQ', 'pelvis', 'liver', 'skin', 'peritoneum', 'fascia', 'spleen', 'splenichilum', 'splenorenal', 'splenocolic', 'splenophrenic', 'shortgastric'], misuse: 'Saugus; nereikalingi judesiai mažina technikos taškus', grip: 'Kaip pieštukas' },
+  { id: 'scissors', key: '2', lt: 'Žirklės Metzenbaum', en: 'Metzenbaum scissors', purpose: 'Pilvaplėvės atvėrimas, raiščio perkirpimas', allowed: ['peritoneum', 'falciform', 'splenorenal', 'splenocolic', 'splenophrenic', 'pericardium'], misuse: 'Ant organų: sužalojimas; nesuspaustas raištis kraujuoja (−3)', grip: 'Nykštys ir bevardis piršte žieduose' },
+  { id: 'forceps', key: '3', lt: 'Pincetas DeBakey', en: 'DeBakey forceps', purpose: 'Audinių laikymas, organų apžiūra, servetėlių išėmimas', allowed: ['bileduct', 'kidneyL', 'pancreas', 'aorta', 'ivc', 'hepatoduodenal', 'falciform', 'gallbladder', 'stomach', 'duodenum', 'bowel', 'diaphragm', 'kidney', 'quad_RUQ', 'quad_LUQ', 'quad_RLQ', 'quad_LLQ', 'pelvis', 'liver', 'skin', 'peritoneum', 'fascia', 'spleen', 'splenichilum', 'splenorenal', 'splenocolic', 'splenophrenic', 'shortgastric', 'heart', 'lungR', 'lungL', 'pericardium', 'sternum', 'aortaT', 'pulmTrunk', 'svc', 'ita'], misuse: 'Saugus; nereikalingi judesiai mažina technikos taškus', grip: 'Kaip pieštukas' },
   { id: 'kelly', key: '4', lt: 'Kelly spaustukas', en: 'Kelly clamp', purpose: 'Raiščių ir smulkių kraujagyslių suspaudimas', allowed: ['falciform', 'shortgastric', 'splenocolic', 'splenophrenic'], misuse: 'Ant organų: audinio sutraiškymas (nuo −3 iki −10)', grip: 'Žieduose, užsifiksuoja krumpliais' },
-  { id: 'vascular', key: '5', lt: 'Kraujagyslinis spaustukas', en: 'Vascular clamp', purpose: 'Pringle manevras: kepenų ir dvylikapirštės raiščio užspaudimas', allowed: ['hepatoduodenal', 'splenichilum'], misuse: 'Ne ant kraujagyslių raiščio: netinkamas instrumentas (−1)', grip: 'Žieduose, švelnūs dantukai' },
-  { id: 'cautery', key: '6', lt: 'Koaguliatorius', en: 'Electrocautery', purpose: 'Paviršinio kraujavimo stabdymas', allowed: ['liver', 'skin', 'fascia', 'peritoneum', 'quad_LUQ'], misuse: 'Ant žarnos ar organų: terminis nudegimas (nuo −3 iki −10)', grip: 'Kaip pieštukas, mygtukas po smiliumi' },
-  { id: 'suction', key: '7', lt: 'Siurbtukas', en: 'Suction', purpose: 'Kraujo išsiurbimas, matomumas', allowed: ['abdomen', 'liver', 'pelvis', 'quad_RUQ', 'quad_LUQ', 'quad_RLQ', 'quad_LLQ', 'spleen'], misuse: 'Saugus; per ilgas siurbimas tuščioje vietoje – nereikalingi judesiai', grip: 'Kaip pieštukas', assist: 'Asistentas nuolat siurbia, laukas lieka švarus' },
-  { id: 'sponges', key: '8', lt: 'Pilvo servetėlės', en: 'Laparotomy sponges', purpose: 'Tamponavimas', allowed: ['quad_RUQ', 'quad_LUQ', 'quad_RLQ', 'quad_LLQ', 'pelvis', 'liver', 'spleen'], misuse: 'Neskaičiuotos servetėlės gali likti pilve (−15)', grip: 'Rankomis' },
-  { id: 'retractor', key: '9', lt: 'Balfour skėtiklis', en: 'Balfour retractor', purpose: 'Žaizdos išskėtimas', allowed: ['abdomen'], misuse: 'Įstatytas neperkirpus raiščio: plyšta kepenų kapsulė (−5)', grip: 'Rėmas ant žaizdos kraštų' },
-  { id: 'needle', key: '0', lt: 'Adatkotis su siūlu', en: 'Needle holder', purpose: 'Siuvimas ir perrišimas', allowed: ['liver', 'falciform', 'fascia', 'gallbladder', 'duodenum', 'shortgastric', 'splenichilum'], misuse: 'Siuvant aklai kraujo pilname lauke: pažeidžiami latakai (−5)', grip: 'Žieduose, adata suimta trečdalyje nuo galo' },
-  { id: 'stapler', key: 'E', lt: 'Odos segiklis', en: 'Skin stapler', purpose: 'Odos uždarymas', allowed: ['skin'], misuse: 'Ne ant odos: netinkamas instrumentas; prieš fascijos susiuvimą neleidžiama', grip: 'Visa ranka, gaidukas smiliumi' },
+  { id: 'vascular', key: '5', lt: 'Kraujagyslinis spaustukas', en: 'Vascular clamp', purpose: 'Pringle manevras: kepenų ir dvylikapirštės raiščio užspaudimas', allowed: ['hepatoduodenal', 'splenichilum', 'aortaT', 'pulmTrunk', 'svc'], misuse: 'Ne ant kraujagyslių raiščio: netinkamas instrumentas (−1)', grip: 'Žieduose, švelnūs dantukai' },
+  { id: 'cautery', key: '6', lt: 'Koaguliatorius', en: 'Electrocautery', purpose: 'Paviršinio kraujavimo stabdymas', allowed: ['liver', 'skin', 'fascia', 'peritoneum', 'quad_LUQ', 'sternum', 'chest'], misuse: 'Ant žarnos ar organų: terminis nudegimas (nuo −3 iki −10)', grip: 'Kaip pieštukas, mygtukas po smiliumi' },
+  { id: 'suction', key: '7', lt: 'Siurbtukas', en: 'Suction', purpose: 'Kraujo išsiurbimas, matomumas', allowed: ['abdomen', 'liver', 'pelvis', 'quad_RUQ', 'quad_LUQ', 'quad_RLQ', 'quad_LLQ', 'spleen', 'chest'], misuse: 'Saugus; per ilgas siurbimas tuščioje vietoje – nereikalingi judesiai', grip: 'Kaip pieštukas', assist: 'Asistentas nuolat siurbia, laukas lieka švarus' },
+  { id: 'sponges', key: '8', lt: 'Pilvo servetėlės', en: 'Laparotomy sponges', purpose: 'Tamponavimas', allowed: ['quad_RUQ', 'quad_LUQ', 'quad_RLQ', 'quad_LLQ', 'pelvis', 'liver', 'spleen', 'chest'], misuse: 'Neskaičiuotos servetėlės gali likti pilve (−15)', grip: 'Rankomis' },
+  { id: 'retractor', key: '9', lt: 'Balfour skėtiklis', en: 'Balfour retractor', purpose: 'Žaizdos išskėtimas', allowed: ['abdomen', 'chest', 'sternum'], misuse: 'Įstatytas neperkirpus raiščio: plyšta kepenų kapsulė (−5)', grip: 'Rėmas ant žaizdos kraštų' },
+  { id: 'needle', key: '0', lt: 'Adatkotis su siūlu', en: 'Needle holder', purpose: 'Siuvimas ir perrišimas', allowed: ['liver', 'falciform', 'fascia', 'gallbladder', 'duodenum', 'shortgastric', 'splenichilum', 'heart', 'lungR', 'lungL', 'sternum', 'ita', 'aortaT', 'pulmTrunk', 'svc'], misuse: 'Siuvant aklai kraujo pilname lauke: pažeidžiami latakai (−5)', grip: 'Žieduose, adata suimta trečdalyje nuo galo' },
+  { id: 'stapler', key: 'E', lt: 'Odos segiklis', en: 'Skin stapler', purpose: 'Odos uždarymas', allowed: ['skin', 'lungR', 'lungL'], misuse: 'Ne ant odos: netinkamas instrumentas; prieš fascijos susiuvimą neleidžiama', grip: 'Visa ranka, gaidukas smiliumi' },
   { id: 'balloon', key: 'R', lt: 'Balioninis kateteris', en: 'Balloon catheter', purpose: 'Kraujavimo stabdymas žaizdos kanale', allowed: ['liver'], misuse: 'Ne žaizdos kanale: netinkamas instrumentas (−1)', grip: 'Kateteris pirštais, pūtimas švirkštu' },
+  { id: 'saw', key: 'S', lt: 'Krūtinkaulio pjūklas', en: 'Sternal saw', purpose: 'Krūtinkaulio perpjovimas išilgai (krūtinės atvėrimas)', allowed: ['sternum'], misuse: 'Ne ant krūtinkaulio: sunkus audinių sužalojimas (nuo −5 iki −10)', grip: 'Abiem rankomis, pjūklas kreipiamas vidurio linija' },
+  { id: 'tube', key: 'T', lt: 'Pleuros drenas', en: 'Chest tube', purpose: 'Kraujo ir oro išleidimas iš pleuros ertmės', allowed: ['drainR', 'drainL'], misuse: 'Ne pleuros dreno vietoje: netinkamas instrumentas (−1); ne toje pusėje – kraujas lieka krūtinėje', grip: 'Vamzdelis suimtas spaustuku, kišamas pirštu paruoštu kanalu' },
 ];
 
 export const TOOL_BY_ID = Object.fromEntries(TOOLS.map((t) => [t.id, t])) as Record<ToolId, ToolInfo>;
@@ -87,6 +93,18 @@ export const TARGETS: TargetInfo[] = [
   { id: 'splenocolic', lt: 'Blužnies ir gaubtinės žarnos raištis', en: 'Splenocolic ligament', la: 'Ligamentum splenocolicum', inside: true, damage: 3 },
   { id: 'splenophrenic', lt: 'Blužnies ir diafragmos raištis', en: 'Phrenicosplenic ligament', la: 'Ligamentum phrenicosplenicum', inside: true, damage: 3 },
   { id: 'shortgastric', lt: 'Trumposios skrandžio kraujagyslės', en: 'Short gastric vessels', la: 'Vasa gastrica brevia', inside: true, damage: 5 },
+  { id: 'chest', lt: 'Krūtinės ertmė', en: 'Thoracic cavity', la: 'Cavitas thoracis', inside: true, damage: 0 },
+  { id: 'sternum', lt: 'Krūtinkaulis', en: 'Sternum', la: 'Sternum', inside: false, damage: 3 },
+  { id: 'pericardium', lt: 'Širdiplėvė', en: 'Pericardium', la: 'Pericardium', inside: true, damage: 3 },
+  { id: 'heart', lt: 'Širdis', en: 'Heart', la: 'Cor', inside: true, damage: 10 },
+  { id: 'lungR', lt: 'Dešinysis plautis', en: 'Right lung', la: 'Pulmo dexter', inside: true, damage: 6 },
+  { id: 'lungL', lt: 'Kairysis plautis', en: 'Left lung', la: 'Pulmo sinister', inside: true, damage: 6 },
+  { id: 'aortaT', lt: 'Krūtininė aorta', en: 'Thoracic aorta', la: 'Aorta thoracica', inside: true, damage: 10 },
+  { id: 'pulmTrunk', lt: 'Plautinis kamienas', en: 'Pulmonary trunk', la: 'Truncus pulmonalis', inside: true, damage: 10 },
+  { id: 'svc', lt: 'Viršutinė tuščioji vena', en: 'Superior vena cava', la: 'Vena cava superior', inside: true, damage: 10 },
+  { id: 'ita', lt: 'Vidinė krūtinės arterija', en: 'Internal thoracic artery', la: 'Arteria thoracica interna', inside: true, damage: 5 },
+  { id: 'drainR', lt: 'Dešinė pleuros dreno vieta (5 tarpšonkaulis)', en: 'Right chest drain site', la: 'Spatium intercostale V dextrum', inside: false, damage: 0 },
+  { id: 'drainL', lt: 'Kairė pleuros dreno vieta (5 tarpšonkaulis)', en: 'Left chest drain site', la: 'Spatium intercostale V sinistrum', inside: false, damage: 0 },
 ];
 
 export const TARGET_BY_ID = Object.fromEntries(TARGETS.map((t) => [t.id, t])) as Record<TargetId, TargetInfo>;

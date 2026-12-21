@@ -387,7 +387,7 @@ function renderHud() {
       b('prep:warming', 'Šildymas', f.warming) +
       b('prep:prepWide', 'Paruošti lauką plačiai (smakras–keliai)', f.prepWide === true, f.prepWide === false ? 'disabled' : '') +
       b('prep:prepNarrow', 'Paruošti tik pilvą', f.prepWide === false, f.prepWide === true ? 'disabled' : '') +
-      b('table:set', `Instrumentų stalas: standartinis rinkinys (${f.table.length - 1}/12)`, f.table.length >= 13) +
+      b('table:set', `Instrumentų stalas: standartinis rinkinys (${f.table.length - 1}/${TOOLS.length - 1})`, f.table.length >= TOOLS.length) +
       `<button data-act="begin" class="primary">Pradėti operaciją</button>`;
   } else if (s.phase === 'op') {
     acts =

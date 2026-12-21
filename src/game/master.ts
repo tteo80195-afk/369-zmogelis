@@ -115,10 +115,12 @@ export interface MasterInfo {
   /** Vaizdui: kraujas iš naujos vietos. */
   newBleedAt: TargetId | null;
   /** Kuris meistro atvejis ir jo klausimai „kodėl“. */
-  caseId: 'liver' | 'spleen' | 'organ';
+  caseId: 'liver' | 'spleen' | 'organ' | 'chest';
   questions: WhyQuestion[];
   /** Blužnies atvejo būsena (vaizdui). */
   spleen?: Record<string, boolean>;
+  /** Krūtinės atvejo būsena: drenai, ištekėjęs kiekis, sprendimas. */
+  chest?: { side: 'R' | 'L'; kind: string; drains: { R: boolean; L: boolean }; drained: { R: number; L: number }; checked: boolean; decision: 'open' | 'observe' | null; pericardOpen: boolean; finger: boolean };
 }
 
 export interface MasterScore extends ScoreResult {

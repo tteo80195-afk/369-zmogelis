@@ -16,8 +16,8 @@ describe('1000 durtinių žaizdų (anatomija)', () => {
     }
   });
   it('anatomija: dešinėje viršuje dažniausiai kepenys, kairėje viršuje – skrandis ar blužnis', () => {
-    const ruq = STAB_POINTS.filter((p) => p.e[0] < -0.05 && p.e[2] < -0.3);
-    const luq = STAB_POINTS.filter((p) => p.e[0] > 0.05 && p.e[2] < -0.3);
+    const ruq = STAB_POINTS.filter((p) => p.region === 'abdomen' && p.e[0] < -0.05 && p.e[2] < -0.3);
+    const luq = STAB_POINTS.filter((p) => p.region === 'abdomen' && p.e[0] > 0.05 && p.e[2] < -0.3);
     const share = (xs: typeof STAB_POINTS, ids: string[]) => xs.filter((p) => p.hits.some((h) => ids.includes(h[0]))).length / xs.length;
     expect(share(ruq, ['liver'])).toBeGreaterThan(0.35);
     expect(share(luq, ['liver'])).toBeLessThan(share(ruq, ['liver']));
@@ -25,7 +25,7 @@ describe('1000 durtinių žaizdų (anatomija)', () => {
   });
   it('kiekvienos klasės dūrių yra: kepenys, blužnis, kiti organai, kraujagyslė, tik pilvo siena', () => {
     const cls = new Set(STAB_POINTS.map(classify));
-    for (const c of ['liver', 'spleen', 'organ', 'vessel', 'wall']) expect(cls.has(c as never)).toBe(true);
+    for (const c of ['liver', 'spleen', 'organ', 'vessel', 'wall', 'heart', 'lung', 'chestwall']) expect(cls.has(c as never)).toBe(true);
   });
   it('pažeisto organo taškas yra peilio kanale', () => {
     const p = STAB_POINTS.find((x) => x.hits.length)!;
