@@ -1,6 +1,7 @@
 import liver from '../cases/liver-knife.json';
 import type { CaseData } from '../game/caseTypes';
 import { CATEGORY_LT, CATEGORY_MAX, fmtTime, type Snapshot } from '../game/engine';
+import { WARNING } from '../warning';
 
 const C = liver as unknown as CaseData;
 
@@ -79,6 +80,7 @@ export function renderDebrief(s: Snapshot, opponent?: { score: number | null; lo
     </div>
     <h3>Teisinga eiga ir jūsų laikas</h3>
     <ol class="steps">${steps}</ol>
+    <div class="warn"><b>Įspėjimas.</b> ${WARNING}</div>
     <p class="dim">Taškų svoriai yra žaidimo sprendimas, ne medicininis standartas. Technikos dalis remiasi OSATS skale. Eigą dar turi patvirtinti praktikuojantis chirurgas.</p>
     <div class="buttons"><button id="again" class="primary">Revanšas</button> <button id="menu">Į pradžią</button></div>
   </div>`;

@@ -1,0 +1,45 @@
+{
+  "id": "suaugusiems-09-cukrus", "audience": "suaugusiems", "n": 9,
+  "title": "Mažas cukrus",
+  "intro": "Kolega, sergantis diabetu, staiga prakaituoja, dreba ir kalba painiodamasis. Jis atsako ir gali ryti.",
+  "art": "sugar",
+  "call112": "when-worse",
+  "moreHelp": "Jei žmogus nebeatsako arba nepagerėja – skambinti 112.",
+  "declinePerS": 0.35, "harmHit": 18, "timeLimitS": 150,
+  "bystanders": ["wait", "drive"],
+  "actions": [
+    { "id": "unconscious", "text": "Įpilti saldaus gėrimo žmogui, kuris nebeatsako", "harmful": true,
+      "consequence": "Skystis gali patekti į kvėpavimo takus.",
+      "reason": "Neatsakančiam per burną nieko neduodama.",
+      "alternative": "Paversk ant šono ir skambink 112.",
+      "lesson": "duoti gerti ar valgyti neatsakančiam",
+      "sources": ["erc-fa-2025", "nhs-hypo"] },
+    { "id": "wait", "text": "Palaukti, gal praeis savaime", "harmful": true,
+      "consequence": "Cukrus krinta toliau, žmogus gali netekti sąmonės.",
+      "reason": "Mažą cukrų reikia gydyti greitai.",
+      "alternative": "Iškart duok 15–20 g gliukozės, kol jis ryja.",
+      "lesson": "laukti, kol mažas cukrus „praeis“",
+      "sources": ["nhs-hypo"] },
+    { "id": "drive", "text": "Leisti iškart sėsti prie vairo, kai pagerėja", "harmful": true,
+      "consequence": "Simptomai gali grįžti vairuojant.",
+      "reason": "Po hipoglikemijos nevairuojama bent 45 minutes.",
+      "alternative": "Nevairuoti bent 45 min., pavalgyti lengvai.",
+      "lesson": "leisti vairuoti iškart po mažo cukraus",
+      "sources": ["nhs-hypo"] },
+    { "id": "glucose", "text": "Duoti 15–20 g gliukozės, kol jis atsako ir ryja", "harmful": false, "sources": ["erc-fa-2025"] },
+    { "id": "recheck", "text": "Po 15 minučių patikrinti; jei negerėja – duoti dar", "harmful": false, "sources": ["erc-fa-2025"] },
+    { "id": "snack", "text": "Atsigavus – lengvas užkandis", "harmful": false, "sources": ["erc-fa-2025"] }
+  ],
+  "tasks": [
+    { "id": "ask", "kind": "tap", "choice": "Paklausti: ar atsako, ar gali nuryti", "text": "Jis atsako ir ryja – galima duoti cukraus per burną.", "sources": ["erc-fa-2025"] },
+    { "id": "dose", "kind": "place", "choice": "Duoti gliukozės", "text": "Kiek gliukozės duosi?",
+      "spots": [
+        { "id": "g15", "label": "15–20 g gliukozės tablečių", "ok": true, "why": "Taip rekomenduoja ERC 2025." },
+        { "id": "juice", "label": "50–100 ml vaisių sulčių (jei tablečių nėra)", "ok": true, "why": "ERC 2025: jei tablečių nėra, tinka sultys ar saldus gėrimas." },
+        { "id": "sip", "label": "Vienas gurkšnis vandens", "ok": false, "why": "Vanduo cukraus nepakelia." }
+      ], "sources": ["erc-fa-2025"] },
+    { "id": "recheck", "kind": "watch", "lastsMin": 15, "limitMin": 15, "choice": "Palaukti 15 minučių ir patikrinti", "text": "Stebėk 15 minučių. Jei negerėja – duok dar.", "sources": ["erc-fa-2025"] },
+    { "id": "snack", "kind": "tap", "choice": "Pasiūlyti lengvą užkandį", "text": "Atsigavus – lengvas užkandis.", "sources": ["erc-fa-2025"] }
+  ],
+  "sources": ["erc-fa-2025", "nhs-hypo"]
+}

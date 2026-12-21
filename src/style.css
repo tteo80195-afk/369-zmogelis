@@ -121,3 +121,20 @@ input.tbl { width: 16px; height: 16px; accent-color: #2a9c80; }
   .vital span { font-size: 8px; }
   .clock { font-size: 12px; }
 }
+#picker { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; overflow: auto;
+  background: radial-gradient(ellipse at top, #12303a, #05090c 70%); padding: 20px; }
+.pick-wrap { max-width: 980px; text-align: center; }
+.pick-wrap h1 { font-size: 44px; margin: 0; }
+.pick-sub { color: #9fb8c4; margin: 6px 0 22px; }
+.pick-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.pick-card { display: flex; flex-direction: column; gap: 8px; padding: 22px 18px; border-radius: 16px; text-decoration: none; color: #e7ecef;
+  border: 2px solid transparent; transition: transform .12s; min-height: 190px; }
+.pick-card:hover { transform: translateY(-3px); }
+.pick-card b { font-size: 24px; }
+.pick-card span { color: #d8e4ea; }
+.pick-emoji { font-size: 46px; }
+.pick-card.kids { background: linear-gradient(160deg, #ffb347, #ff6f91); border-color: #ffd27a; }
+.pick-card.kids b, .pick-card.kids span { color: #2a1430; }
+.pick-card.adults { background: linear-gradient(160deg, #2b3a44, #4a1c1c); border-color: #8a3a3a; }
+.pick-card.surgeons { background: linear-gradient(160deg, #10343a, #1f6f5c); border-color: #2a9c80; }
+.pick-warn { margin-top: 22px; background: #3a2a10; border: 1px solid #8a6d1f; border-radius: 10px; padding: 10px 14px; text-align: left; }

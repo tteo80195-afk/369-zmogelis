@@ -1,0 +1,78 @@
+/**
+ * Situacijų iliustracijos SVG (be failų). Vaikams – piešti personažai, ryškios spalvos, jokio tikroviško kraujo.
+ * Suaugusiems – tamsesnė, tikroviškesnė stilistika. state: 'ok' | 'worse' | 'better'.
+ */
+export type ArtState = 'ok' | 'worse' | 'better';
+
+function face(cx: number, cy: number, r: number, state: ArtState, kids: boolean, eyesClosed = false): string {
+  const skin = kids ? '#ffd3b0' : '#d9a88a';
+  const mouth =
+    state === 'better'
+      ? `<path d="M${cx - r * 0.35} ${cy + r * 0.3} Q${cx} ${cy + r * 0.6} ${cx + r * 0.35} ${cy + r * 0.3}" stroke="#5a2a1a" stroke-width="${r * 0.08}" fill="none" stroke-linecap="round"/>`
+      : state === 'worse'
+        ? `<path d="M${cx - r * 0.35} ${cy + r * 0.5} Q${cx} ${cy + r * 0.2} ${cx + r * 0.35} ${cy + r * 0.5}" stroke="#5a2a1a" stroke-width="${r * 0.08}" fill="none" stroke-linecap="round"/>`
+        : `<path d="M${cx - r * 0.3} ${cy + r * 0.4} L${cx + r * 0.3} ${cy + r * 0.4}" stroke="#5a2a1a" stroke-width="${r * 0.08}" stroke-linecap="round"/>`;
+  const eye = (x: number) =>
+    eyesClosed || state === 'worse'
+      ? `<path d="M${x - r * 0.14} ${cy - r * 0.1} L${x + r * 0.14} ${cy - r * 0.1}" stroke="#2a1a1a" stroke-width="${r * 0.07}" stroke-linecap="round"/>`
+      : `<circle cx="${x}" cy="${cy - r * 0.1}" r="${r * 0.09}" fill="#2a1a1a"/>`;
+  const sweat = state === 'worse' && !kids ? `<path d="M${cx + r * 0.7} ${cy - r * 0.3} q${r * 0.08} ${r * 0.2} 0 ${r * 0.25} q-${r * 0.08} -${r * 0.05} 0 -${r * 0.25}" fill="#9ad0ff"/>` : '';
+  const blush = kids ? `<circle cx="${cx - r * 0.5}" cy="${cy + r * 0.15}" r="${r * 0.12}" fill="#ff9aa2" opacity=".6"/><circle cx="${cx + r * 0.5}" cy="${cy + r * 0.15}" r="${r * 0.12}" fill="#ff9aa2" opacity=".6"/>` : '';
+  const hair = kids ? `<path d="M${cx - r} ${cy - r * 0.1} Q${cx - r * 0.9} ${cy - r * 1.2} ${cx} ${cy - r * 1.05} Q${cx + r * 0.9} ${cy - r * 1.2} ${cx + r} ${cy - r * 0.1} Q${cx + r * 0.5} ${cy - r * 0.6} ${cx} ${cy - r * 0.55} Q${cx - r * 0.5} ${cy - r * 0.6} ${cx - r} ${cy - r * 0.1}Z" fill="#7a4a2a"/>` : `<path d="M${cx - r} ${cy - r * 0.2} Q${cx} ${cy - r * 1.25} ${cx + r} ${cy - r * 0.2} Q${cx} ${cy - r * 0.75} ${cx - r} ${cy - r * 0.2}Z" fill="#3a2a20"/>`;
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${skin}"/>${hair}${eye(cx - r * 0.35)}${eye(cx + r * 0.35)}${blush}${mouth}${sweat}`;
+}
+
+function frame(inner: string, kids: boolean, bg: string): string {
+  return `<svg viewBox="0 0 400 260" xmlns="http://www.w3.org/2000/svg" class="fa-art ${kids ? 'kids' : 'adults'}" role="img">
+<rect width="400" height="260" rx="${kids ? 24 : 8}" fill="${bg}"/>${inner}</svg>`;
+}
+
+export function art(key: string, state: ArtState, kids: boolean): string {
+  const shirt = kids ? '#4fa3ff' : '#4a5560';
+  const body = (x: number, y: number) => `<rect x="${x - 40}" y="${y}" width="80" height="90" rx="30" fill="${shirt}"/>`;
+  switch (key) {
+    case 'burn': {
+      const red = state === 'better' ? '#ffb39a' : state === 'worse' ? '#ff5a3a' : '#ff8a6a';
+      const water = state === 'better' ? `<path d="M300 40 v120" stroke="#8fd3ff" stroke-width="14" stroke-linecap="round" opacity=".85"/><rect x="285" y="25" width="40" height="18" rx="6" fill="#aab4bc"/>` : `<rect x="285" y="25" width="40" height="18" rx="6" fill="#aab4bc"/>`;
+      return frame(`${water}<rect x="40" y="190" width="120" height="40" rx="10" fill="#c9a27a"/><rect x="60" y="150" width="70" height="45" rx="8" fill="#9aa3ab"/><path d="M70 140 q5 -15 0 -25 M95 140 q5 -15 0 -25" stroke="#bbb" stroke-width="4" fill="none"/>
+${body(210, 130)}${face(210, 95, 38, state, kids)}
+<rect x="240" y="145" width="70" height="22" rx="11" fill="#ffd3b0" transform="rotate(-20 240 156)"/><ellipse cx="292" cy="140" rx="16" ry="9" fill="${red}" transform="rotate(-20 292 140)"/>`, kids, kids ? '#fff2cc' : '#1f262b');
+    }
+    case 'nose': {
+      const drops = state === 'better' ? '' : `<path d="M200 118 q4 8 0 14 q-4 -6 0 -14" fill="#e0405a"/><path d="M207 130 q4 8 0 14 q-4 -6 0 -14" fill="#e0405a"/>${state === 'worse' ? '<path d="M196 138 q4 8 0 14 q-4 -6 0 -14" fill="#e0405a"/>' : ''}`;
+      const tilt = state === 'worse' ? 'rotate(-18 200 140)' : state === 'better' ? 'rotate(12 200 140)' : '';
+      return frame(`<g transform="${tilt}">${body(200, 140)}${face(200, 100, 40, state, kids)}${drops}</g>${state === 'better' ? '<text x="300" y="80" font-size="34">🤏</text>' : ''}`, kids, kids ? '#e6f7ff' : '#1f262b');
+    }
+    case 'seizure': {
+      const shake = state === 'better' ? '' : `<path d="M110 120 l10 -10 l10 10 l10 -10 M270 120 l10 -10 l10 10 l10 -10" stroke="#ff8a00" stroke-width="4" fill="none"/>`;
+      const lying = state === 'better'
+        ? `<rect x="130" y="150" width="140" height="50" rx="25" fill="${shirt}"/>${face(110, 170, 30, 'ok', kids, true)}`
+        : `<rect x="140" y="140" width="150" height="50" rx="25" fill="${shirt}"/>${face(115, 160, 30, state, kids, true)}`;
+      const objs = state === 'better' ? '<rect x="330" y="200" width="40" height="30" rx="6" fill="#a0785a"/>' : '<rect x="210" y="200" width="40" height="30" rx="6" fill="#a0785a"/><rect x="60" y="205" width="30" height="25" rx="5" fill="#7a8a9a"/>';
+      return frame(`<rect x="0" y="210" width="400" height="50" fill="${kids ? '#c8f0c0' : '#2a3036'}"/>${objs}${lying}${shake}${state === 'better' ? '<ellipse cx="110" cy="198" rx="40" ry="10" fill="#ffd27a"/>' : ''}`, kids, kids ? '#f3ecff' : '#1f262b');
+    }
+    case 'leg': {
+      const stain = state === 'better' ? '#5a1010' : state === 'worse' ? '#8a0a0a' : '#7a0c0c';
+      const pool = state === 'worse' ? '<ellipse cx="250" cy="235" rx="70" ry="12" fill="#5a0606" opacity=".9"/>' : state === 'ok' ? '<ellipse cx="250" cy="235" rx="40" ry="8" fill="#5a0606" opacity=".8"/>' : '';
+      const tq = state === 'better' ? '<rect x="196" y="150" width="14" height="40" rx="3" fill="#2a2a2a" transform="rotate(-10 203 170)"/><text x="185" y="140" fill="#ffd27a" font-size="13">14:32</text>' : '';
+      return frame(`<rect x="0" y="200" width="400" height="60" fill="#3a3f44"/>${pool}
+<rect x="80" y="90" width="80" height="110" rx="20" fill="#4a5560"/>${face(120, 60, 32, state, false)}
+<path d="M150 185 L300 205 L300 225 L150 210 Z" fill="#2f3a4a"/><ellipse cx="250" cy="212" rx="26" ry="14" fill="${stain}"/>${tq}
+<rect x="300" y="200" width="30" height="28" rx="6" fill="#222"/>`, false, '#161b1f');
+    }
+    case 'cpr': {
+      const chest = state === 'better' ? '<circle cx="210" cy="175" r="10" fill="#3fcf7a" opacity=".8"/>' : '';
+      const aed = state === 'better' ? '<rect x="320" y="180" width="50" height="40" rx="6" fill="#2a8a3a"/><text x="332" y="206" fill="#fff" font-size="14" font-weight="700">AED</text>' : '';
+      return frame(`<rect x="0" y="200" width="400" height="60" fill="#3a3f44"/>
+<rect x="120" y="160" width="190" height="45" rx="20" fill="#6a4a5a"/>${face(95, 178, 28, state === 'better' ? 'ok' : 'worse', false, true)}${chest}${aed}
+${state !== 'better' ? '<text x="140" y="140" fill="#9fb8c4" font-size="14" font-style="italic">…žiopt…</text>' : ''}`, false, '#161b1f');
+    }
+    case 'sugar': {
+      return frame(`<rect x="0" y="200" width="400" height="60" fill="#3a3f44"/><rect x="250" y="120" width="110" height="80" rx="6" fill="#5a4a3a"/>
+${body(170, 120)}${face(170, 85, 36, state, false)}
+${state === 'better' ? '<rect x="240" y="100" width="30" height="20" rx="4" fill="#fff"/><text x="244" y="114" font-size="10" fill="#333">gliuk.</text>' : ''}`, false, '#161b1f');
+    }
+    default:
+      return frame(`${face(200, 120, 50, state, kids)}`, kids, kids ? '#fff2cc' : '#1f262b');
+  }
+}

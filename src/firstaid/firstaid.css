@@ -1,0 +1,92 @@
+/* Pirmosios pagalbos versijos. Vaikams – ryšku, dideli mygtukai (planšetė); suaugusiems – tamsu, rimta. */
+#fa { position: fixed; inset: 0; overflow: auto; z-index: 60; }
+#fa.kids { background: linear-gradient(180deg, #fff6d6, #ffe0ec); color: #2a1430; font-size: 20px; font-family: "Trebuchet MS", system-ui, sans-serif; }
+#fa.adults { background: #0e1317; color: #e7ecef; font-size: 16px; }
+#fa button { font: inherit; cursor: pointer; border-radius: 14px; border: 2px solid transparent; }
+#fa.kids button { background: #fff; color: #2a1430; border-color: #ffb347; box-shadow: 0 3px 0 #e89a2a; }
+#fa.adults button { background: #1c262d; color: #e7ecef; border-color: #34474f; }
+#fa .big { padding: 14px 22px; font-size: 1.05em; font-weight: 700; min-height: 56px; }
+#fa.kids .big { min-height: 64px; font-size: 1.1em; }
+#fa .go { background: #3fbf6a !important; color: #fff !important; border-color: #2a9a50 !important; }
+#fa.adults .go { background: #1f6f5c !important; border-color: #2a9c80 !important; }
+#fa .row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+#fa a { color: inherit; }
+.fa-home { max-width: 980px; margin: 0 auto; padding: 24px 18px 60px; }
+.fa-home h1 { font-size: 2.2em; margin: 0; }
+#fa.kids .fa-home h1 { color: #e2457a; text-shadow: 0 3px 0 #ffd27a; }
+.lead { margin: 6px 0 16px; opacity: .85; }
+.child-warn { background: #fff; border: 3px solid #e2457a; border-radius: 16px; padding: 12px 16px; font-weight: 700; margin: 12px 0; }
+.parents { margin: 8px 0 14px; font-size: .8em; background: rgba(255,255,255,.7); border-radius: 12px; padding: 8px 12px; }
+.warn-box { background: #3a2a10; border: 1px solid #8a6d1f; border-radius: 10px; padding: 10px 14px; margin: 12px 0; }
+.two { display: block; margin: 10px 0; }
+.two input { width: 24px; height: 24px; vertical-align: middle; }
+.fa-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; margin-top: 14px; }
+.sit { display: flex; flex-direction: column; gap: 8px; padding: 10px !important; text-align: left; }
+.sit .thumb svg { width: 100%; height: auto; display: block; border-radius: 12px; }
+.sit b { font-size: 1.05em; }
+.best { font-size: .8em; opacity: .75; }
+.review { margin: 8px 0; }
+.other { margin-top: 26px; font-size: .85em; }
+.fa-hud { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 16px; }
+#fa.kids .fa-hud { background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.1); }
+#fa.adults .fa-hud { background: #162027; border-bottom: 1px solid #2a3a44; }
+.fa-hud .home { width: 46px; height: 46px; font-size: 22px; }
+.cond { flex: 1; min-width: 120px; max-width: 280px; height: 16px; background: rgba(0,0,0,.15); border-radius: 8px; overflow: hidden; }
+.cond i { display: block; height: 100%; background: #3fbf6a; transition: width .25s; }
+.cond i.mid { background: #ffb347; } .cond i.bad { background: #e2455a; }
+.time { font-family: ui-monospace, monospace; font-weight: 700; } .time.bad { color: #ff6b6b; }
+.pl { background: #7a5cff; color: #fff; padding: 2px 10px; border-radius: 10px; }
+.phone.call { background: #c0392b !important; color: #fff !important; border-color: #ff6b5a !important; padding: 10px 14px; font-weight: 700; animation: ring 1s infinite alternate; }
+.phone.on { background: #1f6f3c; color: #fff; padding: 6px 12px; border-radius: 10px; }
+@keyframes ring { from { box-shadow: 0 0 0 0 rgba(255,80,60,.0); } to { box-shadow: 0 0 14px 4px rgba(255,80,60,.7); } }
+.fa-stage { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(320px, 1.1fr); gap: 20px; max-width: 1180px; margin: 0 auto; padding: 18px; }
+@media (max-width: 860px) { .fa-stage { grid-template-columns: 1fr; } }
+.fa-art-wrap svg { width: 100%; height: auto; border-radius: 18px; display: block; }
+.fa-panel h2 { margin: 4px 0 10px; }
+.intro { line-height: 1.5; }
+.alert { background: #5a1a1a; color: #fff; border-radius: 10px; padding: 8px 12px; font-weight: 700; }
+#fa.kids .alert { background: #ffe0e0; color: #8a1a2a; }
+.hint { font-weight: 700; color: #7a5cff; }
+.cards, .opts, .spots { display: grid; gap: 10px; margin: 12px 0; }
+.card, .opt, .spot { position: relative; text-align: left; padding: 14px 16px !important; min-height: 58px; }
+#fa.kids .card, #fa.kids .opt, #fa.kids .spot { min-height: 70px; }
+.card .stopmark { display: none; position: absolute; right: 10px; top: 50%; transform: translateY(-50%) rotate(-8deg); background: #e2455a; color: #fff; font-weight: 900; padding: 4px 10px; border-radius: 8px; }
+.card.stopped { border-color: #e2455a !important; background: #ffe5e8 !important; }
+#fa.adults .card.stopped { background: #3a1a1e !important; }
+.card.stopped .stopmark { display: inline-block; }
+.spot.wrong { opacity: .5; text-decoration: line-through; }
+.fb { border-radius: 12px; padding: 10px 12px; margin: 8px 0; line-height: 1.45; }
+.fb.ok { background: rgba(63,191,106,.18); }
+.fb.warn { background: rgba(255,179,71,.2); }
+.fb.bad { background: rgba(226,69,90,.15); border-left: 5px solid #e2455a; }
+.fb .lbl { font-weight: 700; }
+.src { display: block; font-size: .75em; opacity: .8; margin-top: 4px; }
+.nr { background: #8a6d1f; color: #fff; border-radius: 6px; padding: 0 6px; font-size: .9em; }
+.say { display: inline-block; padding: 0 8px; margin-left: 8px; font-size: .85em; border: 2px solid #ffb347; border-radius: 10px; background: #fff; cursor: pointer; }
+.holdpad { user-select: none; touch-action: none; margin: 16px 0; padding: 26px; border-radius: 22px; text-align: center; border: 3px dashed #7aa7ff; cursor: pointer; }
+.holdpad.on { background: rgba(122,167,255,.2); border-style: solid; }
+.ring { height: 22px; background: rgba(0,0,0,.12); border-radius: 11px; overflow: hidden; margin-bottom: 12px; }
+.ring i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #4fa3ff, #3fbf6a); }
+.clock { display: block; font-family: ui-monospace, monospace; font-weight: 700; margin-top: 8px; }
+.clock.big { font-size: 2.2em; }
+.rhythm { text-align: center; margin: 14px 0; }
+.pump { width: 180px; height: 180px; border-radius: 50% !important; font-size: 1.3em; font-weight: 800; background: #c0392b !important; color: #fff !important; transition: transform .08s; }
+.pump.down { transform: scale(.9); }
+.rate { margin-top: 10px; font-size: 1.2em; }
+.rate .good { color: #3fbf6a; } .rate .slow { color: #ffb347; } .rate .fast { color: #e2455a; }
+.scorebox { background: rgba(127,127,127,.12); border-radius: 12px; padding: 10px 14px; margin: 10px 0; }
+.learned { background: #fff7c2; color: #3a2a00; border-radius: 12px; padding: 12px 14px; margin: 12px 0; font-weight: 600; }
+.stars { font-size: 2em; }
+.more { font-size: .9em; }
+.srcs { font-size: .8em; opacity: .8; }
+.dim { opacity: .7; font-size: .9em; }
+#faToast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #222; color: #fff; padding: 10px 16px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; z-index: 20; }
+#faToast.show { opacity: 1; }
+.gate, .bystander { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 30; }
+.gate-card, .by-card { background: #fff; color: #222; border-radius: 16px; padding: 20px; max-width: 420px; }
+.gate-card input { font-size: 1.4em; width: 120px; padding: 6px; }
+.big-card { font-size: 1.2em; padding: 20px !important; margin: 14px 0; background: rgba(127,127,127,.12); border-radius: 14px; }
+/* 🔊 – kairėje kortelės pusėje, atskirai nuo pagrindinės paspaudimo vietos */
+#fa.kids .card, #fa.kids .opt { padding-left: 64px !important; }
+#fa.kids .card .say, #fa.kids .opt .say { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); margin: 0; width: 40px; height: 40px;
+  border-radius: 50%; display: flex; align-items: center; justify-content: center; padding: 0; }

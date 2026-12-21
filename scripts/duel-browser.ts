@@ -15,7 +15,7 @@ const mk = async () => {
 };
 const A = await mk();
 const B = await mk();
-await A.goto(url);
+await A.goto(url + '?mode=chirurgams');
 await A.fill('#pname', 'Ona');
 await A.click('#duel');
 await A.waitForSelector('#brief input');

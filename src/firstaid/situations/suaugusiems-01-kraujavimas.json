@@ -1,0 +1,51 @@
+{
+  "id": "suaugusiems-01-kraujavimas", "audience": "suaugusiems", "n": 1,
+  "title": "Avarija: stipriai kraujuoja koja",
+  "intro": "Po avarijos vyras sėdi ant šaligatvio. Iš blauzdos žaizdos srūva kraujas, kelnės permirkusios.",
+  "art": "leg",
+  "call112": "immediate",
+  "moreHelp": "Gyvybei pavojingas kraujavimas: skambinti 112 iškart ir įjungti garsiakalbį.",
+  "declinePerS": 0.55, "harmHit": 18, "timeLimitS": 150,
+  "bystanders": ["release", "pressurepoint", "peek"],
+  "actions": [
+    { "id": "peek", "text": "Pakelti tvarstį ir pasižiūrėti, ar dar kraujuoja", "harmful": true,
+      "consequence": "Spaudimas nutrūksta ir kraujavimas vėl sustiprėja.",
+      "reason": "Spaudimas turi būti nuolatinis.",
+      "alternative": "Spausk nepaleisdamas; jei permirksta, dėk naują tvarstį ant viršaus.",
+      "lesson": "kilnoti tvarsčio pasižiūrėti",
+      "sources": [], "needs_review": true },
+    { "id": "pressurepoint", "text": "Spausti „spaudimo tašką“ kirkšnyje vietoj žaizdos", "harmful": true,
+      "consequence": "Kraujavimas iš žaizdos tęsiasi, prarandamas laikas.",
+      "reason": "ERC rekomenduoja spausti tiesiai žaizdą, ne spaudimo taškus.",
+      "alternative": "Stipriai spausk tiesiai žaizdą tvarsčiu.",
+      "lesson": "ieškoti „spaudimo taškų“ vietoj tiesioginio spaudimo",
+      "sources": ["erc-fa-2025"] },
+    { "id": "joint", "text": "Uždėti turniketą ant kelio", "harmful": true,
+      "consequence": "Ant sąnario turniketas gerai neužspaudžia ir kraujavimas tęsiasi.",
+      "reason": "Turniketas nededamas ant sąnario.",
+      "alternative": "Dėk turniketą 5–7 cm virš žaizdos, ne ant sąnario.",
+      "lesson": "dėti turniketo ant sąnario",
+      "sources": ["erc-fa-2025"] },
+    { "id": "release", "text": "Atleisti turniketą, nes labai skauda", "harmful": true,
+      "consequence": "Kraujavimas vėl prasideda.",
+      "reason": "Turniketą atleidžia tik medikai; skausmas yra tikėtinas.",
+      "alternative": "Neatleisk; nuramink žmogų ir užrašyk uždėjimo laiką.",
+      "lesson": "atleisti turniketo",
+      "sources": ["erc-fa-2025"] },
+    { "id": "press", "text": "Stipriai spausti tiesiai žaizdą tvarsčiu", "harmful": false, "sources": ["erc-fa-2025"] },
+    { "id": "tq", "text": "Turniketas 5–7 cm virš žaizdos, užrašyti laiką", "harmful": false, "sources": ["erc-fa-2025"] }
+  ],
+  "tasks": [
+    { "id": "press", "kind": "hold", "minutes": 3, "choice": "Stipriai spausti tiesiai žaizdą tvarsčiu", "text": "Dėk tvarstį į žaizdą ir stipriai spausk. Nepaleisk.", "sources": ["erc-fa-2025"] },
+    { "id": "tq", "kind": "place", "choice": "Spaudimas nepadeda – dėti turniketą", "text": "Kraujas sunkiasi pro tvarstį. Kur dėsi turniketą?",
+      "spots": [
+        { "id": "above", "label": "5–7 cm virš žaizdos", "ok": true, "why": "Taip rekomenduoja ERC 2025." },
+        { "id": "knee", "label": "Ant kelio", "ok": false, "why": "Ne ant sąnario." },
+        { "id": "on", "label": "Ant pačios žaizdos", "ok": false, "why": "Turniketas dedamas virš žaizdos." },
+        { "id": "below", "label": "Žemiau žaizdos", "ok": false, "why": "Žemiau žaizdos jis kraujavimo nesustabdo." }
+      ], "sources": ["erc-fa-2025"] },
+    { "id": "tighten", "kind": "hold", "minutes": 1, "choice": "Veržti, kol kraujavimas sustos", "text": "Veržk, kol kraujavimas sulėtės ir sustos. Žmogui skaudės – tai tikėtina.", "sources": ["erc-fa-2025"] },
+    { "id": "time", "kind": "tap", "choice": "Užrašyti uždėjimo laiką ant turniketo", "text": "Užrašyk laiką ant turniketo.", "sources": ["erc-fa-2025"] }
+  ],
+  "sources": ["erc-fa-2025"]
+}

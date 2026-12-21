@@ -1,575 +1,64 @@
-import * as THREE from 'three';
-import liver from './cases/liver-knife.json';
-import { GAME_NAME, VERSION } from './config';
-import type { CaseData } from './game/caseTypes';
-import { TARGET_BY_ID, TOOLS, TOOL_BY_ID, type TargetId, type ToolId } from './game/data';
-import { fmtTime, type Action, type PrepId, type Snapshot } from './game/engine';
-import { CONSCIOUSNESS } from './sim/physiology';
-import { LocalClient, type GameClient, type OpponentView } from './net/client';
-import { DuelClient } from './net/duel';
-import { HudStats } from './perf/HudStats';
-import { OperatingScene } from './scene/OperatingScene';
-import { renderDebrief } from './ui/debrief';
-import { Sound } from './ui/audio';
-import { EcgStrip } from './ui/ecg';
-import { DynamicResolution, QUALITY, type QualityLevel } from './perf/Quality';
-import { setTextureSize } from './scene/textures';
+import { WARNING } from './warning';
 
-const C = liver as unknown as CaseData;
-document.title = GAME_NAME;
+/**
+ * Įėjimas: trys versijos. ?mode=vaikams | suaugusiems | chirurgams.
+ * Chirurgų versija (Three.js, organų modeliai) įkeliama tik ją pasirinkus; vaikų versija jų neįkelia.
+ */
+type Mode = 'vaikams' | 'suaugusiems' | 'chirurgams';
+const params = new URLSearchParams(location.search);
+const SURGEON_PARAMS = ['room', 'seed', 'speed', 'q', 'autores'];
 
-// ---------- Vaizdas ----------
-const app = document.getElementById('app')!;
-const params0 = new URLSearchParams(location.search);
-let quality: QualityLevel = (params0.get('q') as QualityLevel) || (localStorage.getItem('quality') as QualityLevel) || 'medium';
-if (!QUALITY[quality]) quality = 'medium';
-setTextureSize(QUALITY[quality].textureSize);
-const renderer = new THREE.WebGLRenderer({ antialias: quality !== 'low', powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.shadowMap.enabled = QUALITY[quality].shadows;
-renderer.localClippingEnabled = true;
-renderer.toneMappingExposure = 0.82;
-renderer.shadowMap.type = QUALITY[quality].shadowType;
-const dynRes = new DynamicResolution(renderer, QUALITY[quality].maxPixelRatio);
-dynRes.setMax(QUALITY[quality].maxPixelRatio);
-const autoRes = new URLSearchParams(location.search).get('autores') !== '0';
-app.appendChild(renderer.domElement);
-
-const world = new OperatingScene(window.innerWidth / window.innerHeight);
-world.initEnvironment(renderer);
-world.setQuality(quality);
-world
-  .loadOrgans(`${import.meta.env.BASE_URL}models/abdomen.glb`)
-  .then((t) => console.info(`Organų modeliai įkelti: ${t} trikampių`))
-  .catch((e) => {
-    console.warn('Organų modeliai neįkelti, naudojamos paprastos formos', e);
-    setTimeout(() => toast('Organų modeliai neįsikėlė – rodomos paprastos formos. Žaisti galima.', true), 500);
-  });
-renderer.domElement.addEventListener('webglcontextlost', (e) => {
-  e.preventDefault();
-  toast('Vaizdo plokštė nutraukė piešimą. Perkraukite puslapį arba pasirinkite žemesnę kokybę.', true);
-});
-const stats = new HudStats(document.body);
-const sound = new Sound();
-const ecg = new EcgStrip();
-world.setMonitorCanvas(ecg.canvas);
-
-// ---------- Sąsaja ----------
-const ui = document.createElement('div');
-ui.id = 'ui';
-ui.innerHTML = `
-  <div id="monitor" class="panel hidden"></div>
-  <div id="tools" class="panel hidden"><h3>Instrumentai</h3><div id="toolList"></div></div>
-  <div id="side" class="panel hidden">
-    <div id="brief"></div>
-    <div id="acts"></div>
-    <div id="hintBox"></div>
-    <h3>Žurnalas</h3><ul id="log"></ul>
-  </div>
-  <div id="opp" class="panel hidden"></div>
-  <div id="coach" class="hidden"><div class="coach-card"><div id="coachText"></div><div class="buttons"><button id="coachNext" class="primary">Toliau</button> <button id="coachSkip">Praleisti</button></div></div></div>
-  <div id="busy" class="hidden"><div class="lbl"></div><div class="bar"><i></i></div></div>
-  <div id="toast"></div>
-  <div id="tip"></div>
-  <div id="start" class="overlay"></div>
-  <div id="debrief" class="overlay hidden"></div>`;
-document.body.appendChild(ui);
-const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-
-let client: GameClient | null = null;
-let snap: Snapshot | null = null;
-let opponent: OpponentView | null = null;
-let tool: ToolId = 'scalpel';
-let gentle = false;
-let mode: 'solo' | 'duel' = 'solo';
-let lastHint = '';
-let lastLogLen = -1;
-let lastToolsKey = '';
-
-function toast(msg: string, bad = false) {
-  const t = $('toast');
-  t.textContent = msg;
-  t.className = bad ? 'show bad' : 'show';
-  clearTimeout((toast as unknown as { h: number }).h);
-  (toast as unknown as { h: number }).h = window.setTimeout(() => (t.className = ''), 3500);
+function modeFromUrl(): Mode | null {
+  const m = params.get('mode');
+  if (m === 'vaikams' || m === 'suaugusiems' || m === 'chirurgams') return m;
+  if (SURGEON_PARAMS.some((p) => params.has(p))) return 'chirurgams';
+  return null;
 }
 
-async function act(a: Action) {
-  if (!client) return;
-  sound.unlock();
-  if (a.t === 'use') world.useAnim(ndc);
-  const r = await client.send(a);
-  if (a.t === 'use') sound.tool(a.tool, r.ok || !/−/.test(r.msg));
-  if (!r.ok && /−\d/.test(r.msg)) sound.alarm();
-  if (a.t === 'hint') {
-    lastHint = r.msg;
-    renderHint();
+async function start(mode: Mode) {
+  document.getElementById('picker')?.remove();
+  const u = new URL(location.href);
+  if (u.searchParams.get('mode') !== mode) {
+    u.searchParams.set('mode', mode);
+    history.replaceState(null, '', u.toString());
   }
-  toast(r.msg, !r.ok);
+  document.body.dataset.mode = mode;
+  if (mode === 'chirurgams') await import('./surgeon');
+  else {
+    const fa = await import('./firstaid/app');
+    fa.startFirstAid(mode);
+  }
 }
 
-// ---------- Pradžios ekranas ----------
-function renderStart() {
-  const params = new URLSearchParams(location.search);
-  const room = params.get('room');
-  $('start').innerHTML = `
-  <div class="start-card">
-    <h1>${GAME_NAME}</h1>
-    <p class="dim">Mokomasis 3D operacijų žaidimas · versija ${VERSION}</p>
-    <div class="warn"><b>Įspėjimas.</b> Žaidime rodomos operacijos ir kraujas. Tai mokomasis žaidimas, ne sertifikuotas mokymas: medicininį turinį dar turi patvirtinti chirurgas.</div>
-    <h3>Atvejis: ${C.title.lt}</h3>
-    <p>${C.story.lt}</p>
-    <label><input type="radio" name="real" value="clinical" checked> Klinikinis realizmas</label>
-    <label><input type="radio" name="real" value="gentle"> Švelnus (mažiau kraujo)</label>
-    <label><input type="checkbox" id="mute"> Be garso</label>
-    <label>Grafikos kokybė: <select id="quality"><option value="low">Žema (integruota plokštė)</option><option value="medium">Vidutinė</option><option value="high">Aukšta</option></select></label>
-    <div class="row">
-      <input id="pname" placeholder="Jūsų vardas" maxlength="20" value="${localStorage.getItem('pname') ?? ''}">
+function picker() {
+  const el = document.createElement('div');
+  el.id = 'picker';
+  el.innerHTML = `
+  <div class="pick-wrap">
+    <h1>Skalpelis</h1>
+    <p class="pick-sub">Pasirinkite versiją</p>
+    <div class="pick-cards">
+      <a class="pick-card kids" href="?mode=vaikams" data-mode="vaikams">
+        <span class="pick-emoji">🧒</span><b>Vaikams</b><span>„Pagalbininkai“ · 7–12 metų · pirmoji pagalba, ko nedaryti</span>
+      </a>
+      <a class="pick-card adults" href="?mode=suaugusiems" data-mode="suaugusiems">
+        <span class="pick-emoji">🩹</span><b>Suaugusiems</b><span>„Pirmas šalia“ · pirmoji pagalba prieš atvykstant greitajai</span>
+      </a>
+      <a class="pick-card surgeons" href="?mode=chirurgams" data-mode="chirurgams">
+        <span class="pick-emoji">🩺</span><b>Chirurgams</b><span>3D operacija „Peilis kepenyse“, dvikova</span>
+      </a>
     </div>
-    <div class="buttons">
-      ${room ? `<button id="join" class="primary">Prisijungti prie dvikovos</button>` : `<button id="solo" class="primary">Treniruotė</button> <button id="duel">Dvikova: sukurti kambarį</button>`}
-    </div>
-    <p class="dim small">3D anatomija: BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International.</p>
-    <p class="dim small">Valdymas: pasirinkite instrumentą (kairėje arba klavišu), tada spauskite struktūrą ant paciento. Užvedus pelę rodomas pavadinimas LT / EN / lotyniškai.</p>
+    <p class="pick-warn"><b>Įspėjimas.</b> ${WARNING}</p>
   </div>`;
-  const readOpts = () => {
-    gentle = (document.querySelector('input[name=real]:checked') as HTMLInputElement).value === 'gentle';
-    world.setGentle(gentle);
-    sound.muted = ($('mute') as HTMLInputElement).checked;
-    const q = ($('quality') as HTMLSelectElement).value as QualityLevel;
-    if (q !== quality) {
-      localStorage.setItem('quality', q);
-      const u = new URL(location.href);
-      u.searchParams.set('q', q);
-      location.href = u.toString();
-      throw new Error('reload');
-    }
-    const name = ($('pname') as HTMLInputElement).value.trim() || 'Chirurgas';
-    localStorage.setItem('pname', name);
-    return name;
-  };
-  ($('quality') as HTMLSelectElement).value = quality;
-  $('solo')?.addEventListener('click', () => {
-    readOpts();
-    startSolo();
-  });
-  $('duel')?.addEventListener('click', () => {
-    const name = readOpts();
-    startDuel(name, null);
-  });
-  $('join')?.addEventListener('click', () => {
-    const name = readOpts();
-    startDuel(name, room);
-  });
-}
-
-function begin(c: GameClient) {
-  client?.dispose();
-  client = c;
-  snap = null;
-  lastHint = '';
-  lastLogLen = -1;
-  c.onSnapshot = (s) => {
-    const key = `${s.phase}|${s.flags.table.join(',')}`;
-    const toolsChanged = key !== lastToolsKey;
-    lastToolsKey = key;
-    snap = s;
-    if (toolsChanged) renderTools();
-    world.applySnapshot(s);
-    world.setAssistant(s.flags.assistant);
-    if (s.phase !== 'ended' && !$('debrief').classList.contains('hidden')) {
-      $('debrief').classList.add('hidden');
-      lastLogLen = -1;
-      lastHint = '';
-    }
-    renderHud();
-  };
-  c.onOpponent = (o) => {
-    opponent = o;
-    renderOpponent();
-  };
-  $('start').classList.add('hidden');
-  $('debrief').classList.add('hidden');
-  for (const id of ['monitor', 'tools', 'side']) $(id).classList.remove('hidden');
-  $('opp').classList.toggle('hidden', mode !== 'duel');
-  renderTools();
-  if (!localStorage.getItem('coachDone') && !new URLSearchParams(location.search).get('speed')) setTimeout(() => showCoach(0), 600);
-}
-
-// Trumpas mokymas pirmą kartą (galima praleisti; vėliau – mygtukas „?“)
-const COACH = [
-  { el: 'side', text: '<b>1. Pasiruošimas (60 s).</b> Dešinėje: įtvirtinkite peilį, saugos patikra, kraujas, antibiotikas, šildymas, platus laukas ir instrumentų stalas. Tada „Pradėti operaciją“.' },
-  { el: 'tools', text: '<b>2. Instrumentai.</b> Pasirinkite kairėje arba klavišu (Q, 1–9, 0, E, R). Apačioje matote, kam instrumentas skirtas ir kas bus, jei naudosite netinkamai.' },
-  { el: null, text: '<b>3. Darbas.</b> Užveskite pelę ant paciento – matysite struktūros pavadinimą. Spauskite, kad naudotumėte instrumentą. Skalpeliu <b>laikykite ir veskite</b> pjūvio linija. Veiksmai trunka – stebėkite eigos juostą, pacientas tuo metu kraujuoja.' },
-  { el: 'monitor', text: '<b>4. Pacientas.</b> Viršuje – rodikliai ir kraujavimas. Tarpas – paduoti instrumentą asistentui (siurbtukas, rankos). H – patarimas (−2 taškai). Sėkmės!' },
-];
-let coachStep = -1;
-function showCoach(i: number) {
-  coachStep = i;
-  document.querySelectorAll('.coach-hl').forEach((e) => e.classList.remove('coach-hl'));
-  if (i < 0 || i >= COACH.length) {
-    $('coach').classList.add('hidden');
-    localStorage.setItem('coachDone', '1');
-    return;
-  }
-  const c = COACH[i]!;
-  $('coachText').innerHTML = c.text;
-  if (c.el) $(c.el).classList.add('coach-hl');
-  $('coach').classList.remove('hidden');
-}
-$('coachNext').addEventListener('click', () => showCoach(coachStep + 1));
-$('coachSkip').addEventListener('click', () => showCoach(-1));
-
-function startSolo() {
-  mode = 'solo';
-  opponent = null;
-  const fixed = Number(new URLSearchParams(location.search).get('seed'));
-  begin(new LocalClient(fixed > 0 ? fixed : Math.floor(Math.random() * 1e9), Number(new URLSearchParams(location.search).get('speed')) || 1));
-}
-
-function startDuel(name: string, room: string | null) {
-  mode = 'duel';
-  const d = new DuelClient(name, room, (msg) => {
-    $('brief').innerHTML = msg;
-  });
-  begin(d);
-}
-
-// ---------- Instrumentai ----------
-function renderTools() {
-  world.setHeld(tool);
-  const T = TOOL_BY_ID[tool];
-  const names = T.allowed.map((a) => TARGET_BY_ID[a].lt);
-  const allowed = names.length > 6 ? `${names.slice(0, 6).join(', ')} ir kt. (${names.length})` : names.join(', ');
-  $('toolList').innerHTML =
-    TOOLS.map((t) => {
-      const onTable = !snap || snap.flags.table.includes(t.id);
-      const box = snap?.phase === 'prep' && t.id !== 'hands' ? `<input type="checkbox" class="tbl" data-tbl="${t.id}" ${onTable ? 'checked' : ''} title="Ant stalo">` : '';
-      return `<div class="toolrow">${box}<button class="tool ${t.id === tool ? 'sel' : ''} ${onTable ? '' : 'off'}" data-tool="${t.id}" title="${t.en}: ${t.purpose}${onTable ? '' : ' (nėra ant stalo)'}"><kbd>${t.key}</kbd> ${t.lt}</button></div>`;
-    }).join('') +
-    `<div class="toolinfo"><b>${T.lt}</b> <span class="dim">${T.en}</span><br>${T.purpose}.<br><span class="dim">Laikymas:</span> ${T.grip}.<br><span class="dim">Tinka:</span> ${allowed}.<br><span class="bad">Klaidingai:</span> ${T.misuse}.${T.assist ? `<br><span class="dim">Tarpas – paduoti asistentui:</span> ${T.assist}.` : ''}</div>` +
-    `<div class="dim small">Ratukas – pasukti · dešinys klavišas – padėti · Tarpas – paduoti asistentui · X – atsiimti · H – patarimas</div>`;
-  $('toolList').querySelectorAll<HTMLInputElement>('input.tbl').forEach((cb) =>
-    cb.addEventListener('change', () => act({ t: 'table', tool: cb.dataset.tbl as ToolId, on: cb.checked })),
-  );
-  $('toolList').querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
-    b.addEventListener('click', () => {
-      tool = b.dataset.tool as ToolId;
-      renderTools();
+  document.body.appendChild(el);
+  el.querySelectorAll<HTMLAnchorElement>('a[data-mode]').forEach((a) =>
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      void start(a.dataset.mode as Mode);
     }),
   );
 }
 
-window.addEventListener('keydown', (e) => {
-  if ((e.target as HTMLElement).tagName === 'INPUT') return;
-  if (e.code === 'Space' && snap?.phase === 'op') {
-    e.preventDefault();
-    act({ t: 'assist', tool });
-    return;
-  }
-  if ((e.key === 'x' || e.key === 'X') && snap?.phase === 'op') act({ t: 'assist', tool: null });
-  const t = TOOLS.find((x) => x.key.toLowerCase() === e.key.toLowerCase());
-  if (t) {
-    tool = t.id;
-    renderTools();
-  }
-  if (e.key === 'h' || e.key === 'H') document.getElementById('hintBtn')?.click();
-});
-
-// ---------- Monitorius ----------
-function vital(label: string, value: string, cls = '') {
-  return `<div class="vital ${cls}"><span>${label}</span><b>${value}</b></div>`;
-}
-
-function renderHud() {
-  const s = snap;
-  if (!s) return;
-  const v = s.vitals;
-  const clock = s.phase === 'prep' ? `Pasiruošimas ${fmtTime(s.prepLeft)}` : s.phase === 'op' ? `Operacija ${fmtTime(s.opLeft)}` : 'Baigta';
-  const mon = $('monitor');
-  if (!mon.contains(ecg.canvas)) {
-    mon.innerHTML = '<div id="vitals"></div>';
-    mon.prepend(ecg.canvas);
-  }
-  $('vitals').innerHTML =
-    `<div class="clock">${clock}</div>` +
-    vital('Pulsas', v.hr.toFixed(0), v.hr > 120 ? 'bad' : v.hr > 100 ? 'warn' : '') +
-    vital('AKS', `${v.sbp.toFixed(0)}/${v.dbp.toFixed(0)}`, v.sbp < 90 ? 'bad' : '') +
-    vital('SpO₂', `${v.spo2.toFixed(0)} %`, v.spo2 < 92 ? 'bad' : '') +
-    vital('Kvėp.', v.rr.toFixed(0)) +
-    vital('Temp.', `${v.temp.toFixed(1)} °C`, v.temp < 35 ? 'bad' : '') +
-    vital('pH', v.ph.toFixed(2), v.ph < 7.2 ? 'bad' : '') +
-    vital('Netekta', `${v.lostMl.toFixed(0)} ml`) +
-    vital('Kraujuoja', `${v.bleedMlMin.toFixed(0)} ml/min`, v.bleedMlMin > 100 ? 'bad' : v.bleedMlMin > 20 ? 'warn' : '') +
-    vital('Perpilta / liko', `${v.transfusedMl.toFixed(0)} ml / ${v.bloodUnitsLeft} vnt.`) +
-    vital('ATLS', `${['', 'I', 'II', 'III', 'IV'][v.atlsClass]} kl.`, v.atlsClass >= 3 ? 'bad' : '') +
-    (s.phase === 'prep' ? vital('Sąmonė', CONSCIOUSNESS[v.atlsClass]) : '');
-
-  const f = s.flags;
-  const busyNow = !!s.busy && s.phase === 'op';
-  const b = (id: string, label: string, done: boolean, extra = '') =>
-    `<button data-act="${id}" class="${done ? 'done' : ''}" ${done ? 'disabled' : ''} ${extra}>${done ? '✓ ' : ''}${label}</button>`;
-  // Kol vyksta veiksmas, uždarymo ir sprendimo mygtukai išjungti
-  const lock = busyNow ? 'disabled title="Palaukite, kol baigsis veiksmas"' : '';
-  let acts = '';
-  if (s.phase === 'prep') {
-    acts =
-      `<h3>Pasiruošimas</h3>` +
-      b('prep:fixKnife', 'Įtvirtinti peilį', f.knifeFixed) +
-      b('prep:checklist', 'Saugos patikra', f.checklist) +
-      b('prep:orderBlood', `Užsakyti kraują (${C.bloodUnits} vnt.)`, f.bloodOrdered) +
-      b('prep:antibiotic', 'Antibiotikas', f.antibiotic) +
-      b('prep:warming', 'Šildymas', f.warming) +
-      b('prep:prepWide', 'Paruošti lauką plačiai (smakras–keliai)', f.prepWide === true, f.prepWide === false ? 'disabled' : '') +
-      b('prep:prepNarrow', 'Paruošti tik pilvą', f.prepWide === false, f.prepWide === true ? 'disabled' : '') +
-      b('table:set', `Instrumentų stalas: standartinis rinkinys (${f.table.length - 1}/12)`, f.table.length >= 13) +
-      `<button data-act="begin" class="primary">Pradėti operaciją</button>`;
-  } else if (s.phase === 'op') {
-    acts =
-      `<h3>Komanda</h3>` +
-      `<div class="small">Asistentas: ${f.assistant ? TOOL_BY_ID[f.assistant].lt : 'laisvas'}</div>` +
-      (!f.checklist ? b('prep:checklist', 'Saugos patikra', false) : '') +
-      (!f.bloodOrdered ? b('prep:orderBlood', 'Užsakyti kraują', false) : '') +
-      (!f.warming ? b('prep:warming', 'Šildymas', false) : '') +
-      (!f.antibiotic ? b('prep:antibiotic', 'Antibiotikas', false) : '') +
-      b('pause', 'Pauzė: perpilti kraują', f.paused) +
-      (f.decision
-        ? `<div class="decided">Sprendimas: ${f.decision === 'damage' ? 'žalos kontrolė' : 'galutinis sutvarkymas'}</div>`
-        : `<button data-act="decide:definitive" ${lock}>Galutinis sutvarkymas</button><button data-act="decide:damage" ${lock}>Žalos kontrolė</button>`) +
-      `<button data-act="count" ${lock}>Skaičiuoti servetėles ir instrumentus${f.counted ? ' ✓' : ''}</button>` +
-      (f.decision === 'definitive' ? b('drain', 'Įstatyti dreną', f.drain, lock) : '') +
-      (f.decision === 'damage' ? b('tempClose', 'Laikinas uždarymas (neigiamo slėgio tvarstis)', f.tempClosed, lock) : '');
-  }
-  if (s.phase !== 'ended') {
-    acts += s.hintLevel >= 3
-      ? `<button id="hintBtn" class="hint" disabled>Šiam žingsniui panaudoti visi 3 patarimai</button>`
-      : `<button id="hintBtn" data-act="hint" class="hint">Patarimas: −2 taškai${s.hintLevel ? ` (${s.hintLevel + 1}/3 lygis)` : ''}</button>`;
-  }
-  const actsEl = $('acts');
-  if (actsEl.dataset.html !== acts) {
-    actsEl.innerHTML = acts;
-    actsEl.dataset.html = acts;
-    actsEl.querySelectorAll<HTMLButtonElement>('button[data-act]').forEach((btn) =>
-      btn.addEventListener('click', () => {
-        const [k, arg] = btn.dataset.act!.split(':');
-        if (k === 'prep') act({ t: 'prep', id: arg as PrepId });
-        else if (k === 'table') act({ t: 'table', tool: 'set', on: true });
-        else if (k === 'decide') act({ t: 'decide', choice: arg as 'definitive' | 'damage' });
-        else act({ t: k as 'begin' | 'pause' | 'count' | 'drain' | 'tempClose' | 'hint' } as Action);
-      }),
-    );
-  }
-
-  if (s.phase === 'prep' && mode === 'solo') {
-    $('brief').innerHTML = `<h3>${C.title.lt}</h3><p class="small">${C.story.lt}</p><p class="small dim">Įranga: ${C.equipment.join(', ')}</p>`;
-  } else if (s.phase !== 'prep' && mode === 'solo') $('brief').innerHTML = '';
-
-  if (s.events.length !== lastLogLen || s.phase === 'ended') {
-    lastLogLen = s.events.length;
-    $('log').innerHTML = s.events
-      .slice(-14)
-      .reverse()
-      .map((e) => `<li class="${e.kind}"><span class="t">${fmtTime(e.t)}</span> ${e.text}${e.points ? ` <b>−${e.points}</b>` : ''}</li>`)
-      .join('');
-  }
-  renderHint();
-  const busy = $('busy');
-  if (s.busy && s.phase === 'op') {
-    busy.classList.remove('hidden');
-    (busy.querySelector('.lbl') as HTMLElement).textContent = `${s.busy.label} · liko ${Math.ceil(s.busy.left)} s`;
-    (busy.querySelector('i') as HTMLElement).style.width = `${(100 * (1 - s.busy.left / s.busy.total)).toFixed(1)}%`;
-  } else busy.classList.add('hidden');
-  if (s.phase === 'ended' && s.score && $('debrief').classList.contains('hidden')) showDebrief();
-  else if (s.phase === 'ended' && mode === 'duel') refreshDuelVerdict();
-}
-
-function renderHint() {
-  const s = snap;
-  if (!s) return;
-  const step = C.steps[s.hintStep - 1];
-  $('hintBox').innerHTML = lastHint && s.hintLevel > 0 && step ? `<div class="hinttext">${lastHint}</div>` : '';
-  world.highlight(s.hintLevel >= 3 && step ? step.hint.where.filter((w) => !w.includes(':')) : []);
-  // Mygtukų paryškinimas (pvz., „prep:checklist“, „act:pause“)
-  document.querySelectorAll('#acts .hint-hl').forEach((e) => e.classList.remove('hint-hl'));
-  if (s.hintLevel >= 3 && step) {
-    for (const w of step.hint.where.filter((x) => x.includes(':'))) {
-      const key = w.startsWith('act:') ? w.slice(4) : w;
-      document.querySelectorAll(`#acts button[data-act^="${key}"]`).forEach((e) => e.classList.add('hint-hl'));
-    }
-  }
-}
-
-function renderOpponent() {
-  const o = opponent;
-  if (!o) return;
-  $('opp').innerHTML =
-    `<h3>Varžovas: ${o.name}${o.connected ? '' : ' (atsijungęs)'}</h3>` +
-    `<div class="small">Etapas: ${o.phase} · žingsniai ${o.stepsDone}/15</div>` +
-    `<div class="row3">${vital('Pulsas', o.hr.toFixed(0))}${vital('AKS', o.sbp.toFixed(0))}${vital('SpO₂', o.spo2.toFixed(0))}</div>` +
-    `<div class="small">Netekta ${o.lossMl.toFixed(0)} ml · kraujuoja ${o.bleed.toFixed(0)} ml/min</div>` +
-    (o.ended ? `<div class="small"><b>${o.survived ? 'Pacientas gyvas' : 'Pacientas mirė'}</b>${o.score !== null ? ` · ${o.score.toFixed(1)} tšk.` : ''}</div>` : '');
-}
-
-function showDebrief() {
-  if (!snap?.score) return;
-  const d = $('debrief');
-  d.innerHTML = renderDebrief(snap, mode === 'duel' && opponent ? opponent : null);
-  d.classList.remove('hidden');
-  $('again').addEventListener('click', () => {
-    if (mode === 'duel' && client instanceof DuelClient) client.rematch();
-    else startSolo();
-  });
-  $('menu').addEventListener('click', () => {
-    client?.dispose();
-    client = null;
-    d.classList.add('hidden');
-    for (const id of ['monitor', 'tools', 'side', 'opp']) $(id).classList.add('hidden');
-    history.replaceState(null, '', location.pathname);
-    $('start').classList.remove('hidden');
-    renderStart();
-  });
-}
-
-let lastVerdictKey = '';
-function refreshDuelVerdict() {
-  const key = JSON.stringify(opponent?.score ?? null);
-  if (key === lastVerdictKey) return;
-  lastVerdictKey = key;
-  if (!$('debrief').classList.contains('hidden')) showDebrief();
-}
-
-// ---------- Pelė ----------
-const ndc = new THREE.Vector2();
-renderer.domElement.addEventListener('wheel', (e) => {
-  world.rotateHeld(e.deltaY * 0.004);
-}, { passive: true });
-renderer.domElement.addEventListener('contextmenu', (e) => {
-  e.preventDefault();
-  tool = 'hands';
-  renderTools();
-  toast('Instrumentas padėtas ant stalo');
-});
-// Pelės judesys tik įsimenamas; spindulių bandymai daromi kartą per kadrą (ne kiekvienam įvykiui)
-let hover: { x: number; y: number } | null = null;
-renderer.domElement.addEventListener('pointermove', (e) => {
-  hover = { x: e.clientX, y: e.clientY };
-});
-function processHover() {
-  if (!hover) return;
-  const e = hover;
-  hover = null;
-  ndc.set((e.x / window.innerWidth) * 2 - 1, -(e.y / window.innerHeight) * 2 + 1);
-  world.aim(ndc);
-  const id = snap ? world.pick(ndc) : null;
-  const tip = $('tip');
-  if (id) {
-    const T = TARGET_BY_ID[id];
-    tip.innerHTML = `<b>${T.lt}</b><br>${T.en} · <i>${T.la}</i><br><span class="dim">${TOOL_BY_ID[tool].lt}</span>`;
-    tip.style.left = `${e.x + 14}px`;
-    tip.style.top = `${e.y + 14}px`;
-    tip.style.display = 'block';
-    renderer.domElement.style.cursor = 'crosshair';
-  } else {
-    tip.style.display = 'none';
-    renderer.domElement.style.cursor = 'default';
-  }
-}
-// Pjūvis: skalpelis vedamas paruošta linija (laikant pelės mygtuką)
-let cut: { z0: number; zMin: number; zMax: number } | null = null;
-let suppressClick = false;
-const LEN = OperatingScene.LINE_Z1 - OperatingScene.LINE_Z0;
-renderer.domElement.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || !snap || snap.phase !== 'op' || tool !== 'scalpel' || snap.flags.incision) return;
-  ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
-  const z = world.incisionZ(ndc);
-  if (z === null) return;
-  cut = { z0: z, zMin: z, zMax: z };
-  world.showCut(z, z);
-});
-renderer.domElement.addEventListener('pointermove', (e) => {
-  if (!cut) return;
-  ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
-  const z = world.incisionZ(ndc);
-  if (z === null) return;
-  cut.zMin = Math.min(cut.zMin, z);
-  cut.zMax = Math.max(cut.zMax, z);
-  world.showCut(cut.zMin, cut.zMax);
-});
-window.addEventListener('pointerup', () => {
-  if (!cut) return;
-  const extent = (cut.zMax - cut.zMin) / LEN;
-  cut = null;
-  suppressClick = true;
-  if (extent < 0.05) {
-    world.showCut(null);
-    toast('Veskite skalpelį pjūvio linija: laikykite pelės mygtuką ir traukite nuo krūtinkaulio link gaktos.');
-    return;
-  }
-  act({ t: 'use', tool: 'scalpel', target: 'skin', extent: Math.min(1, extent / 0.95) });
-});
-renderer.domElement.addEventListener('click', (e) => {
-  if (suppressClick) {
-    suppressClick = false;
-    return;
-  }
-  if (!snap || snap.phase === 'ended') return;
-  ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
-  let id = world.pick(ndc);
-  // Skėtiklis statomas į žaizdą, siurbtukas siurbia ertmę: bet kuri vieta pilve tinka
-  if (id && TARGET_BY_ID[id].inside && (tool === 'retractor' || (tool === 'suction' && id !== 'liver'))) id = 'abdomen';
-  if (id) act({ t: 'use', tool, target: id as TargetId });
-});
-
-window.addEventListener('resize', () => {
-  world.camera.aspect = window.innerWidth / window.innerHeight;
-  world.camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
-
-// Testams ir matavimams
-(window as unknown as Record<string, unknown>).__perf = stats;
-(window as unknown as Record<string, unknown>).__world = world;
-(window as unknown as Record<string, unknown>).__quality = () => ({ quality, pixelRatio: dynRes.current(), info: { ...renderer.info.memory } });
-(window as unknown as Record<string, unknown>).__game = {
-  act: (a: Action) => client?.send(a),
-  snap: () => snap,
-  startSolo,
-  opponent: () => opponent,
-  incisionEnds: () => {
-    const toScreen = (z: number) => {
-      const v = new THREE.Vector3(0, world.heightAt(0, z) + 0.002, z).project(world.camera);
-      return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight };
-    };
-    return { a: toScreen(OperatingScene.LINE_Z0 + 0.005), b: toScreen(OperatingScene.LINE_Z1 - 0.005) };
-  },
-  /** Kuri struktūra parenkama ekrano taške (testams). */
-  pickAt: (x: number, y: number) => world.pick(new THREE.Vector2((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1)),
-  markerOf: (id: TargetId) => {
-    const p = world.markerNdc(id) ?? world.ndcOf(id);
-    return p ? { x: ((p.x + 1) / 2) * window.innerWidth, y: ((1 - p.y) / 2) * window.innerHeight } : null;
-  },
-  screenOf: (id: TargetId) => {
-    const p = world.ndcOf(id);
-    return p ? { x: ((p.x + 1) / 2) * window.innerWidth, y: ((1 - p.y) / 2) * window.innerHeight } : null;
-  },
-};
-
-let prev = performance.now();
-renderer.setAnimationLoop(() => {
-  const now = performance.now();
-  if (autoRes) dynRes.frame(now - prev);
-  processHover();
-  world.update(Math.min(0.1, (now - prev) / 1000));
-  if (snap) {
-    sound.monitor(now / 1000, snap.vitals.hr, snap.vitals.spo2, snap.phase !== 'ended' || !snap.vitals.dead);
-    ecg.step(Math.min(0.1, (now - prev) / 1000), snap.vitals.hr, snap.vitals.spo2, snap.vitals.sbp, !snap.vitals.dead);
-  }
-  prev = now;
-  renderer.render(world.scene, world.camera);
-  stats.tick(renderer, `Kokybė ${quality} · raiška ×${dynRes.current().toFixed(2)}`);
-});
-
-renderStart();
+const m = modeFromUrl();
+if (m) void start(m);
+else picker();
