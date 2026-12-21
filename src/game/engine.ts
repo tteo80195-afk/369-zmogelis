@@ -143,6 +143,8 @@ export interface Snapshot {
   stepsDone: number;
   hintLevel: number;
   hintStep: number;
+  /** Dabartinio žingsnio patarimo vietos (atvejis gali pritaikyti žingsnį pagal sužalojimą). */
+  hintWhere: string[];
   events: GameEvent[];
   outcome: Outcome | null;
   score: ScoreResult | null;
@@ -1162,6 +1164,7 @@ export class Game {
       stepsDone: this.stepAt.filter((x) => x !== null).length,
       hintLevel: idx < 0 ? 0 : this.hintLevels[idx]!,
       hintStep: idx + 1,
+      hintWhere: idx < 0 ? [] : [...(this.c.steps[idx]?.hint.where ?? [])],
       events: this.events.slice(-eventsTail),
       outcome: this.outcome,
       score: this.phase === 'ended' ? this.score() : null,

@@ -118,3 +118,13 @@ describe('Dūris per abi ertmes (T23)', () => {
     expect(tested).toBeGreaterThan(5);
   });
 });
+
+describe('Krūtinės žingsnių pavadinimai (T24)', () => {
+  it('sužeista tik kraujagyslė – 8 žingsnis „Užspausti kraujagyslę“, širdis – „pirštu“', () => {
+    const heart = STAB_POINTS.filter((p) => classify(p) === 'heart');
+    const vesselOnly = heart.find((p) => !p.hits.some((h) => h[0] === 'heart'))!;
+    const withHeart = heart.find((p) => p.hits.some((h) => h[0] === 'heart'))!;
+    expect((createForStab(vesselOnly, 1, false).game as ChestGame).c.steps[7]!.lt).toBe('Užspausti kraujagyslę');
+    expect((createForStab(withHeart, 1, false).game as ChestGame).c.steps[7]!.lt).toBe('Užspausti širdies žaizdą pirštu');
+  });
+});

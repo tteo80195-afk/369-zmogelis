@@ -49,6 +49,21 @@ const VESSELS: TargetId[] = ['aortaT', 'pulmTrunk', 'svc'];
 type Side = 'R' | 'L';
 
 export class ChestGame extends Game {
+  /** Širdis nesužeista, bet sužeista didžioji kraujagyslė: 8 žingsnis – šoninis spaustukas, ne pirštas. */
+  static caseFor(c: CaseData, st: StabPoint): CaseData {
+    const hit = st.hits.map((h) => h[0]);
+    if (classify(st) !== 'heart' || hit.includes('heart')) return c;
+    const vessels = VESSELS.filter((v) => hit.includes(v));
+    const cc = structuredClone(c);
+    const s8 = cc.steps.find((x) => x.id === 'finger');
+    if (s8) {
+      s8.lt = 'Užspausti kraujagyslę';
+      s8.tools = 'Kraujagyslinis spaustukas';
+      s8.hint = { ...s8.hint, what: 'Uždėkite šoninį spaustuką ant sužeistos kraujagyslės.', with: 'Kraujagyslinis spaustukas.', where: vessels.length ? vessels : ['aortaT'] };
+    }
+    return cc;
+  }
+
   readonly kind: 'lung' | 'heart' | 'chestwall';
   readonly master: boolean;
   readonly side: Side;
@@ -76,7 +91,7 @@ export class ChestGame extends Game {
   private inexact = 0;
 
   constructor(c: CaseData, seed: number, opts: { stab: StabPoint; master?: boolean }) {
-    super(c, seed, {});
+    super(ChestGame.caseFor(c, opts.stab), seed, {});
     const st = opts.stab;
     (this as unknown as { stab: StabPoint | null }).stab = st;
     const cls = classify(st);
