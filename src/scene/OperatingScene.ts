@@ -254,7 +254,33 @@ export class OperatingScene {
     const quadPos: [TargetId, number, number][] = [
       ['quad_RUQ', -0.1, -0.3], ['quad_LUQ', 0.1, -0.3], ['quad_RLQ', -0.1, -0.08], ['quad_LLQ', 0.1, -0.08], ['pelvis', 0, 0.0],
     ];
-    const packMat = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.9 });
+    // Pilvo servetėlė: minkšta, suapvalinta, su mėlyna rentgenokontrastine juostele ir kraujo dėmėmis
+    const spongeTex = (() => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const g = c.getContext('2d')!;
+      g.fillStyle = '#f1ede4';
+      g.fillRect(0, 0, 128, 128);
+      g.strokeStyle = 'rgba(0,0,0,0.06)';
+      for (let i = 0; i < 128; i += 4) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(128, i); g.stroke(); }
+      g.fillStyle = '#2a5bd8';
+      g.fillRect(0, 96, 128, 8);
+      for (let i = 0; i < 6; i++) {
+        g.fillStyle = `rgba(${110 + i * 10},0,0,${0.25 + i * 0.05})`;
+        g.beginPath();
+        g.ellipse(20 + i * 17, 30 + ((i * 37) % 50), 14 - i, 9, i, 0, Math.PI * 2);
+        g.fill();
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    })();
+    const packMat = new THREE.MeshStandardMaterial({ map: spongeTex, roughness: 0.95 });
+    const packGeo = (() => {
+      const g = new THREE.SphereGeometry(1, 20, 10);
+      g.scale(0.028, 0.006, 0.024);
+      return g;
+    })();
     for (const [id, x, z] of quadPos) {
       const zone = new THREE.Mesh(
         new THREE.CircleGeometry(0.035, 20),
@@ -263,7 +289,7 @@ export class OperatingScene {
       zone.rotation.x = -Math.PI / 2;
       zone.position.set(x, 1.055, z);
       this.cavityTarget(zone, id);
-      const pack = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.012, 0.05), packMat);
+      const pack = new THREE.Mesh(packGeo, packMat);
       pack.position.set(x, 1.04, z);
       pack.visible = false;
       this.cavity.add(pack);
@@ -272,7 +298,7 @@ export class OperatingScene {
 
     this.liverPacks = new THREE.Group();
     for (let i = 0; i < 3; i++) {
-      const p = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.012, 0.05), packMat);
+      const p = new THREE.Mesh(packGeo, packMat);
       p.position.set(-0.1 + i * 0.04, 1.06, -0.35);
       p.rotation.y = i * 0.3;
       this.liverPacks.add(p);
@@ -341,7 +367,7 @@ export class OperatingScene {
     this.hands = new THREE.Group();
     for (const sx of [-1, 1]) {
       const h = buildInstrument('hands');
-      h.scale.setScalar(1.6);
+      h.scale.setScalar(1.15);
       h.rotation.set(-1.25, 0, sx * 1.2);
       h.position.set(-0.05 + sx * 0.085, 1.07, -0.36);
       this.hands.add(h);
@@ -656,7 +682,7 @@ export class OperatingScene {
     this.liverWound = slit;
     // Peilio ašmenys nukreipti į žaizdą
     const from = this.knife.position.clone();
-    const dir = p.clone().sub(from).normalize();
+    const dir = p.clone().add(new THREE.Vector3(0, -0.06, 0)).sub(from).normalize();
     this.knife.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
   }
 
