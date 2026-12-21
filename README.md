@@ -2,6 +2,16 @@
 
 3D operacijų žaidimas naršyklėje chirurgams ir kitiems gydytojams. Mokomasis žaidimas, ne sertifikuotas mokymas: medicininį turinį dar turi patvirtinti praktikuojantis chirurgas.
 
+## Būsena (2026-12-21, pirma versija)
+
+Žaidžiamas vienas atvejis „Peilis kepenyse“ nuo pasiruošimo iki aptarimo: treniruotė vienam ir dvikova per nuorodą. Visi 15 žingsnių iš medicinos lentelės, fiziologija pagal ATLS klases, taškai ir baudos pagal planą, tikri BodyParts3D organai ir oda. Žr. ekrano nuotraukas `docs/screens/`, greičio matavimą žemiau ir sąrašą „Kas dar laikina arba neveikia“.
+
+| | |
+| --- | --- |
+| ![Pradžia](docs/screens/1-pradzia.png) | ![Pasiruošimas](docs/screens/2-pasiruosimas.png) |
+| ![Kraujavimas](docs/screens/3-kraujavimas.png) | ![Sustabdyta](docs/screens/4-sustabdyta.png) |
+| ![Aptarimas](docs/screens/5-aptarimas.png) | |
+
 ## Paleidimas viena komanda
 
 Reikia Node.js 20 ar naujesnio.
