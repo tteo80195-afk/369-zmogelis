@@ -10,6 +10,7 @@ import { DuelClient } from './net/duel';
 import { HudStats } from './perf/HudStats';
 import { OperatingScene } from './scene/OperatingScene';
 import { renderDebrief } from './ui/debrief';
+import { WHY, type MasterInfo, type MasterScore } from './game/master';
 import { WARNING } from './warning';
 import { practiceTick, recordCase, openProgram } from './program/ui';
 import { Sound } from './ui/audio';
@@ -87,7 +88,8 @@ let opponent: OpponentView | null = null;
 let tool: ToolId = 'scalpel';
 let gentle = false;
 let mode: 'solo' | 'duel' = 'solo';
-let masterMode = false;
+let masterMode = new URLSearchParams(location.search).get('master') === '1';
+type MSnap = Snapshot & { master?: MasterInfo; masterScore?: MasterScore | null };
 let lastHint = '';
 let lastLogLen = -1;
 let lastToolsKey = '';
@@ -133,7 +135,7 @@ function renderStart() {
       <input id="pname" placeholder="Jūsų vardas" maxlength="20" value="${localStorage.getItem('pname') ?? ''}">
     </div>
     <div class="buttons">
-      ${room ? `<button id="join" class="primary">Prisijungti prie dvikovos</button>` : `<button id="solo" class="primary">Treniruotė</button> <button id="duel">Dvikova: sukurti kambarį</button> <button id="handBtn">Rankos pratimas (siūlė)</button> <button id="progBtn">26 savaičių programa</button>`}
+      ${room ? `<button id="join" class="primary">Prisijungti prie dvikovos</button>` : `<button id="solo" class="primary">Treniruotė</button> <button id="duel">Dvikova: sukurti kambarį</button> <button id="masterBtn" title="Be patarimų, pavadinimų ir kraujavimo skaičiaus; diagnozė nežinoma">Meistro lygis</button> <button id="handBtn">Rankos pratimas (siūlė)</button> <button id="progBtn">26 savaičių programa</button>`}
     </div>
     <p class="small"><a href="?">← Kitos versijos (vaikams, suaugusiems)</a></p>
     <p class="dim small">3D anatomija: BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International.</p>
@@ -158,6 +160,12 @@ function renderStart() {
   ($('quality') as HTMLSelectElement).value = quality;
   $('solo')?.addEventListener('click', () => {
     readOpts();
+    masterMode = false;
+    startSolo();
+  });
+  $('masterBtn')?.addEventListener('click', () => {
+    readOpts();
+    masterMode = true;
     startSolo();
   });
   $('duel')?.addEventListener('click', () => {
@@ -206,7 +214,7 @@ function begin(c: GameClient) {
   for (const id of ['monitor', 'tools', 'side']) $(id).classList.remove('hidden');
   $('opp').classList.toggle('hidden', mode !== 'duel');
   renderTools();
-  if (!localStorage.getItem('coachDone') && !new URLSearchParams(location.search).get('speed')) setTimeout(() => showCoach(0), 600);
+  if (!masterMode && !localStorage.getItem('coachDone') && !new URLSearchParams(location.search).get('speed')) setTimeout(() => showCoach(0), 600);
 }
 
 // Trumpas mokymas pirmą kartą (galima praleisti; vėliau – mygtukas „?“)
@@ -237,11 +245,12 @@ function startSolo() {
   mode = 'solo';
   opponent = null;
   const fixed = Number(new URLSearchParams(location.search).get('seed'));
-  begin(new LocalClient(fixed > 0 ? fixed : Math.floor(Math.random() * 1e9), Number(new URLSearchParams(location.search).get('speed')) || 1));
+  begin(new LocalClient(fixed > 0 ? fixed : Math.floor(Math.random() * 1e9), Number(new URLSearchParams(location.search).get('speed')) || 1, masterMode));
 }
 
 function startDuel(name: string, room: string | null) {
   mode = 'duel';
+  masterMode = false;
   const d = new DuelClient(name, room, (msg) => {
     $('brief').innerHTML = msg;
   });
@@ -312,10 +321,12 @@ function renderHud() {
     vital('Kvėp.', v.rr.toFixed(0)) +
     vital('Temp.', `${v.temp.toFixed(1)} °C`, v.temp < 35 ? 'bad' : '') +
     vital('pH', v.ph.toFixed(2), v.ph < 7.2 ? 'bad' : '') +
-    vital('Netekta', `${v.lostMl.toFixed(0)} ml`) +
-    vital('Kraujuoja', `${v.bleedMlMin.toFixed(0)} ml/min`, v.bleedMlMin > 100 ? 'bad' : v.bleedMlMin > 20 ? 'warn' : '') +
+    // Meistro lygyje kraujavimo skaičiaus nėra: vertinama iš vaizdo ir monitoriaus
+    (masterMode ? '' : vital('Netekta', `${v.lostMl.toFixed(0)} ml`) +
+    vital('Kraujuoja', `${v.bleedMlMin.toFixed(0)} ml/min`, v.bleedMlMin > 100 ? 'bad' : v.bleedMlMin > 20 ? 'warn' : '')) +
+    (masterMode && (s as MSnap).master && s.flags.pringle ? vital('Pringle', fmtTime((s as MSnap).master!.pringleS), (s as MSnap).master!.pringleS > 300 ? 'bad' : '') : '') +
     vital('Perpilta / liko', `${v.transfusedMl.toFixed(0)} ml / ${v.bloodUnitsLeft} vnt.`) +
-    vital('ATLS', `${['', 'I', 'II', 'III', 'IV'][v.atlsClass]} kl.`, v.atlsClass >= 3 ? 'bad' : '') +
+    (masterMode ? '' : vital('ATLS', `${['', 'I', 'II', 'III', 'IV'][v.atlsClass]} kl.`, v.atlsClass >= 3 ? 'bad' : '')) +
     (s.phase === 'prep' ? vital('Sąmonė', CONSCIOUSNESS[v.atlsClass]) : '');
 
   const f = s.flags;
@@ -325,7 +336,16 @@ function renderHud() {
   // Kol vyksta veiksmas, uždarymo ir sprendimo mygtukai išjungti
   const lock = busyNow ? 'disabled title="Palaukite, kol baigsis veiksmas"' : '';
   let acts = '';
-  if (s.phase === 'prep') {
+  const M = (s as MSnap).master;
+  if (s.phase === 'prep' && masterMode && M && M.triage.decided !== 'operate') {
+    acts =
+      `<h3>Priėmimo skyrius</h3>` +
+      M.findings.map((x) => `<p class="small">${x}</p>`).join('') +
+      b('triage:look', 'Apžiūrėti pacientą', M.triage.look) +
+      b('triage:fast', 'Ultragarsas (FAST)', M.triage.fast) +
+      `<h3>Sprendimas</h3><button data-act="triage:operate" class="primary">Skubiai į operacinę</button>` +
+      `<button data-act="triage:ct">Kompiuterinė tomografija</button><button data-act="triage:observe">Stebėti skyriuje</button>`;
+  } else if (s.phase === 'prep') {
     acts =
       `<h3>Pasiruošimas</h3>` +
       b('prep:fixKnife', 'Įtvirtinti peilį', f.knifeFixed) +
@@ -353,7 +373,7 @@ function renderHud() {
       (f.decision === 'definitive' ? b('drain', 'Įstatyti dreną', f.drain, lock) : '') +
       (f.decision === 'damage' ? b('tempClose', 'Laikinas uždarymas (neigiamo slėgio tvarstis)', f.tempClosed, lock) : '');
   }
-  if (s.phase !== 'ended') {
+  if (s.phase !== 'ended' && !masterMode) {
     acts += s.hintLevel >= 3
       ? `<button id="hintBtn" class="hint" disabled>Šiam žingsniui panaudoti visi 3 patarimai</button>`
       : `<button id="hintBtn" data-act="hint" class="hint">Patarimas: −2 taškai${s.hintLevel ? ` (${s.hintLevel + 1}/3 lygis)` : ''}</button>`;
@@ -366,6 +386,7 @@ function renderHud() {
       btn.addEventListener('click', () => {
         const [k, arg] = btn.dataset.act!.split(':');
         if (k === 'prep') act({ t: 'prep', id: arg as PrepId });
+        else if (k === 'triage') act({ t: 'triage', id: arg } as unknown as Action);
         else if (k === 'table') act({ t: 'table', tool: 'set', on: true });
         else if (k === 'decide') act({ t: 'decide', choice: arg as 'definitive' | 'damage' });
         else act({ t: k as 'begin' | 'pause' | 'count' | 'drain' | 'tempClose' | 'hint' } as Action);
@@ -373,7 +394,9 @@ function renderHud() {
     );
   }
 
-  if (s.phase === 'prep' && mode === 'solo') {
+  if (s.phase === 'prep' && mode === 'solo' && masterMode) {
+    $('brief').innerHTML = `<div class="warn small">${WARNING}</div><h3>Meistro lygis</h3><p class="small">Vyras, 34 m., durtinė pilvo žaizda, peilis žaizdoje. Daugiau nieko nežinoma. Patarimų, žingsnių sąrašo ir struktūrų pavadinimų nėra.</p>`;
+  } else if (s.phase === 'prep' && mode === 'solo') {
     $('brief').innerHTML = `<div class="warn small">${WARNING}</div><h3>${C.title.lt}</h3><p class="small">${C.story.lt}</p><p class="small dim">Įranga: ${C.equipment.join(', ')}</p>`;
   } else if (s.phase !== 'prep' && mode === 'solo') $('brief').innerHTML = '';
 
@@ -398,6 +421,10 @@ function renderHud() {
 
 function renderHint() {
   const s = snap;
+  if (masterMode) {
+    $('hintBox').innerHTML = '';
+    return;
+  }
   if (!s) return;
   const step = C.steps[s.hintStep - 1];
   $('hintBox').innerHTML = lastHint && s.hintLevel > 0 && step ? `<div class="hinttext">${lastHint}</div>` : '';
@@ -424,16 +451,49 @@ function renderOpponent() {
 }
 
 let recordedFor: Snapshot | null = null;
+const COMP_LT: Record<string, string> = {
+  knot: 'Atsipalaidavo kepenų siūlės mazgas – kraujavimas grįžo',
+  newBleed: 'Nuslydo pjautuvinio raiščio ligatūra – naujas kraujavimas',
+  bile: 'Tulžies nutekėjimas iš kepenų žaizdos',
+  lineStop: 'Nutrūko kraujo perpylimas – krito spaudimas',
+};
+function masterBlock(s: MSnap): string {
+  const ms = s.masterScore!;
+  const M = s.master!;
+  const comps = M.complications.map((c) => `<li>${COMP_LT[c.id]}: ${c.at === null ? 'neįvyko' : `${fmtTime(c.at)} – ${c.handled ? '<span class="st ok">pastebėta ir sutvarkyta</span>' : '<span class="st miss">nepastebėta</span>'}`}</li>`).join('');
+  const why = WHY.map((w, i) => `<div class="why"><b>${i + 1}. ${w.q}</b>${w.options.map((o, j) => {
+    const chosen = M.why[i];
+    const cls = chosen === null ? '' : j === w.correct ? 'ok' : chosen === j ? 'bad' : '';
+    return `<button class="whyopt ${cls}" data-i="${i}" data-j="${j}" ${chosen !== null ? 'disabled' : ''}>${o}</button>`;
+  }).join('')}</div>`).join('');
+  return `<div class="master-res ${ms.passed ? 'pass' : 'fail'}"><h2>${ms.passed ? 'Meistro atvejis išlaikytas' : 'Neišlaikyta'}</h2>
+    ${ms.critical.length ? `<p><b>Kritinė klaida:</b> ${ms.critical.join('; ')}</p>` : ''}
+    <p class="small">Variantas: ${s.variant.lt}. Sprendimų: ${M.decisions}. ${M.findings.length ? '' : 'Pacientas neįvertintas prieš sprendimą.'}</p>
+    <h3>Nepranešamos komplikacijos</h3><ul>${comps}</ul>
+    <h3>Kodėl? (kiekvienas neteisingas pagrindimas −4)</h3>${why}</div>`;
+}
 function showDebrief() {
   if (!snap?.score) return;
+  const ms = (snap as MSnap).masterScore;
   if (recordedFor !== snap && mode === 'solo') {
     recordedFor = snap;
-    const crit = !!snap.score.deductions.find((d) => /tamponas|Sužalota sveika struktūra: (Pilvinė aorta|Apatinė tuščioji|Kepenų ir dvylikapirštės)/.test(d.reason)) || !snap.outcome?.survived;
-    recordCase(masterMode ? 'meistras-kepenys' : 'kepenys', snap.score.total, crit, snap.vitals.lostMl - C.patient.initialLossMl);
+    const crit = ms ? ms.critical.length > 0 : !!snap.score.deductions.find((d) => /tamponas|Sužalota sveika struktūra: (Pilvinė aorta|Apatinė tuščioji|Kepenų ir dvylikapirštės)/.test(d.reason)) || !snap.outcome?.survived;
+    // Meistro rezultatas įrašomas tik atsakius į klausimus
+    if (!ms) recordCase('kepenys', snap.score.total, crit, snap.vitals.lostMl - C.patient.initialLossMl);
+    else if (ms && (snap as MSnap).master!.why.every((x) => x !== null)) recordCase('meistras-kepenys', ms.total, crit, snap.vitals.lostMl - C.patient.initialLossMl);
+    else recordedFor = null;
   }
   const d = $('debrief');
-  d.innerHTML = renderDebrief(snap, mode === 'duel' && opponent ? opponent : null);
+  const shown: Snapshot = ms
+    ? { ...snap, score: { ...snap.score, total: ms.total, deductions: [...snap.score.deductions, ...ms.masterDeductions.map((x) => ({ category: 'penalty' as const, points: x.points, reason: x.reason, source: x.source }))] } }
+    : snap;
+  d.innerHTML = renderDebrief(shown, mode === 'duel' && opponent ? opponent : null);
+  if (ms) (d.firstElementChild ?? d).insertAdjacentHTML('afterbegin', masterBlock(snap as MSnap));
   d.classList.remove('hidden');
+  d.querySelectorAll<HTMLButtonElement>('.whyopt').forEach((btn) => btn.addEventListener('click', async () => {
+    await client?.send({ t: 'why', i: Number(btn.dataset.i), choice: Number(btn.dataset.j) } as unknown as Action);
+    setTimeout(() => showDebrief(), 150);
+  }));
   $('again').addEventListener('click', () => {
     if (mode === 'duel' && client instanceof DuelClient) client.rematch();
     else startSolo();
@@ -483,7 +543,7 @@ function processHover() {
   const tip = $('tip');
   if (id) {
     const T = TARGET_BY_ID[id];
-    tip.innerHTML = `<b>${T.lt}</b><br>${T.en} · <i>${T.la}</i><br><span class="dim">${TOOL_BY_ID[tool].lt}</span>`;
+    tip.innerHTML = masterMode ? `<span class="dim">${TOOL_BY_ID[tool].lt}</span>` : `<b>${T.lt}</b><br>${T.en} · <i>${T.la}</i><br><span class="dim">${TOOL_BY_ID[tool].lt}</span>`;
     tip.style.left = `${e.x + 14}px`;
     tip.style.top = `${e.y + 14}px`;
     tip.style.display = 'block';

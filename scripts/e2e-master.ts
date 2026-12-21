@@ -1,0 +1,125 @@
+/**
+ * Meistro lygio patikra naršyklėje: įėjimas mygtuku, sprendimas priėmimo skyriuje mygtukais,
+ * be patarimų ir pavadinimų, operacija su reakcija į nepranešamas komplikacijas, klausimai „kodėl“.
+ * Naudojimas: npx tsx scripts/e2e-master.ts [url] [sėkla]
+ */
+import { createRequire } from 'node:module';
+import { execSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { correctPlay } from '../src/game/script';
+import { QUADRANTS } from '../src/game/data';
+import { WHY } from '../src/game/master';
+
+const require = createRequire(import.meta.url);
+let pw: typeof import('playwright');
+try {
+  pw = require('playwright');
+} catch {
+  pw = require(execSync('npm root -g').toString().trim() + '/playwright');
+}
+const url = process.argv[2] ?? 'http://localhost:8080/';
+const seed = process.argv[3] ?? '11';
+mkdirSync('shots', { recursive: true });
+const browser = await pw.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+const errors: string[] = [];
+page.on('pageerror', (e) => errors.push(String(e)));
+page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+await page.goto(`${url}?mode=chirurgams&speed=6&seed=${seed}`);
+await page.waitForTimeout(800);
+await page.click('#masterBtn');
+await page.waitForTimeout(1200);
+const snap = () => page.evaluate(() => (window as any).__game.snap());
+const act = (a: unknown) => page.evaluate((x) => (window as any).__game.act(x), a as any);
+const waitIdle = async () => {
+  for (let k = 0; k < 900; k++) {
+    const b = await page.evaluate(() => { const s = (window as any).__game.snap(); return s && s.busy && s.phase !== 'ended'; });
+    if (!b) return;
+    await page.waitForTimeout(80);
+  }
+};
+const checks: Record<string, unknown> = {};
+checks.hintButton = await page.locator('#hintBtn').count();
+checks.bleedNumberShown = (await page.locator('#vitals').innerText()).includes('Kraujuoja');
+checks.beginBeforeDecision = await page.locator('button[data-act="begin"]').count();
+await page.click('button[data-act="triage:look"]');
+await page.click('button[data-act="triage:fast"]');
+await page.waitForTimeout(300);
+checks.findings = (await page.locator('#acts').innerText()).slice(0, 160);
+await page.screenshot({ path: 'shots/master-1-priemimas.png' });
+await page.click('button[data-act="triage:operate"]');
+await page.waitForTimeout(300);
+// Užvedus pelę – jokių struktūrų pavadinimų
+await page.mouse.move(683, 420);
+await page.waitForTimeout(400);
+checks.tooltip = await page.locator('#tip').innerText().catch(() => '');
+
+const s0 = await snap();
+const v = s0.variant;
+checks.variant = v.id;
+const react = async () => {
+  for (let k = 0; k < 3; k++) {
+    const s = await snap();
+    if (!s || s.phase !== 'op') return;
+    const M = s.master;
+    const f = s.flags;
+    const comp = (id: string) => M.complications.some((c: any) => c.id === id && c.at !== null && !c.handled);
+    if (comp('knot') && f.knifeOut && !f.sutured) { await act({ t: 'use', tool: 'needle', target: 'liver' }); await waitIdle(); }
+    if (M.bileVisible) { await act({ t: 'use', tool: 'needle', target: 'liver' }); await waitIdle(); }
+    if (M.newBleedAt) { await act({ t: 'use', tool: 'kelly', target: 'falciform' }); await waitIdle(); }
+    if (comp('lineStop') && !f.paused) { await act({ t: 'pause' }); await waitIdle(); }
+  }
+};
+const doIt = async (a: any) => {
+  const s = await snap();
+  if (s.phase === 'ended') return;
+  await act(a);
+  await waitIdle();
+  await page.waitForTimeout(150);
+  await react();
+};
+let shot = false;
+for (const a of correctPlay(v.secondary, 'definitive')) {
+  if ((await snap()).phase === 'ended') break;
+  if (a.t === 'begin' && (await snap()).phase !== 'prep') continue;
+  if (a.t === 'decide') {
+    const s = await snap();
+    const dmg = s.damageIndicated || v.triad || v.contamination;
+    await doIt({ t: 'decide', choice: dmg ? 'damage' : 'definitive' });
+    if (dmg) {
+      for (const q of QUADRANTS) await doIt({ t: 'use', tool: 'forceps', target: q });
+      await doIt({ t: 'count' });
+      await doIt({ t: 'tempClose' });
+      break;
+    }
+    continue;
+  }
+  await doIt(a);
+  if (a.t === 'use' && a.tool === 'needle' && a.target === 'liver') {
+    await doIt({ t: 'use', tool: 'vascular', target: 'hepatoduodenal' });
+    if (!shot) {
+      await page.screenshot({ path: 'shots/master-2-operacija.png' });
+      shot = true;
+    }
+  }
+}
+for (let k = 0; k < 200 && (await snap()).phase !== 'ended'; k++) await page.waitForTimeout(200);
+await page.waitForSelector('.master-res', { timeout: 20000 });
+for (let i = 0; i < WHY.length; i++) {
+  await page.click(`.whyopt[data-i="${i}"][data-j="${WHY[i]!.correct}"]`);
+  await page.waitForTimeout(400);
+}
+await page.waitForTimeout(400);
+const end = await snap();
+await page.screenshot({ path: 'shots/master-3-aptarimas.png', fullPage: true });
+const res = {
+  checks,
+  outcome: end.outcome,
+  master: { total: end.masterScore.total, passed: end.masterScore.passed, critical: end.masterScore.critical, decisions: end.master.decisions, comps: end.master.complications, why: end.master.why },
+  debriefHead: (await page.locator('.master-res h2').innerText()),
+  errors,
+};
+console.log(JSON.stringify(res, null, 1));
+await browser.close();
+const bad = errors.length || !end.masterScore.passed || checks.hintButton || checks.bleedNumberShown || checks.beginBeforeDecision || /Kepenys|Liver|Hepar/.test(String(checks.tooltip));
+process.exit(bad ? 1 : 0);

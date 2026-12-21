@@ -8,7 +8,11 @@
 | --- | --- | --- |
 | Vaikams („Pagalbininkai“, 7–12 m.) | `?mode=vaikams` | Pirmoji pagalba ir **ko nedaryti**: piešti personažai, be tikroviško kraujo, dideli mygtukai planšetei, 🔊 įgarsinimas, galima dviese. Nekelia 3D ir organų modelių. Kelias į kitas versijas – tik per suaugusiojo klausimą. |
 | Suaugusiems („Pirmas šalia“) | `?mode=suaugusiems` | Ta pati „Stop“ mechanika be užuominų, bėgantis laikas, praeiviai su žalingais patarimais, 112 garsiakalbiu gyvybei pavojingais atvejais. |
-| Chirurgams | `?mode=chirurgams` | 3D operacija „Peilis kepenyse“, dvikova, rankos pratimas (siūlė, įvertis 0–10). |
+| Chirurgams | `?mode=chirurgams` | 3D operacija „Peilis kepenyse“, dvikova, rankos pratimas (siūlė, įvertis 0–10), **meistro lygis** (`?mode=chirurgams&master=1` arba mygtukas „Meistro lygis“), 26 savaičių programa. |
+
+### Meistro lygis (T20, kepenys)
+
+Nėra patarimų, žingsnių sąrašo, struktūrų pavadinimų ir kraujavimo skaičiaus (vertinama iš vaizdo ir monitoriaus). Diagnozė nežinoma: priėmimo skyriuje apžiūra, ultragarsas ir sprendimas – operuoti, kompiuterinė tomografija ar stebėti (nestabiliam pacientui KT ar stebėjimas – kritinė klaida). 6 atsitiktiniai variantai: tik kepenys, + tulžies pūslė, + dvylikapirštė, **neįprasta kepenų arterija** (po Pringle vis dar pulsuoja), atšalęs pacientas (mirtinoji triada), neįprasta arterija + dvylikapirštė. Pringle turi laikrodį (žaidimo riba 6 min., `needs_review`), atleidžiamas tuo pačiu spaustuku. Kiekvienoje partijoje 2 iš 4 komplikacijų be pranešimo: atsipalaidavęs mazgas, nuslydusi pjautuvinio raiščio ligatūra, tulžies nutekėjimas, nutrūkęs kraujo perpylimas. Po operacijos – 3 klausimai „kodėl“ (−4 už neteisingą pagrindimą). Kritinė klaida (paliktas daiktas, nesustabdytas kraujavimas, sužalota didelė kraujagyslė, nestabilus pacientas į KT) – iškart „Neišlaikyta“. Kiekvienas netikslus judesys (instrumentas ne ten) – −4. Testai: atidus žaidėjas išlaiko visus 6 variantus (≥ 30 sprendimų), 300 atsitiktinių partijų neišlaiko nė viena, žinantis tik tvarką, bet netikslus ir nepastebintis komplikacijų gauna ≤ 60. Visi skaičiai – žaidimo parametrai (`src/game/master.ts`, `MASTER_PARAMS`), ne medicininiai duomenys.
 
 „Ko nedaryti“ situacijos yra JSON failai `src/firstaid/situations/` – nauja situacija pridedama be kodo keitimo. Kiekviena eilutė turi šaltinį (`src/firstaid/sources.json`) arba žymę `needs_review`: vaikams tokios eilutės nerodomos, suaugusiems rodomos su žyme „nepatikrinta“. Pusė taškų – už žalos išvengimą. Suklystos klaidos grįžta kartoti po 1, 3 ir 7 dienų.
 
@@ -94,6 +98,7 @@ Komandos veiksmai (kraujo perpylimas, sprendimas, skaičiavimas, drenas, laikina
 | `npm run test:duel` | Dvikova per tinklą: 150 ms vėlinimas, 2 % prarastų žinučių, atsijungimas ir grįžimas |
 | `npm run test:duel-browser` | Dvikova dviejuose naršyklės languose |
 | `npx tsx scripts/e2e-hand.ts` | Rankos pratimas (siūlė) naršyklėje: lygus judesys > 9, drebantis < 6 |
+| `npx tsx scripts/e2e-master.ts [url] [sėkla]` | Meistro lygis naršyklėje: be patarimų ir kraujavimo skaičiaus, sprendimas priėmimo skyriuje, komplikacijos, klausimai „kodėl“ |
 | `npx tsx scripts/e2e-firstaid.ts` | Visos vaikų ir suaugusiųjų situacijos naršyklėje (vaikams – planšetė ir lietimas), vaikų versija be 3D |
 | `npx tsx scripts/perf.ts` | Greitis trims kokybės lygiams ir 10 partijų iš eilės |
 

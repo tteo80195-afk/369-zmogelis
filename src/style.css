@@ -141,3 +141,14 @@ input.tbl { width: 16px; height: 16px; accent-color: #2a9c80; }
 .weeks { display: grid; grid-template-columns: repeat(13, 1fr); gap: 4px; margin: 8px 0; }
 .wk { text-align: center; padding: 4px 0; border-radius: 6px; background: #1a2a32; color: #7f9aa6; font-size: 12px; }
 .wk.ok { background: #1f6f3c; color: #fff; }
+
+/* Meistro lygis */
+.master-res { border-radius: 12px; padding: 12px 16px; margin-bottom: 14px; border: 2px solid #8a6d1f; background: rgba(40, 32, 10, .6); }
+.master-res.pass { border-color: #2a9c80; background: rgba(16, 50, 40, .6); }
+.master-res.fail { border-color: #c0392b; background: rgba(60, 16, 16, .6); }
+.master-res h2 { margin: 0 0 6px; }
+.why { margin: 8px 0; }
+.why b { display: block; margin-bottom: 4px; }
+.whyopt { display: block; width: 100%; text-align: left; margin: 3px 0; }
+.whyopt.ok { border-color: #2a9c80 !important; background: #163a30 !important; }
+.whyopt.bad { border-color: #c0392b !important; background: #4a1616 !important; }
