@@ -378,6 +378,14 @@ function renderHint() {
   const step = C.steps[s.hintStep - 1];
   $('hintBox').innerHTML = lastHint && s.hintLevel > 0 && step ? `<div class="hinttext">${lastHint}</div>` : '';
   world.highlight(s.hintLevel >= 3 && step ? step.hint.where.filter((w) => !w.includes(':')) : []);
+  // Mygtukų paryškinimas (pvz., „prep:checklist“, „act:pause“)
+  document.querySelectorAll('#acts .hint-hl').forEach((e) => e.classList.remove('hint-hl'));
+  if (s.hintLevel >= 3 && step) {
+    for (const w of step.hint.where.filter((x) => x.includes(':'))) {
+      const key = w.startsWith('act:') ? w.slice(4) : w;
+      document.querySelectorAll(`#acts button[data-act^="${key}"]`).forEach((e) => e.classList.add('hint-hl'));
+    }
+  }
 }
 
 function renderOpponent() {

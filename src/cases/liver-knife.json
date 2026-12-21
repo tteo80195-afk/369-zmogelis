@@ -89,7 +89,7 @@
       "source": "PSO saugos patikra (ištrauka)", "needs_review": true },
     { "n": 15, "id": "close", "lt": "Drenas ir užsiuvimas arba laikinas uždarymas", "tools": "Siūlai, segiklis, neigiamo slėgio tvarstis",
       "error": "Sandariai užsiūtas ištinęs pilvas: padidėja jo slėgis",
-      "hint": { "what": "Galutinis: drenas, fascija adatkočiu, oda segikliu. Žalos kontrolė: laikinas uždarymas.", "with": "Adatkotis, segiklis arba neigiamo slėgio tvarstis.", "where": ["fascia", "skin", "act:close"] },
+      "hint": { "what": "Galutinis: drenas, fascija adatkočiu, oda segikliu. Žalos kontrolė: laikinas uždarymas.", "with": "Adatkotis, segiklis arba neigiamo slėgio tvarstis.", "where": ["fascia", "skin", "act:drain", "act:tempClose"] },
       "source": "Vanderbilt: Trauma Laparotomy", "needs_review": false }
   ],
   "sources": [

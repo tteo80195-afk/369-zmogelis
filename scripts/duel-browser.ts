@@ -26,7 +26,7 @@ await B.fill('#pname', 'Jonas');
 await B.click('#join');
 await A.waitForTimeout(3000);
 await A.evaluate(() => (window as any).__game.act({ t: 'prep', id: 'fixKnife' }));
-await B.evaluate(() => (window as any).__game.act({ t: 'begin' }));
+await B.evaluate(() => (window as any).__game.act({ t: 'prep', id: 'fixKnife' }));
 await A.waitForTimeout(2500);
 const oppA = await A.evaluate(() => (window as any).__game.opponent());
 const snapB = await B.evaluate(() => (window as any).__game.snap());
