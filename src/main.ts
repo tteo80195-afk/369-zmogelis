@@ -394,7 +394,44 @@ renderer.domElement.addEventListener('pointermove', (e) => {
     renderer.domElement.style.cursor = 'default';
   }
 });
+// Pjūvis: skalpelis vedamas paruošta linija (laikant pelės mygtuką)
+let cut: { z0: number; zMin: number; zMax: number } | null = null;
+let suppressClick = false;
+const LEN = OperatingScene.LINE_Z1 - OperatingScene.LINE_Z0;
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || !snap || snap.phase !== 'op' || tool !== 'scalpel' || snap.flags.incision) return;
+  ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  const z = world.incisionZ(ndc);
+  if (z === null) return;
+  cut = { z0: z, zMin: z, zMax: z };
+  world.showCut(z, z);
+});
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (!cut) return;
+  ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  const z = world.incisionZ(ndc);
+  if (z === null) return;
+  cut.zMin = Math.min(cut.zMin, z);
+  cut.zMax = Math.max(cut.zMax, z);
+  world.showCut(cut.zMin, cut.zMax);
+});
+window.addEventListener('pointerup', () => {
+  if (!cut) return;
+  const extent = (cut.zMax - cut.zMin) / LEN;
+  cut = null;
+  suppressClick = true;
+  if (extent < 0.05) {
+    world.showCut(null);
+    toast('Veskite skalpelį pjūvio linija: laikykite pelės mygtuką ir traukite nuo krūtinkaulio link gaktos.');
+    return;
+  }
+  act({ t: 'use', tool: 'scalpel', target: 'skin', extent: Math.min(1, extent / 0.95) });
+});
 renderer.domElement.addEventListener('click', (e) => {
+  if (suppressClick) {
+    suppressClick = false;
+    return;
+  }
   if (!snap || snap.phase === 'ended') return;
   ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
   const id = world.pick(ndc);
@@ -415,6 +452,13 @@ window.addEventListener('resize', () => {
   snap: () => snap,
   startSolo,
   opponent: () => opponent,
+  incisionEnds: () => {
+    const toScreen = (z: number) => {
+      const v = new THREE.Vector3(0, 1.078, z).project(world.camera);
+      return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight };
+    };
+    return { a: toScreen(OperatingScene.LINE_Z0 + 0.005), b: toScreen(OperatingScene.LINE_Z1 - 0.005) };
+  },
   screenOf: (id: TargetId) => {
     const p = world.ndcOf(id);
     return p ? { x: ((p.x + 1) / 2) * window.innerWidth, y: ((1 - p.y) / 2) * window.innerHeight } : null;

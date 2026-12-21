@@ -8,7 +8,7 @@ export type PrepId = 'fixKnife' | 'checklist' | 'orderBlood' | 'antibiotic' | 'w
 export type Action =
   | { t: 'prep'; id: PrepId }
   | { t: 'begin' }
-  | { t: 'use'; tool: ToolId; target: TargetId }
+  | { t: 'use'; tool: ToolId; target: TargetId; /** Pjūvio ilgio dalis (0–1), kai skalpelis vedamas linija. */ extent?: number }
   | { t: 'pause' }
   | { t: 'decide'; choice: 'definitive' | 'damage' }
   | { t: 'count' }
@@ -126,6 +126,7 @@ export interface Snapshot {
   outcome: Outcome | null;
   score: ScoreResult | null;
   damageIndicated: boolean;
+  incisionExtent: number;
 }
 
 const STEP_W = 40 / 15;
@@ -146,6 +147,8 @@ export class Game {
   readonly events: GameEvent[] = [];
   readonly deductions: Deduction[] = [];
   wrongUses = 0;
+  /** Pjūvio ilgio dalis (0–1). */
+  incisionExtent = 0;
   wasted = 0;
   hintsUsed = 0;
   /** Patarimo lygis kiekvienam žingsniui (0–3). */
@@ -264,7 +267,7 @@ export class Game {
         this.beginOp();
         r = this.yes('Operacija pradėta anksčiau.');
         break;
-      case 'use': r = this.use(a.tool, a.target); break;
+      case 'use': r = this.use(a.tool, a.target, a.extent); break;
       case 'pause': r = this.pause(); break;
       case 'decide': r = this.decide(a.choice); break;
       case 'count': r = this.count(); break;
@@ -312,7 +315,7 @@ export class Game {
     }
   }
 
-  private use(tool: ToolId, target: TargetId): ActionResult {
+  private use(tool: ToolId, target: TargetId, extent = 1): ActionResult {
     const f = this.f;
     const T = TARGET_BY_ID[target];
     const tool_ = TOOL_BY_ID[tool];
@@ -346,6 +349,11 @@ export class Game {
       case 'scalpel@skin':
         if (f.incision) return this.waste('Pjūvis jau padarytas.');
         f.incision = true;
+        this.incisionExtent = Math.max(0, Math.min(1, extent));
+        if (this.incisionExtent < 0.8) {
+          this.deduct('technique', 3, `Per mažas pjūvis (${Math.round(this.incisionExtent * 100)} % linijos): blogai matyti`, 'Vanderbilt');
+          return this.err(`Pjūvis per mažas (${Math.round(this.incisionExtent * 100)} % linijos): blogai matyti (−3).`, 3);
+        }
         return this.yes('Vidurinis pjūvis nuo krūtinkaulio ataugos iki gaktos, peilis aplenktas.');
       case 'scissors@peritoneum':
         if (f.peritoneumOpen) return this.waste('Pilvaplėvė jau atverta.');
@@ -686,6 +694,12 @@ export class Game {
     const techLoss = Math.min(8, this.wasted * 0.5);
     if (techLoss > 0) ded.push({ category: 'technique', points: techLoss, reason: `Nereikalingi judesiai: ${this.wasted} (po 0,5)`, source: 'OSATS' });
     let technique = 15 - techLoss;
+    for (const d of this.deductions) {
+      if (d.category === 'technique') {
+        technique -= d.points;
+        ded.push(d);
+      }
+    }
     if (f.capsuleTear || f.knifeEarly) {
       technique -= 3;
       ded.push({ category: 'technique', points: 3, reason: 'Audiniai netausoti: kepenų žaizda padidinta' });
@@ -793,6 +807,7 @@ export class Game {
       outcome: this.outcome,
       score: this.phase === 'ended' ? this.score() : null,
       damageIndicated: this.damageIndicated(),
+      incisionExtent: this.incisionExtent,
     };
   }
 }

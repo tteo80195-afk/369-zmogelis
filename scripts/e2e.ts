@@ -45,16 +45,23 @@ await page.click('button[data-act="begin"]');
 await page.waitForTimeout(1800);
 await page.keyboard.press('1');
 const skin = await page.evaluate(() => (window as any).__game.screenOf('skin'));
-await page.mouse.move(skin.x, skin.y);
-await page.waitForTimeout(300);
-await page.mouse.click(skin.x, skin.y);
-await page.waitForTimeout(500);
+const ends = await page.evaluate(() => (window as any).__game.incisionEnds());
+await page.mouse.move(ends.a.x, ends.a.y);
+await page.mouse.down();
+for (let k = 1; k <= 20; k++) {
+  await page.mouse.move(ends.a.x + ((ends.b.x - ends.a.x) * k) / 20, ends.a.y + ((ends.b.y - ends.a.y) * k) / 20);
+  await page.waitForTimeout(30);
+}
+await page.mouse.up();
+await page.waitForTimeout(800);
 const clicked = await snap();
 if (!clicked.flags.incision) {
   console.error('Pelės paspaudimas ant odos nepadarė pjūvio', skin);
   process.exit(1);
 }
-console.log('Pelė: pjūvis padarytas paspaudus odą', skin);
+console.log('Pelė: pjūvis padarytas vedant skalpelį linija', skin, 'dalis', clicked.incisionExtent);
+await page.waitForTimeout(1200);
+await page.screenshot({ path: `${out}/2b-pjuvis.png` });
 let i = 0;
 for (const a of actions) {
   await page.evaluate((a) => (window as any).__game.act(a), a as any);

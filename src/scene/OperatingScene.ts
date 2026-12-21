@@ -44,6 +44,10 @@ export class OperatingScene {
   private readonly npwt: THREE.Mesh;
   private readonly bleedSpot: THREE.Mesh;
   private gentle = false;
+  private readonly incisionBand: THREE.Mesh;
+  private readonly cutLine: THREE.Mesh;
+  private woundOpen = 0;
+  private incisionExtent = 1;
   private torsoMat!: THREE.MeshPhysicalMaterial;
   private readonly windowPlanes = [
     new THREE.Plane(new THREE.Vector3(-1, 0, 0), -0.14),
@@ -133,6 +137,14 @@ export class OperatingScene {
     );
     this.skinClosed.position.set(0, 1.078, -0.22);
     this.addTarget(this.skinClosed, 'skin');
+    // Platesnė nematoma juosta aplink pjūvio liniją, kad skalpelį būtų lengva vesti
+    this.incisionBand = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.01, 0.48), new THREE.MeshBasicMaterial({ visible: false }));
+    this.incisionBand.position.set(0, 1.075, -0.22);
+    this.addTarget(this.incisionBand, 'skin');
+    this.cutLine = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.003, 1), new THREE.MeshStandardMaterial({ color: 0x8a0a0a, roughness: 0.2 }));
+    this.cutLine.position.set(0, 1.08, -0.22);
+    this.cutLine.visible = false;
+    s.add(this.cutLine);
 
     // Atverta žaizda: kraštai ir ertmė
     this.woundEdges = new THREE.Group();
@@ -538,6 +550,30 @@ export class OperatingScene {
     else this.heldGoal.copy(this.ray.ray.at(1.0, new THREE.Vector3()));
   }
 
+  /** Pjūvio linijos galai (z), linija eina nuo krūtinkaulio ataugos link gaktos. */
+  static readonly LINE_Z0 = -0.45;
+  static readonly LINE_Z1 = 0.01;
+
+  /** Kur pjūvio juostoje yra žymeklis (z), arba null. */
+  incisionZ(ndc: THREE.Vector2): number | null {
+    this.ray.setFromCamera(ndc, this.camera);
+    const hit = this.ray.intersectObject(this.incisionBand, false)[0];
+    if (!hit || !this.incisionBand.visible) return null;
+    return Math.max(OperatingScene.LINE_Z0, Math.min(OperatingScene.LINE_Z1, hit.point.z));
+  }
+
+  /** Rodo vedamo pjūvio dalį tarp z0 ir z1. */
+  showCut(z0: number | null, z1 = 0): void {
+    if (z0 === null) {
+      this.cutLine.visible = false;
+      return;
+    }
+    const a = Math.min(z0, z1), b = Math.max(z0, z1);
+    this.cutLine.visible = true;
+    this.cutLine.scale.z = Math.max(0.002, b - a);
+    this.cutLine.position.z = (a + b) / 2;
+  }
+
   /** Taikinio centro vieta ekrane (testams): NDC koordinatės. */
   ndcOf(id: TargetId): { x: number; y: number } | null {
     const objs = (this.byId.get(id) ?? []).filter((o) => isVisible(o));
@@ -590,6 +626,13 @@ export class OperatingScene {
     (this.skinClosed.material as THREE.MeshStandardMaterial).color.setHex(closedDef ? 0x8a5a4a : 0x4a2a6a);
     this.camGoal = s && s.phase !== 'prep' ? CAM_CLOSE : CAM_WIDE;
     this.woundEdges.visible = incised && !closedDef && !f?.tempClosed;
+    this.incisionBand.visible = !incised;
+    if (!incised) {
+      this.woundOpen = 0;
+    } else {
+      this.cutLine.visible = false;
+    }
+    this.incisionExtent = s ? Math.max(0.3, s.incisionExtent || 1) : 1;
     this.torsoMat.clippingPlanes = incised && !closedDef && !f?.tempClosed ? this.windowPlanes : [];
     this.peritoneum.visible = incised && !open;
     this.cavity.visible = open && !closedDef && !f?.tempClosed;
@@ -617,6 +660,23 @@ export class OperatingScene {
     this.camera.position.lerp(this.camGoal.pos, kc);
     this.camLook.lerp(this.camGoal.look, kc);
     this.camera.lookAt(this.camLook);
+    // Žaizdos kraštai atsiveria palaipsniui; mažas pjūvis – siauresnis langas
+    if (this.woundEdges.visible) {
+      this.woundOpen = Math.min(1, this.woundOpen + dt * 0.8);
+      const e = 1 - Math.pow(1 - this.woundOpen, 3);
+      const half = (0.02 + 0.13 * e) * (0.55 + 0.45 * this.incisionExtent);
+      const len = 0.5 * this.incisionExtent;
+      const zc = OperatingScene.LINE_Z0 + len / 2;
+      this.woundEdges.children.forEach((c, i) => {
+        c.position.set(i === 0 ? -half : half, 1.07, zc);
+        c.scale.z = this.incisionExtent;
+      });
+      const wp = this.windowPlanes;
+      wp[0]!.constant = -half + 0.01;
+      wp[1]!.constant = -half + 0.01;
+      wp[2]!.constant = OperatingScene.LINE_Z0 + 0.0;
+      wp[3]!.constant = -(OperatingScene.LINE_Z0 + len);
+    }
     if (this.held) {
       this.heldPos.lerp(this.heldGoal, 1 - Math.exp(-dt * 18));
       this.dip = Math.max(0, this.dip - dt * 4);

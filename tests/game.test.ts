@@ -132,3 +132,20 @@ describe('Partija „Peilis kepenyse“', () => {
     expect(g.phase).toBe('ended');
   });
 });
+
+describe('Pjūvis paruošta linija', () => {
+  it('per mažas pjūvis (< 80 % linijos) – technikos bauda −3 su paaiškinimu', () => {
+    const g = new Game(C, 5);
+    g.apply({ t: 'begin' });
+    g.apply({ t: 'use', tool: 'scalpel', target: 'skin', extent: 0.4 });
+    expect(g.f.incision).toBe(true);
+    const d = g.score().deductions.find((x) => x.reason.includes('Per mažas pjūvis'));
+    expect(d?.points).toBe(3);
+  });
+  it('visas pjūvis – be baudos', () => {
+    const g = new Game(C, 5);
+    g.apply({ t: 'begin' });
+    g.apply({ t: 'use', tool: 'scalpel', target: 'skin', extent: 1 });
+    expect(g.score().deductions.some((x) => x.reason.includes('Per mažas pjūvis'))).toBe(false);
+  });
+});
