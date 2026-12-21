@@ -6,6 +6,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { tissue, TISSUE } from './textures';
 import { buildRoom } from './room';
 import { buildInstrument } from './instruments';
+import { mergeStatic } from './merge';
 import { SoftDeformer } from './deform';
 import { addWoundCut, setWound, WoundEdges, type WoundShape } from './wound';
 import type { ToolId } from '../game/data';
@@ -115,7 +116,7 @@ export class OperatingScene {
 
     // Operacinė: grindys, sienos, įranga
     const steel = new THREE.MeshStandardMaterial({ color: 0xc8d0d4, metalness: 1, roughness: 0.18 });
-    s.add(buildRoom(steel));
+    s.add(mergeStatic(buildRoom(steel)));
     const tableTop = (this.tableTop = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 2.1), new THREE.MeshStandardMaterial({ color: 0x23323a, roughness: 0.7 })));
     tableTop.position.set(0, 0.84, -0.2);
     tableTop.receiveShadow = true;
@@ -396,6 +397,9 @@ export class OperatingScene {
       top.position.set(0, y - 0.03, OperatingScene.LINE_Z0 + 0.01);
       this.retractor.add(top);
     }
+    const merged = mergeStatic(this.retractor);
+    this.retractor.clear();
+    this.retractor.add(...merged.children);
     s.add(this.retractor);
 
     this.pringleClamp = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.008, 0.012), steel);
