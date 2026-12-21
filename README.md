@@ -45,7 +45,7 @@ Komandos veiksmai (kraujo perpylimas, sprendimas, skaičiavimas, drenas, laikina
 
 | Komanda | Ką tikrina |
 | --- | --- |
-| `npm test` | 39 logikos testai: ATLS klasės, partijos eiga, taškai, eilės tvarka, trukmės, instrumentai |
+| `npm test` | 40 logikos testų: ATLS klasės, partijos eiga, taškai, eilės tvarka, trukmės, instrumentai |
 | `npx tsx scripts/e2e.ts` | Visa partija naršyklėje, ekrano nuotraukos `shots/` |
 | `npx tsx scripts/e2e-mouse.ts http://localhost:8080/ shots 7` | Visa partija **tik pele ir klaviatūra** (sėkla 7 – kepenų variantas, 1 – tulžies pūslės, 2 – dvylikapirštės) |
 | `npx tsx scripts/pick-test.ts` | Kiekviena struktūra pasiekiama pele |

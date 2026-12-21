@@ -62,6 +62,7 @@ ui.innerHTML = `
     <h3>Žurnalas</h3><ul id="log"></ul>
   </div>
   <div id="opp" class="panel hidden"></div>
+  <div id="coach" class="hidden"><div class="coach-card"><div id="coachText"></div><div class="buttons"><button id="coachNext" class="primary">Toliau</button> <button id="coachSkip">Praleisti</button></div></div></div>
   <div id="busy" class="hidden"><div class="lbl"></div><div class="bar"><i></i></div></div>
   <div id="toast"></div>
   <div id="tip"></div>
@@ -187,7 +188,32 @@ function begin(c: GameClient) {
   for (const id of ['monitor', 'tools', 'side']) $(id).classList.remove('hidden');
   $('opp').classList.toggle('hidden', mode !== 'duel');
   renderTools();
+  if (!localStorage.getItem('coachDone') && !new URLSearchParams(location.search).get('speed')) setTimeout(() => showCoach(0), 600);
 }
+
+// Trumpas mokymas pirmą kartą (galima praleisti; vėliau – mygtukas „?“)
+const COACH = [
+  { el: 'side', text: '<b>1. Pasiruošimas (60 s).</b> Dešinėje: įtvirtinkite peilį, saugos patikra, kraujas, antibiotikas, šildymas, platus laukas ir instrumentų stalas. Tada „Pradėti operaciją“.' },
+  { el: 'tools', text: '<b>2. Instrumentai.</b> Pasirinkite kairėje arba klavišu (Q, 1–9, 0, E, R). Apačioje matote, kam instrumentas skirtas ir kas bus, jei naudosite netinkamai.' },
+  { el: null, text: '<b>3. Darbas.</b> Užveskite pelę ant paciento – matysite struktūros pavadinimą. Spauskite, kad naudotumėte instrumentą. Skalpeliu <b>laikykite ir veskite</b> pjūvio linija. Veiksmai trunka – stebėkite eigos juostą, pacientas tuo metu kraujuoja.' },
+  { el: 'monitor', text: '<b>4. Pacientas.</b> Viršuje – rodikliai ir kraujavimas. Tarpas – paduoti instrumentą asistentui (siurbtukas, rankos). H – patarimas (−2 taškai). Sėkmės!' },
+];
+let coachStep = -1;
+function showCoach(i: number) {
+  coachStep = i;
+  document.querySelectorAll('.coach-hl').forEach((e) => e.classList.remove('coach-hl'));
+  if (i < 0 || i >= COACH.length) {
+    $('coach').classList.add('hidden');
+    localStorage.setItem('coachDone', '1');
+    return;
+  }
+  const c = COACH[i]!;
+  $('coachText').innerHTML = c.text;
+  if (c.el) $(c.el).classList.add('coach-hl');
+  $('coach').classList.remove('hidden');
+}
+$('coachNext').addEventListener('click', () => showCoach(coachStep + 1));
+$('coachSkip').addEventListener('click', () => showCoach(-1));
 
 function startSolo() {
   mode = 'solo';

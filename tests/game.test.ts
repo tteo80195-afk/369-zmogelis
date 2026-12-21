@@ -158,7 +158,7 @@ describe('Eilės tvarka: tik būtinos sąlygos', () => {
     const g = new Game(C, seedFor('liver'));
     play(g, correctPlay(null, 'definitive').filter((a) => !(a.t === 'prep' && a.id === 'fixKnife')));
     const s = g.score();
-    expect(g.stepInOrder.every((x, i) => i === 0 || x)).toBe(true);
+    expect(g.stepAt.every((_, i) => g.orderOk(i))).toBe(true);
     expect(s.total).toBeGreaterThan(96);
     expect(s.total).toBeLessThan(98);
   });
@@ -169,7 +169,7 @@ describe('Eilės tvarka: tik būtinos sąlygos', () => {
     const knife = acts[k]!;
     const reordered = [...acts.slice(0, k - 3), knife, ...acts.slice(k - 3, k), ...acts.slice(k + 1)];
     play(g, reordered);
-    const bad = g.stepInOrder.map((x, i) => (x ? 0 : i + 1)).filter(Boolean);
+    const bad = g.stepAt.map((_, i) => (g.orderOk(i) ? 0 : i + 1)).filter(Boolean);
     expect(bad).toEqual([10]);
   });
 });
@@ -218,5 +218,15 @@ describe('Instrumentų stalas', () => {
     const g = new Game(C, 5);
     g.apply({ t: 'begin' });
     expect(g.apply({ t: 'table', tool: 'set', on: true }).ok).toBe(false);
+  });
+});
+
+describe('Praleistas žingsnis negadina kitų', () => {
+  it('praleidus lauko paruošimą (3) pjūvis (4) lieka eilės tvarka; atlikus jį vėliau – ne', () => {
+    const g = new Game(C, seedFor('liver'));
+    play(g, correctPlay(null, 'definitive').filter((a) => !(a.t === 'prep' && a.id === 'prepWide')));
+    expect(g.stepAt[2]).toBeNull();
+    expect(g.orderOk(3)).toBe(true);
+    expect(g.score().total).toBeGreaterThan(93);
   });
 });

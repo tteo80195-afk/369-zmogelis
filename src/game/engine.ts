@@ -134,6 +134,9 @@ export interface Snapshot {
   /** Paskutinio siurbimo laikas (s). */
   suctionAt: number;
   busy: { label: string; left: number; total: number; tool: ToolId } | null;
+  /** Kada atliktas kiekvienas žingsnis (s nuo pradžios) ir ar tinkama tvarka. */
+  stepTimes: (number | null)[];
+  stepOrder: boolean[];
   /** Ar kraujavimas arterinis (pulsuojantis): ištrauktas peilis, neužspaustas Pringle ir nesusiūta. */
   arterial: boolean;
 }
@@ -758,13 +761,31 @@ export class Game {
       if (!this.stepCondition(i + 1)) continue;
       this.stepAt[i] = this.time;
       const n = i + 1;
-      const inOrder =
-        (PREREQ[n] ?? []).every((k) => this.stepAt[k - 1] !== null) &&
-        (BEFORE[n] ?? []).every((k) => this.stepAt[k - 1] === null || this.stepAt[k - 1] === this.time);
+      // Žurnale žymima tik tai, kas jau aišku: žingsnis atliktas po to, prieš kurį turėjo būti
+      const inOrder = (BEFORE[n] ?? []).every((k) => this.stepAt[k - 1] === null || this.stepAt[k - 1] === this.time);
       this.stepInOrder[i] = inOrder;
       const s = this.c.steps[i]!;
       this.log('step', `${s.n}. ${s.lt}${inOrder ? '' : ' (ne eilės tvarka)'}`);
     }
+  }
+
+  /**
+   * Galutinė eilės tvarka: būtina sąlyga pažeista tik tada, kai ji atlikta VĖLIAU; visai praleista sąlyga
+   * kitų žingsnių negadina (praleistas žingsnis praranda tik savo taškus).
+   */
+  orderOk(i: number): boolean {
+    const t = this.stepAt[i];
+    if (t === null || t === undefined) return true;
+    const n = i + 1;
+    const pre = (PREREQ[n] ?? []).every((k) => {
+      const tk = this.stepAt[k - 1];
+      return tk === null || tk === undefined || tk <= t;
+    });
+    const before = (BEFORE[n] ?? []).every((k) => {
+      const tk = this.stepAt[k - 1];
+      return tk === null || tk === undefined || tk >= t;
+    });
+    return pre && before;
   }
 
   /** Žingsnis, kurį žaidėjas turėtų daryti dabar (pirmas neatliktas). */
@@ -827,7 +848,7 @@ export class Game {
     this.c.steps.forEach((s, i) => {
       if (this.stepAt[i] === null) {
         ded.push({ category: 'steps', points: STEP_W, reason: `Neatliktas ${s.n} žingsnis: ${s.lt}. ${s.error}`, source: s.source });
-      } else if (!this.stepInOrder[i]) {
+      } else if (!this.orderOk(i)) {
         steps += STEP_W / 2;
         ded.push({ category: 'steps', points: STEP_W / 2, reason: `${s.n} žingsnis atliktas ne eilės tvarka: ${s.lt}`, source: s.source });
       } else steps += STEP_W;
@@ -963,6 +984,8 @@ export class Game {
       damageIndicated: this.damageIndicated(),
       incisionExtent: this.incisionExtent,
       suctionAt: this.lastSuction,
+      stepTimes: [...this.stepAt],
+      stepOrder: this.stepAt.map((_, i) => this.orderOk(i)),
       busy: this.busy ? { label: this.busy.label, left: Math.max(0, this.busy.until - this.time), total: this.busy.total, tool: this.busy.tool } : null,
       arterial: this.f.knifeOut && !this.f.pringle && !this.f.sutured,
     };

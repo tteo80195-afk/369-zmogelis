@@ -83,3 +83,10 @@ canvas.ecg { border-radius: 6px; border: 1px solid #1a3a2a; flex: none; }
 .toolrow .tool { flex: 1; }
 .tool.off { opacity: .45; }
 input.tbl { width: 16px; height: 16px; accent-color: #2a9c80; }
+
+#coach { position: fixed; left: 50%; bottom: 160px; transform: translateX(-50%); z-index: 45; }
+.coach-card { background: #10232b; border: 1px solid #5fc0e8; border-radius: 10px; padding: 12px 14px; max-width: 520px; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+.coach-hl { outline: 2px solid #ffd040; outline-offset: 2px; }
+
+.st { display: inline-block; min-width: 64px; font: 11px ui-monospace, monospace; border-radius: 4px; padding: 0 4px; margin-right: 4px; }
+.st.ok { background: #143a24; color: #7dffa6; } .st.late { background: #3a3010; color: #ffd27a; } .st.miss { background: #3a1616; color: #ff8a8a; }

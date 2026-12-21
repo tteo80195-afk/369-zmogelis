@@ -35,7 +35,13 @@ export function renderDebrief(s: Snapshot, opponent?: { score: number | null; lo
     .map((e) => `<li><span class="t">${fmtTime(e.t)}</span> ${esc(e.text)}</li>`)
     .join('');
   const steps = C.steps
-    .map((st) => `<li><b>${st.n}.</b> ${esc(st.lt)} <span class="dim">(${esc(st.tools)})</span>${sourceLink(st.source)}${st.needs_review ? ' <span class="review">reikia chirurgo patikros</span>' : ''}</li>`)
+    .map((st, i) => {
+      const at = s.stepTimes?.[i];
+      const mine = at === null || at === undefined
+        ? '<span class="st miss">praleista</span>'
+        : `<span class="st ${s.stepOrder?.[i] ? 'ok' : 'late'}">${fmtTime(at)}${s.stepOrder?.[i] ? '' : ' · ne eilės tvarka'}</span>`;
+      return `<li>${mine} <b>${st.n}.</b> ${esc(st.lt)} <span class="dim">(${esc(st.tools)})</span>${sourceLink(st.source)}${st.needs_review ? ' <span class="review">reikia chirurgo patikros</span>' : ''}</li>`;
+    })
     .join('');
   let duel = '';
   if (opponent) {
@@ -71,7 +77,7 @@ export function renderDebrief(s: Snapshot, opponent?: { score: number | null; lo
         <ul class="ded">${ded || '<li>Nieko neatimta</li>'}</ul>
       </div>
     </div>
-    <h3>Teisinga eiga</h3>
+    <h3>Teisinga eiga ir jūsų laikas</h3>
     <ol class="steps">${steps}</ol>
     <p class="dim">Taškų svoriai yra žaidimo sprendimas, ne medicininis standartas. Technikos dalis remiasi OSATS skale. Eigą dar turi patvirtinti praktikuojantis chirurgas.</p>
     <div class="buttons"><button id="again" class="primary">Revanšas</button> <button id="menu">Į pradžią</button></div>
