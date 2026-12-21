@@ -256,7 +256,7 @@ export class Game {
   bleedControlledAt: number | null = null;
   lastSuction = -999;
   /** Bandomasis vykdymas (dryRun): jokių nuolatinių pasekmių. */
-  private dry = false;
+  protected dry = false;
   /** Narkozės sukeltas AKS sumažėjimas be kraujo perpylimo (mmHg). */
   anesthesiaDrop = 0;
   /** Kiek sekundžių AKS žemiau šoko ribos. */
@@ -264,8 +264,8 @@ export class Game {
   outcome: Outcome | null = null;
   /** Vykstantis veiksmas: įsigalios pasibaigus laikui. */
   busy: { label: string; until: number; total: number; tool: ToolId; target: TargetId; extent: number; fetch?: boolean } | null = null;
-  private finalScore: ScoreResult | null = null;
-  private acc = 0;
+  protected finalScore: ScoreResult | null = null;
+  protected acc = 0;
 
   constructor(c: CaseData, seed: number) {
     this.c = c;
@@ -299,7 +299,7 @@ export class Game {
     }
   }
 
-  private stepOnce(): void {
+  protected stepOnce(): void {
     this.time += PHYSIO_DT;
     if (this.phase === 'prep' && this.time >= this.c.prepSeconds) this.beginOp();
     if (this.phase === 'op') this.opTime = this.time - this.opStart;
@@ -350,7 +350,7 @@ export class Game {
     }
   }
 
-  private beginOp(): void {
+  protected beginOp(): void {
     if (this.phase !== 'prep') return;
     this.phase = 'op';
     this.opStart = this.time;
@@ -412,7 +412,7 @@ export class Game {
     return r;
   }
 
-  private prep(id: PrepId): ActionResult {
+  protected prep(id: PrepId): ActionResult {
     const f = this.f;
     switch (id) {
       case 'fixKnife':
@@ -448,7 +448,7 @@ export class Game {
   }
 
   /** Patikrina veiksmą; jei jis trunka, rezultatas įsigalios pabaigoje. */
-  private startUse(tool: ToolId, target: TargetId, extent = 1): ActionResult {
+  protected startUse(tool: ToolId, target: TargetId, extent = 1): ActionResult {
     if (this.busy) {
       return this.no(`Dar vyksta: ${this.busy.label} (liko ${Math.ceil(this.busy.until - this.time)} s).`);
     }
@@ -471,7 +471,7 @@ export class Game {
   }
 
   /** Atlieka veiksmą su būsenos kopija ir grąžina, ar jis būtų sėkmingas (būsena nekeičiama). */
-  private dryRun(tool: ToolId, target: TargetId, extent: number): ActionResult {
+  protected dryRun(tool: ToolId, target: TargetId, extent: number): ActionResult {
     const saved = {
       f: structuredClone(this.f),
       events: this.events.length,
@@ -509,7 +509,7 @@ export class Game {
     return r;
   }
 
-  private use(tool: ToolId, target: TargetId, extent = 1): ActionResult {
+  protected use(tool: ToolId, target: TargetId, extent = 1): ActionResult {
     const f = this.f;
     const T = TARGET_BY_ID[target];
     const tool_ = TOOL_BY_ID[tool];
@@ -695,7 +695,7 @@ export class Game {
     return this.waste('Nieko nepakito.');
   }
 
-  private tableAct(tool: ToolId | 'set', on: boolean): ActionResult {
+  protected tableAct(tool: ToolId | 'set', on: boolean): ActionResult {
     if (this.phase !== 'prep') return this.no('Stalas ruošiamas pasiruošimo metu; operacijos metu instrumentą atneša slaugytoja.');
     const t = this.f.table;
     if (tool === 'set') {
@@ -707,7 +707,7 @@ export class Game {
     return { ok: true, msg: `${TOOL_BY_ID[tool].lt}: ${on ? 'ant stalo' : 'nuimta'}` };
   }
 
-  private assist(tool: ToolId | null): ActionResult {
+  protected assist(tool: ToolId | null): ActionResult {
     if (this.phase !== 'op') return this.no('Asistentas padeda tik operacijos metu.');
     if (tool === null) {
       if (this.f.assistant === 'hands') this.f.handCompression = false;
@@ -725,7 +725,7 @@ export class Game {
     return this.yes(tool === 'suction' ? 'Asistentas nuolat siurbia kraują.' : tool === 'hands' ? 'Asistentas spaudžia kepenis.' : 'Asistentas laiko skėtiklį.');
   }
 
-  private pause(): ActionResult {
+  protected pause(): ActionResult {
     if (this.phase !== 'op') return this.no('Operacija dar neprasidėjo.');
     if (this.f.paused) return this.no('Kraujas jau perpilamas.');
     if (!this.f.bloodOrdered) return this.no('Kraujas neužsakytas: pirmiausia užsakykite kraują.');
@@ -733,7 +733,7 @@ export class Game {
     return this.yes('Pauzė: anesteziologas perpila kraują per šildytuvą.');
   }
 
-  private decide(choice: 'definitive' | 'damage'): ActionResult {
+  protected decide(choice: 'definitive' | 'damage'): ActionResult {
     if (this.busy) return this.no(`Palaukite, kol baigsis: ${this.busy.label}.`);
     if (!this.f.peritoneumOpen) return this.no('Dar per anksti spręsti.');
     if (this.f.decision) return this.no('Sprendimas jau priimtas.');
@@ -745,7 +745,7 @@ export class Game {
     return this.yes(choice === 'damage' ? 'Pasirinkta žalos kontrolė.' : 'Pasirinktas galutinis sutvarkymas.');
   }
 
-  private count(): ActionResult {
+  protected count(): ActionResult {
     if (this.busy) return this.no(`Palaukite, kol baigsis: ${this.busy.label}.`);
     if (!this.f.peritoneumOpen) return this.no('Pilvas dar neatvertas.');
     this.f.counted = true;
@@ -756,7 +756,7 @@ export class Game {
     );
   }
 
-  private drain(): ActionResult {
+  protected drain(): ActionResult {
     if (this.busy) return this.no(`Palaukite, kol baigsis: ${this.busy.label}.`);
     if (!this.f.peritoneumOpen) return this.no('Pilvas dar neatvertas.');
     if (this.f.decision !== 'definitive') return this.no('Drenas statomas galutinio sutvarkymo metu.');
@@ -765,7 +765,7 @@ export class Game {
     return this.yes('Įstatytas drenas prie kepenų.');
   }
 
-  private tempClose(): ActionResult {
+  protected tempClose(): ActionResult {
     if (this.busy) return this.no(`Palaukite, kol baigsis: ${this.busy.label}.`);
     if (!this.f.peritoneumOpen) return this.no('Pilvas dar neatvertas.');
     if (this.f.decision !== 'damage') return this.no('Laikinas uždarymas skirtas žalos kontrolei.');
@@ -776,7 +776,7 @@ export class Game {
     return this.yes('Pilvas laikinai uždarytas neigiamo slėgio tvarsčiu.');
   }
 
-  private hint(): ActionResult {
+  protected hint(): ActionResult {
     const idx = this.stepAt.findIndex((x) => x === null);
     if (idx < 0) return this.no('Visi žingsniai atlikti.');
     const lvl = this.hintLevels[idx]!;
@@ -799,7 +799,7 @@ export class Game {
 
   // ---------- Žingsniai ----------
 
-  private stepCondition(n: number): boolean {
+  protected stepCondition(n: number): boolean {
     const f = this.f;
     switch (n) {
       case 1: return f.knifeFixed;
@@ -821,7 +821,7 @@ export class Game {
     }
   }
 
-  private updateSteps(): void {
+  protected updateSteps(): void {
     for (let i = 0; i < this.c.steps.length; i++) {
       if (this.stepAt[i] !== null) continue;
       if (!this.stepCondition(i + 1)) continue;
@@ -860,7 +860,7 @@ export class Game {
     return i < 0 ? this.c.steps.length + 1 : i + 1;
   }
 
-  private tryCloseEnd(): void {
+  protected tryCloseEnd(): void {
     const f = this.f;
     const closed = f.tempClosed || (f.fasciaClosed && f.skinClosed);
     if (!closed) return;
@@ -890,7 +890,7 @@ export class Game {
     else this.finish({ survived: true, closed: true, reason: 'Pacientas gyvas, pilvas uždarytas.' });
   }
 
-  private finish(o: Outcome): void {
+  protected finish(o: Outcome): void {
     if (this.phase === 'ended') return;
     this.updateSteps();
     this.phase = 'ended';
@@ -905,7 +905,7 @@ export class Game {
     return this.finalScore ?? this.computeScore();
   }
 
-  private computeScore(): ScoreResult {
+  protected computeScore(): ScoreResult {
     const v = this.physio.v;
     const f = this.f;
     const ded: Deduction[] = [];
@@ -1001,33 +1001,33 @@ export class Game {
 
   // ---------- Pagalbinės ----------
 
-  private log(kind: GameEvent['kind'], text: string, points?: number): void {
+  protected log(kind: GameEvent['kind'], text: string, points?: number): void {
     const e: GameEvent = { t: Math.round(this.time * 10) / 10, kind, text };
     if (points !== undefined) e.points = points;
     this.events.push(e);
   }
 
-  private deduct(category: Category, points: number, reason: string, source?: string): void {
+  protected deduct(category: Category, points: number, reason: string, source?: string): void {
     const d: Deduction = { category, points, reason };
     if (source) d.source = source;
     this.deductions.push(d);
   }
 
-  private yes(msg: string): ActionResult {
+  protected yes(msg: string): ActionResult {
     this.log('info', msg);
     return { ok: true, msg };
   }
 
-  private no(msg: string): ActionResult {
+  protected no(msg: string): ActionResult {
     return { ok: false, msg };
   }
 
-  private err(msg: string, points: number): ActionResult {
+  protected err(msg: string, points: number): ActionResult {
     this.log('error', msg, points);
     return { ok: false, msg };
   }
 
-  private waste(msg: string): ActionResult {
+  protected waste(msg: string): ActionResult {
     this.wasted++;
     return { ok: false, msg };
   }
