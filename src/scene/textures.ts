@@ -136,7 +136,7 @@ export function tissue(o: TissueOpts): THREE.MeshPhysicalMaterial {
 }
 
 export const TISSUE = {
-  liver: { color: 0x5c1410, dark: 0x2a0606, roughness: 0.32, bump: 2.5, veins: 0.15, seed: 11, repeat: 3, thickness: 0.02 },
+  liver: { color: 0x7a1c16, dark: 0x3a0806, roughness: 0.22, bump: 2.5, veins: 0.15, seed: 11, repeat: 3, thickness: 0.02 },
   gallbladder: { color: 0x2f5a2c, dark: 0x16301a, roughness: 0.25, bump: 1.2, seed: 13 },
   stomach: { color: 0xc07a6e, dark: 0x8a4a42, roughness: 0.35, bump: 3, veins: 0.4, seed: 17, repeat: 3 },
   bowel: { color: 0xd49080, dark: 0x9a5a4e, roughness: 0.3, bump: 3, veins: 0.5, seed: 19, repeat: 4 },
@@ -149,7 +149,7 @@ export const TISSUE = {
   vein: { color: 0x4a2a5a, dark: 0x2a1236, roughness: 0.3, bump: 1, seed: 47 },
   ligament: { color: 0xe6c2a8, dark: 0xb08a70, roughness: 0.4, bump: 2, seed: 53 },
   fat: { color: 0xe8c46a, dark: 0xb08a30, roughness: 0.5, bump: 4, seed: 59, repeat: 5 },
-  cavity: { color: 0x5a1814, dark: 0x2a0806, roughness: 0.55, bump: 3, seed: 61, repeat: 4 },
+  cavity: { color: 0xa86a5e, dark: 0x6a3a32, roughness: 0.55, bump: 3, seed: 61, repeat: 4 },
   skin: { color: 0xc98f74, dark: 0xa06a52, roughness: 0.6, bump: 0.6, seed: 67, repeat: 8, clearcoat: 0.1, sheen: 0.5 },
   peritoneum: { color: 0xe8c3b6, dark: 0xc09a8a, roughness: 0.25, bump: 1, seed: 71 },
 } satisfies Record<string, TissueOpts>;

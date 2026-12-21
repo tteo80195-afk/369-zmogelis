@@ -132,6 +132,7 @@ export class OperatingScene {
     skinMat.side = THREE.DoubleSide;
     skinMat.clippingPlanes = [];
     skinMat.clipIntersection = true;
+    skinMat.clipShadows = true;
     this.torsoMat = skinMat;
     const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.75, 8, 24), skinMat);
     torso.rotation.x = Math.PI / 2;
@@ -159,9 +160,19 @@ export class OperatingScene {
 
     // Atverta žaizda: kraštai ir ertmė
     this.woundEdges = new THREE.Group();
-    const edgeMat = new THREE.MeshStandardMaterial({ color: 0xc46a5a, roughness: 0.5 });
+    // Žaizdos kraštas sluoksniais: oda, geltonas poodis, balta fascija (baltoji linija)
+    const fatMat = tissue(TISSUE.fat);
+    const fasciaMat = new THREE.MeshStandardMaterial({ color: 0xf2eee2, roughness: 0.35 });
+    const dermis = new THREE.MeshStandardMaterial({ color: 0xb0584a, roughness: 0.5 });
     for (const sx of [-1, 1]) {
-      const e = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 0.52), edgeMat);
+      const e = new THREE.Group();
+      const sk = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.006, 0.5), dermis);
+      sk.position.set(-sx * 0.005, 0.012, 0);
+      const fat = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.016, 0.5), fatMat);
+      fat.position.set(-sx * 0.002, 0.001, 0);
+      const fas = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.004, 0.5), fasciaMat);
+      fas.position.set(0, -0.009, 0);
+      e.add(sk, fat, fas);
       e.position.set(sx * 0.15, 1.07, -0.22);
       this.woundEdges.add(e);
     }
@@ -205,11 +216,11 @@ export class OperatingScene {
     // Kepenys (paciento dešinė = ekrano kairė)
     const liver = new THREE.Mesh(new THREE.SphereGeometry(0.1, 32, 20), tissue(TISSUE.liver));
     liver.scale.set(1.25, 0.42, 0.9);
-    liver.position.set(-0.06, 1.02, -0.36);
+    liver.position.set(-0.06, 1.02, -0.32);
     this.cavityTarget(liver, 'liver');
 
     this.falciformMesh = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.03, 0.1), tissue(TISSUE.ligament));
-    this.falciformMesh.position.set(0.02, 1.05, -0.38);
+    this.falciformMesh.position.set(0.01, 1.05, -0.34);
     this.cavityTarget(this.falciformMesh, 'falciform');
 
     const gall = new THREE.Mesh(new THREE.SphereGeometry(0.025, 16, 12), tissue(TISSUE.gallbladder));
@@ -270,7 +281,7 @@ export class OperatingScene {
     this.liverPacks = new THREE.Group();
     for (let i = 0; i < 3; i++) {
       const p = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.012, 0.05), packMat);
-      p.position.set(-0.1 + i * 0.04, 1.06, -0.38);
+      p.position.set(-0.1 + i * 0.04, 1.06, -0.35);
       p.rotation.y = i * 0.3;
       this.liverPacks.add(p);
     }
@@ -282,7 +293,7 @@ export class OperatingScene {
     this.bloodPool.position.set(0, 0.94, -0.22);
     this.cavity.add(this.bloodPool);
     this.bleedSpot = new THREE.Mesh(new THREE.SphereGeometry(0.007, 12, 8), new THREE.MeshStandardMaterial({ color: 0xa00000, emissive: 0x400000, roughness: 0.1 }));
-    this.bleedSpot.position.set(-0.1, 1.05, -0.38);
+    this.bleedSpot.position.set(-0.09, 1.045, -0.36);
     this.cavity.add(this.bleedSpot);
 
     // Kraujo lašai
@@ -307,12 +318,12 @@ export class OperatingScene {
     const blade = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.12, 0.003), steel);
     blade.position.y = -0.06;
     this.knife.add(handle, guard, blade);
-    this.knife.position.set(-0.13, 1.07, -0.38);
+    this.knife.position.set(-0.12, 1.07, -0.36);
     this.knife.rotation.z = 0.55;
     this.addTarget(this.knife, 'knife');
     this.knifeFix = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.01, 8, 20), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }));
     this.knifeFix.rotation.x = Math.PI / 2;
-    this.knifeFix.position.set(-0.13, 1.075, -0.38);
+    this.knifeFix.position.set(-0.12, 1.075, -0.36);
     s.add(this.knifeFix);
 
     // Skėtiklis
@@ -336,24 +347,24 @@ export class OperatingScene {
     this.cavity.add(this.pringleClamp);
 
     this.hands = new THREE.Group();
-    const gloveMat = new THREE.MeshStandardMaterial({ color: 0xe8d9b5, roughness: 0.5 });
     for (const sx of [-1, 1]) {
-      const h = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.09, 4, 12), gloveMat);
-      h.rotation.x = Math.PI / 2;
-      h.position.set(-0.06 + sx * 0.07, 1.08, -0.36);
+      const h = buildInstrument('hands');
+      h.scale.setScalar(1.6);
+      h.rotation.set(-1.25, 0, sx * 1.2);
+      h.position.set(-0.05 + sx * 0.085, 1.07, -0.36);
       this.hands.add(h);
     }
     s.add(this.hands);
 
     this.balloon = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 8), new THREE.MeshStandardMaterial({ color: 0xeedd66, roughness: 0.3 }));
-    this.balloon.position.set(-0.1, 1.05, -0.38);
+    this.balloon.position.set(-0.09, 1.045, -0.36);
     this.cavity.add(this.balloon);
 
     this.sutures = new THREE.Group();
     const sutMat = new THREE.MeshStandardMaterial({ color: 0x3050c0 });
     for (let i = 0; i < 4; i++) {
       const st = new THREE.Mesh(new THREE.TorusGeometry(0.008, 0.0015, 6, 12), sutMat);
-      st.position.set(-0.115 + i * 0.012, 1.052, -0.38);
+      st.position.set(-0.105 + i * 0.012, 1.048, -0.36);
       st.rotation.y = Math.PI / 2;
       this.sutures.add(st);
     }
@@ -447,7 +458,7 @@ export class OperatingScene {
       if (name.includes('__lod1')) continue;
       const info = MAP[name] ?? MAP[m.parent?.name ?? ''];
       if (!info) continue;
-      const mat = tissue(TISSUE[info.mat]);
+      const mat = tissue(TISSUE[info.mat]).clone();
       const prep = (geo: THREE.BufferGeometry) => {
         geo.computeVertexNormals();
         addTriplanarUv(geo, 9);
@@ -472,7 +483,7 @@ export class OperatingScene {
         lg.translate(-center.x, -center.y, -center.z);
         const lo = new THREE.Mesh(lg, mat);
         lo.castShadow = lo.receiveShadow = true;
-        lod.addLevel(lo, 1.0);
+        lod.addLevel(lo, 1.35);
       }
       this.cavityTarget(lod, info.id);
       replaced.add(info.id);
@@ -754,7 +765,7 @@ export class OperatingScene {
       const len = 0.5 * this.incisionExtent;
       const zc = OperatingScene.LINE_Z0 + len / 2;
       this.woundEdges.children.forEach((c, i) => {
-        c.position.set(i === 0 ? -half : half, 1.07, zc);
+        c.position.set(i === 0 ? -half - 0.012 : half + 0.012, 1.07, zc);
         c.scale.z = this.incisionExtent;
       });
       const wp = this.windowPlanes;

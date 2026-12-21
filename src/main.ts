@@ -30,7 +30,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = QUALITY[quality].shadows;
 renderer.localClippingEnabled = true;
-renderer.toneMappingExposure = 0.9;
+renderer.toneMappingExposure = 0.82;
 renderer.shadowMap.type = QUALITY[quality].shadowType;
 const dynRes = new DynamicResolution(renderer, QUALITY[quality].maxPixelRatio);
 dynRes.setMax(QUALITY[quality].maxPixelRatio);
@@ -446,6 +446,7 @@ window.addEventListener('resize', () => {
 
 // Testams ir matavimams
 (window as unknown as Record<string, unknown>).__perf = stats;
+(window as unknown as Record<string, unknown>).__world = world;
 (window as unknown as Record<string, unknown>).__quality = () => ({ quality, pixelRatio: dynRes.current(), info: { ...renderer.info.memory } });
 (window as unknown as Record<string, unknown>).__game = {
   act: (a: Action) => client?.send(a),

@@ -18,7 +18,7 @@ if (!dir) throw new Error('Nurodykite aplanką su OBJ failais');
 const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => `FJ${a + i}`);
 
 /** Grupė → OBJ failai ir trikampių tikslas. */
-const GROUPS: Record<string, { files: string[]; tris: number }> = {
+const GROUPS: Record<string, { files: string[]; tris: number; keep?: (x: number, y: number, z: number) => boolean }> = {
   liver: { files: ['FJ2816', 'FJ2818', 'FJ2819', 'FJ2820', 'FJ2821', 'FJ2822', 'FJ2823', 'FJ2824'], tris: 16000 },
   gallbladder: { files: ['FJ2817'], tris: 1500 },
   stomach: { files: ['FJ2564'], tris: 2500 },
@@ -26,7 +26,8 @@ const GROUPS: Record<string, { files: string[]; tris: number }> = {
   kidney: { files: ['FJ3147'], tris: 1500 },
   bowel: { files: range(2574, 2615).filter((f) => f !== 'FJ2599'), tris: 9000 },
   colon: { files: ['FJ2566', 'FJ2567', 'FJ2568', 'FJ2569', 'FJ2570', 'FJ2571', 'FJ2572', 'FJ2599'], tris: 9000 },
-  diaphragm: { files: ['FJ3131'], tris: 4000 },
+  // Tik kupolas virš kepenų: priekinis kraštas (prie šonkaulių lanko) atvirame pilve kepenų neuždengia
+  diaphragm: { files: ['FJ3131'], tris: 4000, keep: (_x, y, z) => z > 1150 || y > -150 },
   aorta: { files: ['FJ1932'], tris: 1200 },
   ivc: { files: ['FJ3441', 'FJ3659'], tris: 1500 },
   portal: { files: ['FJ1853', 'FJ3111', 'FJ3112', 'FJ3113'], tris: 2000 },
@@ -36,21 +37,29 @@ const GROUPS: Record<string, { files: string[]; tris: number }> = {
 
 /** mm (BodyParts3D: x – paciento kairė, −y – priekis, z – aukštyn) → m scenoje (gulintis, galva −z, priekis +y). */
 function tf(x: number, y: number, z: number): [number, number, number] {
-  return [x / 1000, 1.055 + (-205 - y) / 1000, -0.47 + (1185 - z) / 1000];
+  return [x / 1000, 1.055 + (-205 - y) / 1000, -0.47 + (1225 - z) / 1000];
 }
 
-function parseObj(text: string, pos: number[], idx: number[]): void {
+function parseObj(text: string, pos: number[], idx: number[], keep?: (x: number, y: number, z: number) => boolean): void {
   const base = pos.length / 3;
   const map: number[] = [];
+  const raw: number[] = [];
   let n = 0;
   for (const line of text.split('\n')) {
     if (line.startsWith('v ')) {
       const p = line.trim().split(/\s+/);
+      raw.push(+p[1]!, +p[2]!, +p[3]!);
       const [x, y, z] = tf(+p[1]!, +p[2]!, +p[3]!);
       pos.push(x, y, z);
       map.push(base + n++);
     } else if (line.startsWith('f ')) {
-      const p = line.trim().split(/\s+/).slice(1).map((s) => map[parseInt(s.split('/')[0]!, 10) - 1]!);
+      const loc = line.trim().split(/\s+/).slice(1).map((s) => parseInt(s.split('/')[0]!, 10) - 1);
+      if (keep) {
+        let cx = 0, cy = 0, cz = 0;
+        for (const l of loc) { cx += raw[l * 3]!; cy += raw[l * 3 + 1]!; cz += raw[l * 3 + 2]!; }
+        if (!keep(cx / loc.length, cy / loc.length, cz / loc.length)) continue;
+      }
+      const p = loc.map((l) => map[l]!);
       for (let i = 1; i + 1 < p.length; i++) idx.push(p[0]!, p[i]!, p[i + 1]!);
     }
   }
@@ -104,7 +113,7 @@ for (const [name, g] of Object.entries(GROUPS)) {
       console.warn(`Trūksta ${p}`);
       continue;
     }
-    parseObj(readFileSync(p, 'utf8'), pos, idx);
+    parseObj(readFileSync(p, 'utf8'), pos, idx, g.keep);
   }
   const w = weld(pos, idx);
   const target = Math.min(w.idx.length, g.tris * 3);
