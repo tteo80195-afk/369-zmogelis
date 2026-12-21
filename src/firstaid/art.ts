@@ -2,9 +2,11 @@
  * Situacijų iliustracijos SVG (be failų). Vaikams – piešti personažai, ryškios spalvos, jokio tikroviško kraujo.
  * Suaugusiems – tamsesnė, tikroviškesnė stilistika. state: 'ok' | 'worse' | 'better'.
  */
-export type ArtState = 'ok' | 'worse' | 'better';
+export type ArtState = 'ok' | 'worse' | 'better' | 'harm';
 
-function face(cx: number, cy: number, r: number, state: ArtState, kids: boolean, eyesClosed = false): string {
+function face(cx: number, cy: number, r: number, state0: ArtState, kids: boolean, eyesClosed = false): string {
+  const state: ArtState = state0 === 'harm' ? 'worse' : state0;
+  if (!kids) return adultFace(cx, cy, r, state, eyesClosed);
   const skin = kids ? '#ffd3b0' : '#d9a88a';
   const mouth =
     state === 'better'
@@ -22,14 +24,95 @@ function face(cx: number, cy: number, r: number, state: ArtState, kids: boolean,
   return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${skin}"/>${hair}${eye(cx - r * 0.35)}${eye(cx + r * 0.35)}${blush}${mouth}${sweat}`;
 }
 
-function frame(inner: string, kids: boolean, bg: string): string {
-  return `<svg viewBox="0 0 400 260" xmlns="http://www.w3.org/2000/svg" class="fa-art ${kids ? 'kids' : 'adults'}" role="img">
-<rect width="400" height="260" rx="${kids ? 24 : 8}" fill="${bg}"/>${inner}</svg>`;
+/** Suaugusiems: ovali galva, kaklas, ausys, antakiai, šešėlis – be „šypsenėlės“ stiliaus. */
+function adultFace(cx: number, cy: number, r: number, state: ArtState, eyesClosed: boolean): string {
+  const pale = state === 'worse';
+  const skin = pale ? '#c9a491' : '#c98f6f';
+  const shade = pale ? '#a88270' : '#a8714f';
+  const ry = r * 1.18;
+  const eye = (x: number) => eyesClosed || state === 'worse'
+    ? `<path d="M${x - r * 0.16} ${cy - r * 0.05} q${r * 0.16} ${r * 0.08} ${r * 0.32} 0" stroke="#2a1a14" stroke-width="${r * 0.05}" fill="none"/>`
+    : `<ellipse cx="${x}" cy="${cy - r * 0.06}" rx="${r * 0.11}" ry="${r * 0.06}" fill="#f2ebe4"/><circle cx="${x}" cy="${cy - r * 0.06}" r="${r * 0.05}" fill="#2a1a14"/>`;
+  const mouth = state === 'worse'
+    ? `<path d="M${cx - r * 0.22} ${cy + r * 0.5} q${r * 0.22} -${r * 0.1} ${r * 0.44} 0" stroke="#6a3a2a" stroke-width="${r * 0.05}" fill="none"/>`
+    : `<path d="M${cx - r * 0.2} ${cy + r * 0.46} h${r * 0.4}" stroke="#6a3a2a" stroke-width="${r * 0.05}"/>`;
+  const sweat = state === 'worse' ? `<path d="M${cx + r * 0.62} ${cy - r * 0.35} q${r * 0.07} ${r * 0.18} 0 ${r * 0.22} q-${r * 0.07} -${r * 0.04} 0 -${r * 0.22}" fill="#bfe3ff" opacity=".9"/>` : '';
+  return `<rect x="${cx - r * 0.32}" y="${cy + ry * 0.7}" width="${r * 0.64}" height="${r * 0.55}" fill="${shade}"/>
+<ellipse cx="${cx - r * 0.93}" cy="${cy}" rx="${r * 0.13}" ry="${r * 0.22}" fill="${shade}"/><ellipse cx="${cx + r * 0.93}" cy="${cy}" rx="${r * 0.13}" ry="${r * 0.22}" fill="${shade}"/>
+<ellipse cx="${cx}" cy="${cy}" rx="${r * 0.9}" ry="${ry}" fill="${skin}"/>
+<ellipse cx="${cx + r * 0.35}" cy="${cy + r * 0.1}" rx="${r * 0.45}" ry="${ry * 0.9}" fill="${shade}" opacity=".35"/>
+<path d="M${cx - r * 0.92} ${cy - r * 0.2} Q${cx - r * 0.95} ${cy - ry * 1.15} ${cx} ${cy - ry * 1.05} Q${cx + r * 0.95} ${cy - ry * 1.15} ${cx + r * 0.92} ${cy - r * 0.2} Q${cx + r * 0.7} ${cy - ry * 0.75} ${cx} ${cy - ry * 0.78} Q${cx - r * 0.7} ${cy - ry * 0.75} ${cx - r * 0.92} ${cy - r * 0.2}Z" fill="#2e241e"/>
+<path d="M${cx - r * 0.5} ${cy - r * 0.28} h${r * 0.3} M${cx + r * 0.2} ${cy - r * 0.28} h${r * 0.3}" stroke="#2e241e" stroke-width="${r * 0.07}" stroke-linecap="round"/>
+${eye(cx - r * 0.35)}${eye(cx + r * 0.35)}
+<path d="M${cx} ${cy - r * 0.02} l-${r * 0.1} ${r * 0.3} h${r * 0.14}" stroke="${shade}" stroke-width="${r * 0.05}" fill="none"/>${mouth}${sweat}`;
 }
 
-export function art(key: string, state: ArtState, kids: boolean): string {
+function frame(inner: string, kids: boolean, bg: string): string {
+  const floor = kids ? '' : '<defs><radialGradient id="vig" cx="50%" cy="45%" r="70%"><stop offset="60%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity=".55"/></radialGradient></defs>';
+  return `<svg viewBox="0 0 400 260" xmlns="http://www.w3.org/2000/svg" class="fa-art ${kids ? 'kids' : 'adults'}" role="img">
+${floor}<rect width="400" height="260" rx="${kids ? 24 : 8}" fill="${bg}"/>${inner}${kids ? '' : '<rect width="400" height="260" rx="8" fill="url(#vig)" pointer-events="none"/>'}</svg>`;
+}
+
+/**
+ * Pasekmė paveiksle (pasirinkus žalingą veiksmą): ką būtent pablogino veiksmas.
+ * Vaikams be tikroviško kraujo – tik ryškesnės spalvos ir ženklai.
+ */
+function harmLayer(key: string, id: string, kids: boolean): string {
+  const pulse = '<animate attributeName="opacity" values="1;.35;1" dur="1.1s" repeatCount="indefinite"/>';
+  const ring = (cx: number, cy: number, rr: number) => `<circle cx="${cx}" cy="${cy}" r="${rr}" fill="none" stroke="#ff3b3b" stroke-width="4">${pulse}</circle>`;
+  switch (key) {
+    case 'burn':
+      // Ranka labiau parausta, pūslės, karštis lieka
+      return `<ellipse cx="290" cy="140" rx="30" ry="16" fill="#e8331c" transform="rotate(-20 290 140)" opacity=".9">${pulse}</ellipse>
+<circle cx="284" cy="136" r="4" fill="#fff3d6"/><circle cx="296" cy="142" r="3" fill="#fff3d6"/>
+<path d="M276 118 q6 -8 0 -16 M292 114 q6 -8 0 -16 M308 120 q6 -8 0 -16" stroke="#ff6a3a" stroke-width="3" fill="none">${pulse}</path>`;
+    case 'nose':
+      // Galva atlošta / gulima: kraujas teka į gerklę (rodyklė žemyn kaklu)
+      return id === 'blow'
+        ? `<path d="M200 118 q4 8 0 14 q-4 -6 0 -14" fill="#e0405a"/><path d="M190 122 q-8 10 -4 22 M210 122 q8 10 4 22" stroke="#e0405a" stroke-width="4" fill="none">${pulse}</path>`
+        : `<path d="M200 112 C206 130 204 150 200 172" stroke="#c0182e" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="10 6">${pulse}</path>
+<path d="M192 164 l8 12 l8 -12" fill="#c0182e"/><text x="222" y="170" font-size="15" font-weight="700" fill="#c0182e">į gerklę</text>`;
+    case 'leg':
+      return `<ellipse cx="250" cy="236" rx="95" ry="15" fill="#6a0505" opacity=".95"/><path d="M256 204 q14 -26 30 -30 M246 202 q4 -24 14 -36" stroke="#a00a0a" stroke-width="5" fill="none" stroke-linecap="round">${pulse}</path>`;
+    case 'cpr':
+      return `<rect x="120" y="160" width="190" height="45" rx="20" fill="#5a5a6a" opacity=".6"/><text x="150" y="130" fill="#ff8a8a" font-size="16" font-weight="700">Kraujas į smegenis nebeteka</text>${ring(210, 182, 30)}`;
+    case 'choke':
+      // Lūpos melsta, kąsnis giliau
+      return `<path d="M186 104 q14 6 28 0" stroke="#4a6ad8" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="200" cy="128" r="7" fill="#f6c36a" stroke="#c08a2a"/>${ring(200, 120, 26)}`;
+    case 'glass':
+      return `<path d="M262 198 l8 -22 l6 24 Z" fill="#bfe8ff" stroke="#6ab" stroke-width="1.5"/>${kids ? '' : '<path d="M268 205 q-4 12 4 20" stroke="#8a0a0a" stroke-width="5" fill="none"/>'}${ring(268, 200, 22)}`;
+    case 'seizure':
+      return id === 'drink' || id === 'spoon'
+        ? `<rect x="104" y="150" width="22" height="10" rx="3" fill="#9aa"/><text x="70" y="120" font-size="16" font-weight="700" fill="#ff5a5a">Užspringsta</text>${ring(115, 160, 28)}`
+        : `<path d="M150 150 l-20 -20 M200 150 l0 -26 M250 150 l20 -20" stroke="#ff5a5a" stroke-width="5" stroke-linecap="round">${pulse}</path>${ring(200, 165, 60)}`;
+    case 'drown':
+      return `<path d="M0 120 q25 -10 50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0" stroke="#bfe8ff" stroke-width="5" fill="none"/>${ring(250, 150, 40)}${id === 'jump' || id === 'wade' ? '<circle cx="140" cy="150" r="18" fill="#ffd3b0"/><path d="M125 160 l-12 -20 M155 160 l12 -20" stroke="#ffd3b0" stroke-width="6"/>' : ''}`;
+    case 'electric':
+      return `<path d="M300 40 l-20 40 h18 l-22 44" stroke="#ffd400" stroke-width="7" fill="none" stroke-linejoin="round">${pulse}</path>${ring(200, 120, 70)}`;
+    case 'allergy':
+      return `<ellipse cx="190" cy="98" rx="20" ry="9" fill="#b04a4a"/><g fill="#e05a5a"><circle cx="170" cy="135" r="6"/><circle cx="205" cy="150" r="7"/><circle cx="182" cy="172" r="6"/><circle cx="215" cy="128" r="5"/></g>${ring(190, 100, 30)}`;
+    case 'chest':
+      return `<ellipse cx="185" cy="150" rx="11" ry="16" fill="#7a0808"/><path d="M200 135 q20 -10 34 6 M200 160 q18 6 30 -2" stroke="#ff8a8a" stroke-width="3" fill="none">${pulse}</path>${ring(185, 150, 30)}`;
+    default:
+      return ring(200, 110, 60);
+  }
+}
+
+export function art(key: string, state: ArtState, kids: boolean, harmId = ''): string {
+  if (state === 'harm') {
+    const base = artInner(key, 'worse', kids);
+    return base.replace('</svg>', `<g class="harm">${harmLayer(key, harmId, kids)}</g></svg>`);
+  }
+  return artInner(key, state, kids);
+}
+
+function artInner(key: string, state: ArtState, kids: boolean): string {
   const shirt = kids ? '#4fa3ff' : '#4a5560';
-  const body = (x: number, y: number) => `<rect x="${x - 40}" y="${y}" width="80" height="90" rx="30" fill="${shirt}"/>`;
+  const body = (x: number, y: number) => kids
+    ? `<rect x="${x - 40}" y="${y}" width="80" height="90" rx="30" fill="${shirt}"/>`
+    : `<path d="M${x - 46} ${y + 92} L${x - 46} ${y + 22} Q${x - 44} ${y + 4} ${x - 22} ${y} L${x + 22} ${y} Q${x + 44} ${y + 4} ${x + 46} ${y + 22} L${x + 46} ${y + 92} Z" fill="${shirt}"/>
+<path d="M${x - 46} ${y + 24} L${x - 54} ${y + 80}" stroke="#3a444d" stroke-width="16" stroke-linecap="round"/><path d="M${x + 46} ${y + 24} L${x + 54} ${y + 80}" stroke="#3a444d" stroke-width="16" stroke-linecap="round"/>
+<path d="M${x} ${y + 2} v88" stroke="#3a444d" stroke-width="1.5" opacity=".6"/>`;
   switch (key) {
     case 'burn': {
       const red = state === 'better' ? '#ffb39a' : state === 'worse' ? '#ff5a3a' : '#ff8a6a';

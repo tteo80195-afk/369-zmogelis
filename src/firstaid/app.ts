@@ -257,8 +257,8 @@ function wireHud() {
   });
 }
 
-function screen(body: string) {
-  root.innerHTML = `${hud()}<div class="fa-stage"><div class="fa-art-wrap">${art(run!.s.art, artState(), kids)}</div><div class="fa-panel">${body}</div></div><div id="faToast"></div>`;
+function screen(body: string, harmId = '') {
+  root.innerHTML = `${hud()}<div class="fa-stage"><div class="fa-art-wrap">${art(run!.s.art, harmId ? 'harm' : artState(), kids, harmId)}</div><div class="fa-panel">${body}</div></div><div id="faToast"></div>`;
   wireHud();
   wire();
 }
@@ -364,7 +364,7 @@ function harm(a: FaAction, back: () => void) {
   let items = load<ReviewItem[]>(LS_REVIEW, []);
   items = scheduleMiss(items, r.s.id, a.id, Date.now());
   localStorage.setItem(LS_REVIEW, JSON.stringify(items));
-  screen(`<h2>${kids ? 'Oi! Draugui pasidarė blogiau.' : 'Tai pakenkė.'}</h2>${explain(a, 'Pasirinkta')}<button class="big" id="retry">Bandyti dar kartą</button>`);
+  screen(`<h2>${kids ? 'Oi! Draugui pasidarė blogiau.' : 'Tai pakenkė.'}</h2>${explain(a, 'Pasirinkta')}<button class="big" id="retry">Bandyti dar kartą</button>`, a.id);
   root.querySelector('#retry')!.addEventListener('click', back);
 }
 
