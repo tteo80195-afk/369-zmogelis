@@ -112,7 +112,7 @@ Testų pagreitinimas: `?speed=8` (naršyklėje, tik operacijos metu) ir `SPEED=8
 - Meistro lygis (T20): komplikacijų vaizdas paprastas (geltona tulžies dėmė prie kepenų žaizdos, pulsuojantis kraujo taškas ties pjautuviniu raiščiu). Žurnale vis dar matyti veiksmų rezultatai su struktūrų pavadinimais. Pringle riba traumai ir kiti skaičiai – `needs_review`.
 - Rankos įvertis: taškai perskaičiuojami vienodais tarpais (drebėjimas ir jėga – kas 40 ms), per retas įrašas (> 40 ms) neįskaitomas. Lygaus ir drebančio judesio balas greitame ir lėtame kompiuteryje skiriasi ≤ 0,5, vidutinio drebėjimo – iki 1,0.
 - 26 savaičių programa (T21): blokai „Anatomija be užrašų“ ir „Krizės“ dar nesukurti (pažymėti); siūlės bloke vertinamas rankos įvertis, ne „50 siūlių be plyšimo“.
-- T22 (kiti meistro atvejai) – nepradėta: pirmam (blužnies) atvejui žingsnių lentelė turi remtis 2 nepriklausomais šaltiniais, bet WSES 2017 blužnies gairės iš kūrimo aplinkos nepasiekiamos (PMC ir leidėjas blokuoja automatinį skaitymą). Iš atminties žingsnių nerašiau.
+- T22 (kiti meistro atvejai): blužnies atvejo žingsnių lentelė su šaltiniais (WSES 2017, Vanderbilt, JOMI 299.9) – projekto žurnale; kodo dar nėra (reikia blužnies 3D modelio, raiščių ir vartų taikinių).
 - Pirmosios pagalbos versijos: paveikslai – paprasti SVG; vaikų versijos garsas – naršyklės balsas (lietuviško balso kokybė priklauso nuo sistemos).
 - `paleisti.bat` išbandyta tik logiškai (Windows kompiuterio nebuvo).
 - Patarimų paryškinimas rodo žiedą struktūros vietoje; paslėptos struktūros (inkstas, dvylikapirštė, raištis) pažymėtos blankiu žiedu.
