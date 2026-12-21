@@ -43,6 +43,7 @@ const playAll = async (P: typeof A, skipChecklist: boolean) => {
   for (const a of acts) {
     const r = await P.evaluate((a) => (window as any).__game.act(a), a as any);
     if (r && !r.ok) console.log('atmesta', JSON.stringify(a), r.msg);
+    await P.waitForTimeout(150);
     for (let k = 0; k < 300; k++) {
       const b = await P.evaluate(() => { const s = (window as any).__game.snap(); return s?.busy && s.phase !== 'ended'; });
       if (!b) break;

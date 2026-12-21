@@ -107,6 +107,8 @@ export function handleConnection(ws: WebSocket): void {
       const result = me.game.apply(m.action as Action);
       me.lastActionId = id;
       me.lastResult = result;
+      // Būsena iškart po veiksmo, kad žaidėjas iškart matytų pokytį (ir eigos juostą)
+      send(ws, { type: 'snap', snap: me.game.snapshot() });
       send(ws, { type: 'result', id, result });
     } else if (m.type === 'rematch' && me && room) {
       me.wantsRematch = true;
