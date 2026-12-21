@@ -9,13 +9,13 @@ let timer: ReturnType<typeof setInterval> | null = null;
 /** Laiko pagreitis tik testams (?speed=). */
 let speed = 1;
 
-type In = { type: 'start'; seed: number; speed?: number; master?: boolean; caseId?: 'liver' | 'spleen' | 'organ' | 'any' } | { type: 'action'; id: number; action: Action } | { type: 'stop' };
+type In = { type: 'start'; seed: number; speed?: number; master?: boolean; caseId?: 'liver' | 'spleen' | 'organ' | 'chest' | 'any' } | { type: 'action'; id: number; action: Action } | { type: 'stop' };
 
 self.onmessage = (ev: MessageEvent<In>) => {
   const m = ev.data;
   if (m.type === 'start') {
     // Bet kuris iš 1000 dūrių; ?case= – tik tam tikra atvejų klasė (testams)
-    const only = m.caseId === 'liver' ? ['liver'] : m.caseId === 'spleen' ? ['spleen'] : m.caseId === 'organ' ? ['organ', 'vessel', 'wall'] : undefined;
+    const only = m.caseId === 'liver' ? ['liver'] : m.caseId === 'spleen' ? ['spleen'] : m.caseId === 'organ' ? ['organ', 'vessel', 'wall'] : m.caseId === 'chest' ? ['heart', 'lung', 'chestwall'] : undefined;
     game = createStabGame(m.seed, !!m.master, only as never).game;
     speed = Math.max(1, Math.min(20, m.speed ?? 1));
     last = performance.now();

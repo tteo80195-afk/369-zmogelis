@@ -18,7 +18,7 @@ const url = process.argv[2] ?? 'http://localhost:8080/';
 mkdirSync('shots', { recursive: true });
 
 // Po vieną sėklą kiekvienai klasei
-const want = ['liver', 'spleen', 'organ', 'vessel', 'wall'];
+const want = ['liver', 'spleen', 'organ', 'vessel', 'wall', 'heart', 'lung', 'chestwall'];
 const seeds: [string, number][] = [];
 for (let s = 1; s < 5000 && seeds.length < want.length; s++) {
   const c = classify(pickStab(s));
@@ -54,7 +54,7 @@ for (const [cls, seed] of seeds) {
     if (a.t === 'begin' && s.phase !== 'prep') continue;
     await page.evaluate((x) => (window as any).__game.act(x), a as never);
     await waitIdle();
-    if (!shot && a.t === 'use' && a.tool === 'hands' && a.target === 'knife') {
+    if (!shot && a.t === 'use' && ((a.tool === 'hands' && a.target === 'knife') || (a.tool === 'tube'))) {
       await page.screenshot({ path: `shots/stab-${cls}.png` });
       shot = true;
     }

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import liver from './cases/liver-knife.json';
 import spleenJson from './cases/spleen-trauma.json';
 import stabJson from './cases/stab-abdomen.json';
+import chestLungJson from './cases/chest-lung.json';
+import chestHeartJson from './cases/chest-heart.json';
 import { describeEntry } from './game/stab';
 import { GAME_NAME, VERSION } from './config';
 import type { CaseData } from './game/caseTypes';
@@ -24,6 +26,9 @@ import { setTextureSize } from './scene/textures';
 const LIVER = liver as unknown as CaseData;
 const SPLEEN = spleenJson as unknown as CaseData;
 const STAB = stabJson as unknown as CaseData;
+const CHEST_LUNG = chestLungJson as unknown as CaseData;
+const CHEST_HEART = chestHeartJson as unknown as CaseData;
+const isChest = () => C === CHEST_LUNG || C === CHEST_HEART;
 let spleenLoading = false;
 /** Žaidžiamas atvejis: kepenys (įprastai) arba blužnis (meistro lygyje – atsitiktinai). */
 let C: CaseData = LIVER;
@@ -133,8 +138,8 @@ function renderStart() {
     <h1>${GAME_NAME}</h1>
     <p class="dim">Mokomasis 3D operacijų žaidimas · versija ${VERSION}</p>
     <div class="warn"><b>Įspėjimas.</b> ${WARNING}<br><span class="small">Žaidime rodomos operacijos ir kraujas.</span></div>
-    <h3>Atvejis: durtinė pilvo žaizda</h3>
-    <p>Peilis įsmigęs pilve. Kiekviena partija – vienas iš 1000 skirtingų dūrių: kas pažeista (kepenys, blužnis, skrandis, žarnos, inkstai, didelės kraujagyslės ar tik pilvo siena), lemia tikra anatomija.</p>
+    <h3>Atvejis: durtinė žaizda (pilvas arba krūtinė)</h3>
+    <p>Peilis įsmigęs kūne. Kiekviena partija – vienas iš 1000 skirtingų dūrių: kas pažeista (širdis, plaučiai, kepenys, blužnis, skrandis, žarnos, inkstai, didelės kraujagyslės ar tik krūtinės ar pilvo siena), lemia tikra anatomija.</p>
     <label><input type="radio" name="real" value="clinical" checked> Klinikinis realizmas</label>
     <label><input type="radio" name="real" value="gentle"> Švelnus (mažiau kraujo)</label>
     <label><input type="checkbox" id="mute"> Be garso</label>
@@ -205,12 +210,14 @@ function begin(c: GameClient) {
   lastLogLen = -1;
   c.onSnapshot = (s) => {
     // Atvejis ir peilio vieta – iš dūrio
-    const nc = s.caseId === 'spleen-trauma' ? SPLEEN : s.caseId === 'stab-abdomen' ? STAB : LIVER;
+    const nc = s.caseId === 'spleen-trauma' ? SPLEEN : s.caseId === 'stab-abdomen' ? STAB : s.caseId === 'chest-lung' ? CHEST_LUNG : s.caseId === 'chest-heart' ? CHEST_HEART : LIVER;
     if (nc !== C) {
       C = nc;
       actsKeyReset();
     }
     world.setCase(C === SPLEEN ? 'spleen' : 'liver');
+    world.setRegion(isChest() ? 'chest' : 'abdomen');
+    if (isChest()) void organsReady.then(() => world.loadChest(`${import.meta.env.BASE_URL}models/chest.glb`)).then(() => snap && world.applySnapshot(snap));
     if ((C === SPLEEN || s.stab?.hits.some((h) => h[0] === 'spleen')) && !spleenLoading) {
       spleenLoading = true;
       void organsReady.then(() => world.loadSpleen(`${import.meta.env.BASE_URL}models/spleen.glb`)).then(() => snap && world.applySnapshot(snap));
@@ -274,7 +281,7 @@ function startSolo() {
   // Meistro lygis: atvejis nežinomas – kepenys arba blužnis (testams ?case=)
   const want = new URLSearchParams(location.search).get('case');
   // Bet kuris iš 1000 dūrių (anatomija lemia atvejį); ?case= – tik tam tikra klasė (testams)
-  const caseId = want === 'spleen' || want === 'liver' || want === 'organ' ? want : 'any';
+  const caseId = want === 'spleen' || want === 'liver' || want === 'organ' || want === 'chest' ? want : 'any';
   begin(new LocalClient(seed, Number(new URLSearchParams(location.search).get('speed')) || 1, masterMode, caseId));
 }
 
@@ -335,6 +342,20 @@ function vital(label: string, value: string, cls = '') {
   return `<div class="vital ${cls}"><span>${label}</span><b>${value}</b></div>`;
 }
 
+/** Krūtinė: dreno kiekis ir sprendimas atverti ar stebėti. */
+function chestButtons(s: Snapshot, lock: string): string {
+  const Cm = (s as MSnap).master?.chest;
+  if (!Cm) return '';
+  const drain = Cm.drains.R || Cm.drains.L;
+  let h = `<button data-act="drainCheck" ${drain ? '' : 'disabled'}>Dreno kiekis</button>`;
+  if (Cm.kind !== 'heart') {
+    h += Cm.decision
+      ? `<div class="decided">Sprendimas: ${Cm.decision === 'open' ? 'atverti krūtinę' : 'stebėti'}</div>`
+      : `<button data-act="chest:open" ${lock}>Atverti krūtinę</button><button data-act="chest:observe" ${lock}>Stebėti</button>`;
+  }
+  return h;
+}
+
 function renderHud() {
   const s = snap;
   if (!s) return;
@@ -358,6 +379,7 @@ function renderHud() {
     vital('Kraujuoja', `${v.bleedMlMin.toFixed(0)} ml/min`, v.bleedMlMin > 100 ? 'bad' : v.bleedMlMin > 20 ? 'warn' : '')) +
     (masterMode && (s as MSnap).master && s.flags.pringle ? vital('Pringle', fmtTime((s as MSnap).master!.pringleS), (s as MSnap).master!.pringleS > 720 ? 'bad' : '') : '') +
     vital('Perpilta / liko', `${v.transfusedMl.toFixed(0)} ml / ${v.bloodUnitsLeft} vnt.`) +
+    ((s as MSnap).master?.chest?.checked ? vital('Drenas D / K', `${(s as MSnap).master!.chest!.drained.R} / ${(s as MSnap).master!.chest!.drained.L} ml`, Math.max((s as MSnap).master!.chest!.drained.R, (s as MSnap).master!.chest!.drained.L) >= 1500 ? 'bad' : '') : '') +
     (masterMode ? '' : vital('ATLS', `${['', 'I', 'II', 'III', 'IV'][v.atlsClass]} kl.`, v.atlsClass >= 3 ? 'bad' : '')) +
     (s.phase === 'prep' ? vital('Sąmonė', CONSCIOUSNESS[v.atlsClass]) : '');
 
@@ -398,12 +420,12 @@ function renderHud() {
       (!f.warming ? b('prep:warming', 'Šildymas', false) : '') +
       (!f.antibiotic ? b('prep:antibiotic', 'Antibiotikas', false) : '') +
       b('pause', 'Pauzė: perpilti kraują', f.paused) +
-      (C === SPLEEN ? '' : f.decision
+      (isChest() ? chestButtons(s, lock) : C === SPLEEN ? '' : f.decision
         ? `<div class="decided">Sprendimas: ${f.decision === 'damage' ? 'žalos kontrolė' : 'galutinis sutvarkymas'}</div>`
         : `<button data-act="decide:definitive" ${lock}>Galutinis sutvarkymas</button><button data-act="decide:damage" ${lock}>Žalos kontrolė</button>`) +
       `<button data-act="count" ${lock}>Skaičiuoti servetėles ir instrumentus${f.counted ? ' ✓' : ''}</button>` +
-      (f.decision === 'definitive' ? b('drain', 'Įstatyti dreną', f.drain, lock) : '') +
-      (f.decision === 'damage' ? b('tempClose', 'Laikinas uždarymas (neigiamo slėgio tvarstis)', f.tempClosed, lock) : '');
+      (!isChest() && f.decision === 'definitive' ? b('drain', 'Įstatyti dreną', f.drain, lock) : '') +
+      (!isChest() && f.decision === 'damage' ? b('tempClose', 'Laikinas uždarymas (neigiamo slėgio tvarstis)', f.tempClosed, lock) : '');
   }
   if (s.phase !== 'ended' && !masterMode) {
     acts += s.hintLevel >= 3
@@ -419,6 +441,8 @@ function renderHud() {
         const [k, arg] = btn.dataset.act!.split(':');
         if (k === 'prep') act({ t: 'prep', id: arg as PrepId });
         else if (k === 'triage') act({ t: 'triage', id: arg } as unknown as Action);
+        else if (k === 'chest') act({ t: 'chestDecide', choice: arg as 'open' | 'observe' });
+        else if (k === 'drainCheck') act({ t: 'drainCheck' });
         else if (k === 'table') act({ t: 'table', tool: 'set', on: true });
         else if (k === 'decide') act({ t: 'decide', choice: arg as 'definitive' | 'damage' });
         else act({ t: k as 'begin' | 'pause' | 'count' | 'drain' | 'tempClose' | 'hint' } as Action);
@@ -427,9 +451,9 @@ function renderHud() {
   }
 
   if (s.phase === 'prep' && mode === 'solo' && masterMode) {
-    $('brief').innerHTML = `<div class="warn small">${WARNING}</div><h3>Meistro lygis</h3><p class="small">Vyras, peilis įsmigęs pilve${s.stab ? ` (${describeEntry(s.stab)})` : ''}. Daugiau nieko nežinoma. Patarimų, žingsnių sąrašo ir struktūrų pavadinimų nėra.</p>`;
+    $('brief').innerHTML = `<div class="warn small">${WARNING}</div><h3>Meistro lygis</h3><p class="small">Vyras, peilis įsmigęs ${s.stab ? describeEntry(s.stab) : 'kūne'}. Daugiau nieko nežinoma. Patarimų, žingsnių sąrašo ir struktūrų pavadinimų nėra.</p>`;
   } else if (s.phase === 'prep' && mode === 'solo') {
-    $('brief').innerHTML = `<div class="warn small">${WARNING}</div><h3>Durtinė pilvo žaizda</h3><p class="small">Peilis įsmigęs ${s.stab ? describeEntry(s.stab) : 'pilve'}. Peilis paliktas žaizdoje.</p><p class="small dim">Įranga: ${C.equipment.join(', ')}</p>`;
+    $('brief').innerHTML = `<div class="warn small">${WARNING}</div><h3>${isChest() ? 'Durtinė krūtinės žaizda' : 'Durtinė pilvo žaizda'}</h3><p class="small">Peilis įsmigęs ${s.stab ? describeEntry(s.stab) : 'pilve'}. Peilis paliktas žaizdoje.</p><p class="small dim">Įranga: ${C.equipment.join(', ')}</p>`;
   } else if (s.phase !== 'prep' && mode === 'solo') $('brief').innerHTML = '';
 
   if (s.events.length !== lastLogLen || s.phase === 'ended') {
@@ -516,7 +540,7 @@ function showDebrief() {
     const crit = ms ? ms.critical.length > 0 : !!snap.score.deductions.find((d) => /tamponas|Sužalota sveika struktūra: (Pilvinė aorta|Apatinė tuščioji|Kepenų ir dvylikapirštės)/.test(d.reason)) || !snap.outcome?.survived;
     // Meistro rezultatas įrašomas tik atsakius į klausimus
     if (!ms) recordCase(C === LIVER ? 'kepenys' : C === SPLEEN ? 'bluznis' : 'organai', snap.score.total, crit, snap.vitals.lostMl - C.patient.initialLossMl);
-    else if (ms && (snap as MSnap).master!.why.every((x) => x !== null)) recordCase(C === SPLEEN ? 'meistras-bluznis' : C === STAB ? 'meistras-organai' : 'meistras-kepenys', ms.total, crit, snap.vitals.lostMl - C.patient.initialLossMl);
+    else if (ms && (snap as MSnap).master!.why.every((x) => x !== null)) recordCase(C === SPLEEN ? 'meistras-bluznis' : C === STAB ? 'meistras-organai' : isChest() ? 'meistras-krutine' : 'meistras-kepenys', ms.total, crit, snap.vitals.lostMl - C.patient.initialLossMl);
     else recordedFor = null;
   }
   const d = $('debrief');
@@ -677,7 +701,7 @@ function processHover() {
 // Pjūvis: skalpelis vedamas paruošta linija (laikant pelės mygtuką)
 let cut: { z0: number; zMin: number; zMax: number } | null = null;
 let suppressClick = false;
-const LEN = OperatingScene.LINE_Z1 - OperatingScene.LINE_Z0;
+const LEN = () => world.lz1 - world.lz0;
 renderer.domElement.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 || !snap || snap.phase !== 'op' || tool !== 'scalpel' || snap.flags.incision) return;
   ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
@@ -697,7 +721,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 });
 window.addEventListener('pointerup', () => {
   if (!cut) return;
-  const extent = (cut.zMax - cut.zMin) / LEN;
+  const extent = (cut.zMax - cut.zMin) / LEN();
   cut = null;
   suppressClick = true;
   if (extent < 0.05) {
@@ -745,7 +769,7 @@ window.addEventListener('resize', () => {
       const v = new THREE.Vector3(0, world.heightAt(0, z) + 0.002, z).project(world.camera);
       return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight };
     };
-    return { a: toScreen(OperatingScene.LINE_Z0 + 0.005), b: toScreen(OperatingScene.LINE_Z1 - 0.005) };
+    return { a: toScreen(world.lz0 + 0.005), b: toScreen(world.lz1 - 0.005) };
   },
   /** Kuri struktūra parenkama ekrano taške (testams). */
   pickAt: (x: number, y: number) => world.pick(new THREE.Vector2((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1)),

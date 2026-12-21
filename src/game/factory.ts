@@ -25,8 +25,11 @@ export type CaseKind = 'liver' | 'spleen' | 'organ' | 'chest';
  * Partija iš 1000 dūrių: sėkla parenka dūrį, anatomija – atvejį (kepenys, blužnis ar kiti organai / kraujagyslė / tik pilvo siena).
  * `only` – tik tam tikra atvejų klasė (pvz., tik kepenys).
  */
+/** Atsitiktinai parenkamos klasės (krūtinė įjungiama, kai jos scena patikrinta). */
+export const RANDOM_CLASSES: ReturnType<typeof classify>[] = ['liver', 'spleen', 'organ', 'vessel', 'wall'];
+
 export function createStabGame(seed: number, master: boolean, only?: ReturnType<typeof classify>[]): { game: Game; kind: CaseKind; stab: StabPoint } {
-  return createForStab(pickStab(seed, only), seed, master);
+  return createForStab(pickStab(seed, only ?? RANDOM_CLASSES), seed, master);
 }
 
 /** Partija konkrečiam dūriui. */
