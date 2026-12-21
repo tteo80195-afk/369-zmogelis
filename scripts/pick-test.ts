@@ -6,11 +6,17 @@ let pw: typeof import('playwright');
 try { pw = require('playwright'); } catch { pw = require(execSync('npm root -g').toString().trim() + '/playwright'); }
 const browser = await pw.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
-await page.goto((process.argv[2] ?? 'http://localhost:8080/') + '?autores=0');
+await page.goto((process.argv[2] ?? 'http://localhost:8080/') + '?autores=0&speed=8');
 await page.waitForTimeout(1500);
 await page.click('#solo');
 const A = (a: any) => page.evaluate((a: any) => (window as any).__game.act(a), a);
-for (const a of [{ t: 'begin' }, { t: 'use', tool: 'scalpel', target: 'skin' }, { t: 'use', tool: 'scissors', target: 'peritoneum' }, { t: 'use', tool: 'suction', target: 'abdomen' }]) await A(a);
+for (const a of [{ t: 'begin' }, { t: 'use', tool: 'scalpel', target: 'skin' }, { t: 'use', tool: 'scissors', target: 'peritoneum' }, { t: 'use', tool: 'suction', target: 'abdomen' }]) {
+  await A(a);
+  for (let k = 0; k < 200; k++) {
+    if (!(await page.evaluate(() => (window as any).__game.snap()?.busy))) break;
+    await page.waitForTimeout(100);
+  }
+}
 await page.waitForTimeout(2500);
 const ids = ['liver', 'gallbladder', 'stomach', 'duodenum', 'bowel', 'kidney', 'diaphragm', 'falciform', 'hepatoduodenal', 'knife', 'quad_RUQ', 'quad_LUQ', 'quad_RLQ', 'quad_LLQ', 'pelvis', 'abdomen'];
 const res: Record<string, string> = {};

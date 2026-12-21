@@ -6,6 +6,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { tissue, TISSUE } from './textures';
 import { buildRoom } from './room';
 import { buildInstrument } from './instruments';
+import { addWoundCut, setWound, WoundEdges, type WoundShape } from './wound';
 import type { ToolId } from '../game/data';
 
 /**
@@ -24,6 +25,11 @@ export class OperatingScene {
   // Būsenai priklausomi objektai
   private readonly skinClosed: THREE.Mesh;
   private readonly woundEdges: THREE.Group;
+  private readonly wound: WoundEdges;
+  private torso!: THREE.Mesh;
+  private tableTop!: THREE.Mesh;
+  private heightGrid: Float32Array | null = null;
+  private woundShapeKey = '';
   private readonly peritoneum: THREE.Mesh;
   private readonly cavity: THREE.Group;
   private readonly bloodPool: THREE.Mesh;
@@ -47,6 +53,8 @@ export class OperatingScene {
   private readonly incisionBand: THREE.Mesh;
   private readonly cutLine: THREE.Mesh;
   private woundOpen = 0;
+  private woundOn = false;
+  private fasciaShut = false;
   // Kraujo dalelės (iš anksto sukurtos, ne žaidimo cikle)
   private readonly drops: THREE.InstancedMesh;
   private readonly dropPos = new Float32Array(240 * 3);
@@ -107,7 +115,7 @@ export class OperatingScene {
     // Operacinė: grindys, sienos, įranga
     const steel = new THREE.MeshStandardMaterial({ color: 0xc8d0d4, metalness: 1, roughness: 0.18 });
     s.add(buildRoom(steel));
-    const tableTop = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 2.1), new THREE.MeshStandardMaterial({ color: 0x23323a, roughness: 0.7 }));
+    const tableTop = (this.tableTop = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 2.1), new THREE.MeshStandardMaterial({ color: 0x23323a, roughness: 0.7 })));
     tableTop.position.set(0, 0.84, -0.2);
     tableTop.receiveShadow = true;
     const column = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.8, 16), steel);
@@ -116,25 +124,28 @@ export class OperatingScene {
 
     // Apklotai (žali)
     const drapeMat = new THREE.MeshStandardMaterial({ color: 0x1f5248, roughness: 0.95 });
+    // Apklotai palieka atvirą lauką x ±0.16, z nuo −0.45 iki −0.01 (krūtinė ir kojos uždengtos)
     const drapeL = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.02, 2.0), drapeMat);
-    drapeL.position.set(-0.42, 1.03, -0.2);
+    drapeL.position.set(-0.41, 1.0, -0.2);
+    drapeL.rotation.z = -0.18;
     const drapeR = drapeL.clone();
-    drapeR.position.x = 0.42;
-    const drapeTop = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.02, 0.5), drapeMat);
-    drapeTop.position.set(0, 1.04, -0.72);
-    const drapeBottom = drapeTop.clone();
-    drapeBottom.position.z = 0.55;
+    drapeR.position.x = 0.41;
+    drapeR.rotation.z = 0.18;
+    const drapeTop = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.03, 0.6), drapeMat);
+    drapeTop.position.set(0, 1.115, -0.75);
+    const drapeBottom = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.03, 0.8), drapeMat);
+    drapeBottom.position.set(0, 1.09, 0.39);
     s.add(drapeL, drapeR, drapeTop, drapeBottom);
 
     // Kūnas
     // Pilvo langas: atvėrus pilvą kūno paviršius šioje dėžėje nepiešiamas (clipIntersection).
     const skinMat = tissue(TISSUE.skin).clone();
     skinMat.side = THREE.DoubleSide;
-    skinMat.clippingPlanes = [];
-    skinMat.clipIntersection = true;
-    skinMat.clipShadows = true;
+    addWoundCut(skinMat);
     this.torsoMat = skinMat;
     const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.75, 8, 24), skinMat);
+    torso.customDepthMaterial = this.woundDepthMat();
+    this.torso = torso;
     torso.rotation.x = Math.PI / 2;
     torso.scale.set(1.05, 1, 0.62);
     torso.position.set(0, 0.97, -0.2);
@@ -159,37 +170,18 @@ export class OperatingScene {
     s.add(this.cutLine);
 
     // Atverta žaizda: kraštai ir ertmė
-    this.woundEdges = new THREE.Group();
-    // Žaizdos kraštas sluoksniais: oda, geltonas poodis, balta fascija (baltoji linija)
-    const fatMat = tissue(TISSUE.fat);
-    const fasciaMat = new THREE.MeshStandardMaterial({ color: 0xf2eee2, roughness: 0.35 });
-    const dermis = new THREE.MeshStandardMaterial({ color: 0xb0584a, roughness: 0.5 });
-    for (const sx of [-1, 1]) {
-      const e = new THREE.Group();
-      const sk = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.006, 0.5), dermis);
-      sk.position.set(-sx * 0.005, 0.012, 0);
-      const fat = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.016, 0.5), fatMat);
-      fat.position.set(-sx * 0.002, 0.001, 0);
-      const fas = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.004, 0.5), fasciaMat);
-      fas.position.set(0, -0.009, 0);
-      e.add(sk, fat, fas);
-      e.position.set(sx * 0.15, 1.07, -0.22);
-      this.woundEdges.add(e);
-    }
+    this.wound = new WoundEdges((x, z) => this.heightAt(x, z));
+    this.woundEdges = this.wound.group;
     s.add(this.woundEdges);
 
-    this.peritoneum = new THREE.Mesh(
-      new THREE.BoxGeometry(0.27, 0.004, 0.5),
-      tissue(TISSUE.peritoneum),
-    );
-    this.peritoneum.position.set(0, 1.06, -0.22);
+    // Pilvaplėvė ir fascija: elipsės po oda (dydis pagal žaizdą)
+    const disc = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2);
+    this.peritoneum = new THREE.Mesh(disc, tissue(TISSUE.peritoneum));
+    this.peritoneum.position.set(0, 1.04, -0.22);
     this.addTarget(this.peritoneum, 'peritoneum');
 
-    this.fascia = new THREE.Mesh(
-      new THREE.BoxGeometry(0.27, 0.004, 0.5),
-      new THREE.MeshStandardMaterial({ color: 0xf0ead8, roughness: 0.4 }),
-    );
-    this.fascia.position.set(0, 1.065, -0.22);
+    this.fascia = new THREE.Mesh(disc, new THREE.MeshStandardMaterial({ color: 0xf0ead8, roughness: 0.4 }));
+    this.fascia.position.set(0, 1.045, -0.22);
     this.addTarget(this.fascia, 'fascia');
 
     this.cavity = new THREE.Group();
@@ -393,6 +385,54 @@ export class OperatingScene {
     this.applySnapshot(null);
   }
 
+  private woundDepthMat(): THREE.MeshDepthMaterial {
+    const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+    addWoundCut(m);
+    return m;
+  }
+
+  /** Odos paviršiaus aukštis (y) taške x, z. */
+  heightAt(x: number, z: number): number {
+    const g = this.heightGrid;
+    if (!g) return 0.97 + 0.105 * Math.sqrt(Math.max(0, 1 - (x / 0.18) ** 2));
+    const fx = Math.max(0, Math.min(HG_NX - 1.001, (x - HG_X0) / HG_DX));
+    const fz = Math.max(0, Math.min(HG_NZ - 1.001, (z - HG_Z0) / HG_DZ));
+    const i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j;
+    const v = (a: number, b: number) => g[b * HG_NX + a]!;
+    return (v(i, j) * (1 - tx) + v(i + 1, j) * tx) * (1 - tz) + (v(i, j + 1) * (1 - tx) + v(i + 1, j + 1) * tx) * tz;
+  }
+
+  /** Atlaso oda pakeičia kapsulę: aukščių tinklelis, stalo aukštis, žymių vietos. */
+  private useSkin(mesh: THREE.Mesh): void {
+    mesh.customDepthMaterial = this.woundDepthMat();
+    mesh.castShadow = mesh.receiveShadow = true;
+    this.scene.add(mesh);
+    this.torso.visible = false;
+    mesh.updateMatrixWorld(true);
+    const grid = new Float32Array(HG_NX * HG_NZ);
+    const rc = new THREE.Raycaster();
+    for (let j = 0; j < HG_NZ; j++) {
+      for (let i = 0; i < HG_NX; i++) {
+        const x = HG_X0 + i * HG_DX, z = HG_Z0 + j * HG_DZ;
+        rc.set(new THREE.Vector3(x, 2, z), new THREE.Vector3(0, -1, 0));
+        const h = rc.intersectObject(mesh, false)[0];
+        grid[j * HG_NX + i] = h ? h.point.y : 1.0;
+      }
+    }
+    this.heightGrid = grid;
+    const box = new THREE.Box3().setFromObject(mesh);
+    this.tableTop.position.y = box.min.y - 0.03;
+    // Odos žymės ir daiktai ant odos
+    const ym = this.heightAt(0, -0.22);
+    for (const o of [this.skinClosed, this.incisionBand, this.cutLine]) o.position.y = ym + 0.002;
+    this.staples.position.y = ym - 1.082 + 0.003;
+    this.npwt.position.y = ym + 0.008;
+    const yk = this.heightAt(-0.12, -0.36);
+    this.knife.position.y = yk + 0.005;
+    this.knifeFix.position.y = yk + 0.008;
+    this.woundShapeKey = '';
+  }
+
   /** Kokybės lygis: šešėliai ir aplinkos atspindžiai. */
   setQuality(q: 'low' | 'medium' | 'high'): void {
     this.scene.traverse((o) => {
@@ -456,6 +496,14 @@ export class OperatingScene {
     for (const m of meshes) {
       const name = (m.name || m.parent?.name || '').replace(/_\d+$/, '');
       if (name.includes('__lod1')) continue;
+      if (name === 'skin') {
+        const g = m.geometry;
+        g.computeVertexNormals();
+        addTriplanarUv(g, 9);
+        tris += (g.index?.count ?? 0) / 3;
+        this.useSkin(new THREE.Mesh(g, this.torsoMat));
+        continue;
+      }
       const info = MAP[name] ?? MAP[m.parent?.name ?? ''];
       if (!info) continue;
       const mat = tissue(TISSUE[info.mat]).clone();
@@ -515,7 +563,7 @@ export class OperatingScene {
   placeMarkers(): void {
     const ids: TargetId[] = ['liver', 'gallbladder', 'stomach', 'duodenum', 'bowel', 'kidney', 'diaphragm', 'hepatoduodenal'];
     const fixed: [TargetId, number, number][] = [
-      ['quad_RUQ', -0.118, -0.24], ['quad_LUQ', 0.112, -0.3], ['quad_RLQ', -0.112, -0.08], ['quad_LLQ', 0.112, -0.08], ['pelvis', 0, -0.005], ['abdomen', 0.115, -0.16],
+      ['quad_RUQ', -0.095, -0.27], ['quad_LUQ', 0.095, -0.29], ['quad_RLQ', -0.08, -0.14], ['quad_LLQ', 0.08, -0.14], ['pelvis', 0, -0.09], ['abdomen', 0.06, -0.2],
     ];
     const cam = this.camera.clone();
     cam.position.copy(CAM_CLOSE.pos);
@@ -544,7 +592,7 @@ export class OperatingScene {
       for (let i = 0; i <= 8; i++) {
         for (let j = 0; j <= 8; j++) {
           const p = new THREE.Vector3(box.min.x + ((box.max.x - box.min.x) * i) / 8, box.max.y, box.min.z + ((box.max.z - box.min.z) * j) / 8);
-          if (Math.abs(p.x) > 0.13 || p.z < -0.44 || p.z > 0.0) continue;
+          if (!insideWound(p.x, p.z)) continue;
           const h = firstHit(p);
           if (h && idOf(h.object) === id) {
             const d = Math.hypot(h.point.x - c.x, h.point.z - c.z);
@@ -554,7 +602,9 @@ export class OperatingScene {
       }
       if (!best) {
         // Uždengta: taškas virš centro (ant uždengiančio audinio)
-        const cc = new THREE.Vector3(Math.max(-0.12, Math.min(0.12, c.x)), c.y, Math.max(-0.43, Math.min(-0.01, c.z)));
+        let cx = c.x, cz = Math.max(OperatingScene.LINE_Z0 + 0.04, Math.min(OperatingScene.LINE_Z1 - 0.04, c.z));
+        for (let k = 0; k < 20 && !insideWound(cx, cz); k++) cx *= 0.85;
+        const cc = new THREE.Vector3(cx, c.y, cz);
         const h = firstHit(cc);
         best = h ? h.point.clone() : cc;
         // Paslėpta struktūra: blanki žymė, kad žaidėjas žinotų, kur ją apžiūrėti
@@ -683,8 +733,8 @@ export class OperatingScene {
   }
 
   /** Pjūvio linijos galai (z), linija eina nuo krūtinkaulio ataugos link gaktos. */
-  static readonly LINE_Z0 = -0.45;
-  static readonly LINE_Z1 = 0.01;
+  static readonly LINE_Z0 = -0.39;
+  static readonly LINE_Z1 = -0.06;
 
   /** Kur pjūvio juostoje yra žymeklis (z), arba null. */
   incisionZ(ndc: THREE.Vector2): number | null {
@@ -854,13 +904,13 @@ export class OperatingScene {
       this.cutLine.visible = false;
     }
     this.incisionExtent = s ? Math.max(0.3, s.incisionExtent || 1) : 1;
-    this.torsoMat.clippingPlanes = incised && !closedDef && !f?.tempClosed ? this.windowPlanes : [];
+    this.woundOn = incised && !closedDef && !f?.tempClosed;
     this.peritoneum.visible = incised && !open;
     this.cavity.visible = open && !closedDef && !f?.tempClosed && !fasciaShut;
     // Fascija atsiranda tik išėmus servetėles iš kvadrantų, kad jų neuždengtų
     this.fascia.visible = !!(f?.decision === 'definitive' && open && !closedDef && (fasciaShut || f.packed.length === 0));
     (this.fascia.material as THREE.MeshStandardMaterial).color.setHex(fasciaShut ? 0xe8e0cc : 0xf0ead8);
-    this.fascia.scale.x = fasciaShut ? 1 : 0.35;
+    this.fasciaShut = fasciaShut;
     this.knife.visible = !f?.knifeOut;
     this.knifeFix.visible = !!f?.knifeFixed && !f?.knifeOut;
     for (const [id, m] of this.packs) m.visible = !!f?.packed.includes(id);
@@ -884,23 +934,28 @@ export class OperatingScene {
     this.camera.position.lerp(this.camGoal.pos, kc);
     this.camLook.lerp(this.camGoal.look, kc);
     this.camera.lookAt(this.camLook);
-    // Žaizdos kraštai atsiveria palaipsniui; mažas pjūvis – siauresnis langas
-    if (this.woundEdges.visible) {
-      this.woundOpen = Math.min(1, this.woundOpen + dt * 0.8);
-      const e = 1 - Math.pow(1 - this.woundOpen, 3);
-      const half = (0.02 + 0.13 * e) * (0.55 + 0.45 * this.incisionExtent);
-      const len = 0.5 * this.incisionExtent;
-      const zc = OperatingScene.LINE_Z0 + len / 2;
-      this.woundEdges.children.forEach((c, i) => {
-        c.position.set(i === 0 ? -half - 0.012 : half + 0.012, 1.07, zc);
-        c.scale.z = this.incisionExtent;
-      });
-      const wp = this.windowPlanes;
-      wp[0]!.constant = -half + 0.01;
-      wp[1]!.constant = -half + 0.01;
-      wp[2]!.constant = OperatingScene.LINE_Z0 + 0.0;
-      wp[3]!.constant = -(OperatingScene.LINE_Z0 + len);
+    // Žaizda atsiveria palaipsniui; mažas pjūvis – trumpesnė ir siauresnė elipsė
+    if (this.woundOn) this.woundOpen = Math.min(1, this.woundOpen + dt * 0.7);
+    const e = 1 - Math.pow(1 - this.woundOpen, 3);
+    const len = (OperatingScene.LINE_Z1 - OperatingScene.LINE_Z0) * this.incisionExtent;
+    const shape: WoundShape = {
+      zc: OperatingScene.LINE_Z0 + len / 2,
+      halfLen: len / 2 + 0.005,
+      halfWidth: (0.012 + 0.118 * e) * (0.55 + 0.45 * this.incisionExtent),
+      on: this.woundOn,
+    };
+    const key = `${shape.on}|${shape.halfWidth.toFixed(4)}|${shape.halfLen.toFixed(4)}`;
+    if (key !== this.woundShapeKey) {
+      this.woundShapeKey = key;
+      setWound(shape);
+      if (shape.on) this.wound.update(shape);
+      const ym = this.heightAt(0, shape.zc);
+      this.peritoneum.scale.set(shape.halfWidth + 0.004, 1, shape.halfLen);
+      this.peritoneum.position.set(0, ym - 0.03, shape.zc);
+      this.fascia.position.set(0, ym - 0.024, shape.zc);
     }
+    // Fascija: siaura juostelė prieš susiuvimą, visa elipsė susiuvus
+    this.fascia.scale.set(this.fasciaShut ? shape.halfWidth + 0.004 : 0.03, 1, shape.halfLen * 0.9);
     if (this.held) {
       this.heldPos.lerp(this.heldGoal, 1 - Math.exp(-dt * 18));
       this.dip = Math.max(0, this.dip - dt * 4);
@@ -942,7 +997,20 @@ function addTriplanarUv(geo: THREE.BufferGeometry, scale: number): void {
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
 }
 
-const CAM_WIDE = { pos: new THREE.Vector3(0.55, 1.95, 1.15), look: new THREE.Vector3(0, 0.95, -0.3) };
+// Odos aukščių tinklelis (m)
+const HG_X0 = -0.2, HG_DX = 0.01, HG_NX = 41;
+const HG_Z0 = -0.6, HG_DZ = 0.01, HG_NZ = 71;
+
+/** Ar taškas matomas pro visiškai atvertą žaizdą (su atsarga). */
+function insideWound(x: number, z: number): boolean {
+  const zc = (OperatingScene.LINE_Z0 + OperatingScene.LINE_Z1) / 2;
+  const hl = (OperatingScene.LINE_Z1 - OperatingScene.LINE_Z0) / 2;
+  const u = (z - zc) / hl;
+  if (Math.abs(u) > 0.9) return false;
+  return Math.abs(x) < 0.13 * Math.sqrt(1 - u * u) - 0.015;
+}
+
+const CAM_WIDE = { pos: new THREE.Vector3(0.42, 1.72, 0.62), look: new THREE.Vector3(0, 1.0, -0.25) };
 const CAM_CLOSE = { pos: new THREE.Vector3(0, 1.62, 0.42), look: new THREE.Vector3(0, 1.0, -0.24) };
 
 function isVisible(o: THREE.Object3D): boolean {

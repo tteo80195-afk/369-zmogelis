@@ -35,7 +35,7 @@ self.onmessage = (ev: MessageEvent<In>) => {
 function loop() {
   if (!game) return;
   const now = performance.now();
-  const dt = Math.min(0.5, (now - last) / 1000) * speed;
+  const dt = Math.min(0.5, (now - last) / 1000) * (game.phase === 'op' ? speed : 1);
   last = now;
   game.tick(dt);
   post();

@@ -27,12 +27,13 @@ Senesniuose BodyParts3D OBJ failų komentaruose gali būti nurodyta kita licenci
 | portal | 1853, 3111–3113 | FMA50735 hepatic portal vein |
 | hepaticArtery | 3114–3117 | FMA14771 common hepatic artery |
 | pancreas | 1895, 1896, 2629, 2630 | FMA7198 |
+| skin | 2810 (tik liemuo: z 700–1470 mm, |x| < 185 mm) | FMA7163 skin |
 
 ## Laikini (savo) modeliai ir tekstūros
 
 | Kas | Kur | Ką reikia padaryti |
 | --- | --- | --- |
-| Kūnas (kapsulė), žaizdos kraštai, pilvaplėvė, fascija | `src/scene/OperatingScene.ts` | Pakeisti tikru odos ir pilvo sienos modeliu (BodyParts3D arba HuBMAP oda) |
+| Žaizdos kraštai (oda, poodis, fascija, pilvaplėvė), pilvaplėvės ir fascijos elipsės | `src/scene/wound.ts` | Procedūrinė geometrija; pilvo sienos raumenų (tiesiojo raumens) dar nėra. Kapsulė lieka tik kaip atsarginis kūnas, jei modelis neįsikelia |
 | Peilis, rankos, skėtiklis, spaustukas, servetėlės, siūlai, segiklio kabės, balionas, tvarstis | `src/scene/OperatingScene.ts` | Modeliuoti Blender skriptais pagal bendras formas, be logotipų |
 | Operacinė: stalas, lempos, anestezijos aparatas, monitorius, stovai | `src/scene/room.ts` | Modeliuoti Blender skriptais |
 | Pjautuvinis raištis, kepenų ir dvylikapirštės raištis (spaudimo zona) | `src/scene/OperatingScene.ts` | Paprastos formos; tikras raištis BodyParts3D nerastas part-of rinkinyje |
