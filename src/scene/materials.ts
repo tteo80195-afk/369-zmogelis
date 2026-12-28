@@ -82,3 +82,37 @@ if (GAUZE.map) GAUZE.map.repeat.set(3, 3);
 
 /** Tamsus polimeras / medis (peilio rankena). */
 export const HANDLE = new THREE.MeshStandardMaterial({ color: 0x2a1d14, roughness: 0.55, metalness: 0, roughnessMap: brushed });
+
+/** Matinis (satininis) plienas didelėms plokštumoms (skėtiklio mentė): šiurkštesnis šlifavimas, be veidrodinio atspindžio. */
+const satin = canvasTex(128, 128, (g) => {
+  const r = rng(91);
+  for (let y = 0; y < 128; y++) {
+    const v = 120 + Math.round(r() * 50);
+    g.fillStyle = `rgb(${v},${v},${v})`;
+    g.fillRect(0, y, 128, 1);
+  }
+}, false);
+export const STEEL_SATIN = new THREE.MeshStandardMaterial({ color: 0x80888e, metalness: 1, roughness: 1, roughnessMap: satin });
+if (!satin) STEEL_SATIN.roughness = 0.5;
+
+/** Suvyniotas marlės tvarstis: audinio pynimas ir įstrižos vijų briaunos (cilindro UV: u – aplink, v – išilgai). */
+export const GAUZE_ROLL = new THREE.MeshStandardMaterial({ color: 0xece6da, roughness: 0.97, map: canvasTex(128, 128, (g) => {
+  const r = rng(53);
+  g.fillStyle = '#dcd6c8';
+  g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 32; i++) {
+    const v = 236 + Math.round(r() * 14);
+    g.fillStyle = `rgb(${v},${v - 3},${v - 9})`;
+    g.fillRect(i * 4, 0, 2.4, 128);
+    g.fillRect(0, i * 4, 128, 2.4);
+  }
+  // Vijų briaunos: įstrižos šešėlinės linijos (kiekviena vija – sluoksnio kraštas)
+  g.strokeStyle = 'rgba(120,110,95,0.55)';
+  g.lineWidth = 2;
+  for (let k = -4; k < 8; k++) {
+    g.beginPath();
+    g.moveTo(0, k * 22);
+    g.lineTo(128, k * 22 + 40);
+    g.stroke();
+  }
+}, true) });

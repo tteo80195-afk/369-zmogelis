@@ -49,7 +49,7 @@ export class OperatingScene {
   private readonly bloodPool: THREE.Mesh;
   private readonly bloodMat: THREE.MeshStandardMaterial;
   private readonly knife: THREE.Group;
-  private readonly knifeFix: THREE.Mesh;
+  private readonly knifeFix: THREE.Object3D;
   private readonly packs = new Map<TargetId, THREE.Mesh>();
   private readonly liverPacks: THREE.Group;
   private readonly retractor: THREE.Group;

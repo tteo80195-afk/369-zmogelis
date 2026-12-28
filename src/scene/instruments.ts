@@ -1,3 +1,4 @@
+import { mergeStatic } from './merge';
 import { STEEL, STEEL_DARK } from './materials';
 import * as THREE from 'three';
 import type { ToolId } from '../game/data';
@@ -19,7 +20,8 @@ function plate(pts: [number, number][], d: number, m: THREE.Material): THREE.Mes
 const darkSteel = STEEL_DARK;
 const plastic = new THREE.MeshStandardMaterial({ color: 0x2a6a9a, roughness: 0.5 });
 const white = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.95 });
-const glove = new THREE.MeshPhysicalMaterial({ color: 0xdcc59a, roughness: 0.4, clearcoat: 0.5, clearcoatRoughness: 0.3, sheen: 0.4, sheenColor: new THREE.Color(0xfff0d0) });
+// Lateksinė pirštinė: šviesiai gelsva, pusiau matinė, plonas blizgus sluoksnis
+const glove = new THREE.MeshPhysicalMaterial({ color: 0xd9c49e, roughness: 0.5, clearcoat: 0.35, clearcoatRoughness: 0.35, sheen: 0.5, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xf3e4c4) });
 const gold = new THREE.MeshStandardMaterial({ color: 0xd6b25a, metalness: 1, roughness: 0.25 });
 
 /**
@@ -115,10 +117,35 @@ export function buildInstrument(id: ToolId): THREE.Group {
     case 'scalpel': {
       g = new THREE.Group();
       // Rankena nr. 3 su grioveliais ir pilvoti ašmenys nr. 10
-      g.add(plate([[-0.0045, 0.03], [0.0045, 0.03], [0.005, 0.15], [-0.005, 0.15]], 0.003, steel));
-      for (let i = 0; i < 5; i++) g.add(box(0.008, 0.0012, 0.0036, darkSteel, 0, 0.1 + i * 0.008, 0));
-      const blade = plate([[0.004, 0.032], [0.004, 0.012], [0.002, 0.003], [-0.002, 0.0], [-0.006, 0.006], [-0.007, 0.016], [-0.004, 0.032]], 0.0006, new THREE.MeshStandardMaterial({ color: 0xe8ecef, metalness: 1, roughness: 0.08 }));
-      g.add(blade);
+      // T30: rankena nr. 3 – siaurėja link ašmenų, apvalinti kraštai, rifliuota rankenos dalis, ašmenų griovelis
+      const hs = new THREE.Shape();
+      hs.moveTo(-0.0032, 0.03);
+      hs.lineTo(0.0032, 0.03);
+      hs.bezierCurveTo(0.0045, 0.06, 0.0052, 0.1, 0.005, 0.135);
+      hs.quadraticCurveTo(0.0048, 0.15, 0, 0.152);
+      hs.quadraticCurveTo(-0.0048, 0.15, -0.005, 0.135);
+      hs.bezierCurveTo(-0.0052, 0.1, -0.0045, 0.06, -0.0032, 0.03);
+      const hg = new THREE.ExtrudeGeometry(hs, { depth: 0.0024, bevelEnabled: true, bevelThickness: 0.0007, bevelSize: 0.0009, bevelSegments: 2, curveSegments: 6 });
+      hg.translate(0, 0, -0.0012);
+      g.add(new THREE.Mesh(hg, steel));
+      // Rifliavimas: smulkūs skersiniai grioveliai abiejose pusėse
+      for (let i = 0; i < 9; i++) for (const z of [-0.0021, 0.0021]) g.add(box(0.0086, 0.0009, 0.0006, darkSteel, 0, 0.088 + i * 0.0045, z));
+      // Ašmenų laikiklio griovelis
+      g.add(box(0.0012, 0.012, 0.0028, darkSteel, 0, 0.036, 0));
+      // Ašmenys nr. 10: pilvotas pjaunamasis kraštas, tiesi nugarėlė, anga laikikliui
+      const bs = new THREE.Shape();
+      bs.moveTo(-0.0035, 0.033);
+      bs.lineTo(-0.0035, 0.012);
+      bs.quadraticCurveTo(-0.0035, 0.002, 0.0005, -0.001);
+      bs.quadraticCurveTo(0.0075, 0.004, 0.0068, 0.018);
+      bs.lineTo(0.0042, 0.033);
+      bs.closePath();
+      const hole = new THREE.Path();
+      hole.moveTo(-0.0008, 0.03); hole.lineTo(0.0008, 0.03); hole.lineTo(0.0008, 0.02); hole.lineTo(-0.0008, 0.02); hole.closePath();
+      bs.holes.push(hole);
+      const bg = new THREE.ExtrudeGeometry(bs, { depth: 0.0003, bevelEnabled: true, bevelThickness: 0.00015, bevelSize: 0.0006, bevelSegments: 1, curveSegments: 6 });
+      bg.translate(0, 0, -0.00015);
+      g.add(new THREE.Mesh(bg, steel));
       break;
     }
     case 'scissors': g = scissorType(0.035, 0.005, 0.15); break;
@@ -174,19 +201,43 @@ export function buildInstrument(id: ToolId): THREE.Group {
     }
     case 'hands':
     default: {
+      // T30: ranka chirurginėje pirštinėje – suplotas delnas, pirštai iš dviejų dalių (sulenkti per krumplius),
+      // nykštys į šoną, rankogalis ties riešu
       g = new THREE.Group();
-      const palm = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.04, 4, 12), glove);
-      palm.scale.set(1, 1, 0.45);
-      palm.position.y = 0.04;
+      const palm = new THREE.Mesh(new THREE.CapsuleGeometry(0.024, 0.038, 4, 12), glove);
+      palm.scale.set(1.05, 1, 0.42);
+      palm.position.y = 0.045;
       g.add(palm);
+      const lens = [0.026, 0.03, 0.028, 0.022];
       for (let i = 0; i < 4; i++) {
-        const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.006, 0.03, 4, 8), glove);
-        f.position.set(-0.015 + i * 0.01, 0.0, 0);
-        g.add(f);
+        const x = -0.0155 + i * 0.0103;
+        const base = new THREE.Group();
+        base.position.set(x, 0.022, 0);
+        base.rotation.x = 0.25;
+        const p1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.0055, lens[i]! * 0.5, 3, 8), glove);
+        p1.position.y = -lens[i]! * 0.3;
+        const tip = new THREE.Group();
+        tip.position.y = -lens[i]! * 0.55;
+        tip.rotation.x = 0.45;
+        const p2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.005, lens[i]! * 0.42, 3, 8), glove);
+        p2.position.y = -lens[i]! * 0.25;
+        tip.add(p2);
+        base.add(p1, tip);
+        g.add(base);
       }
+      const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.0065, 0.026, 3, 8), glove);
+      thumb.position.set(0.026, 0.04, 0.006);
+      thumb.rotation.set(0.3, 0, 0.75);
+      g.add(thumb);
+      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.024, 0.03, 18, 1, true), glove);
+      cuff.scale.set(1, 1, 0.55);
+      cuff.position.y = 0.085;
+      g.add(cuff);
       break;
     }
   }
+  // T30: daug dalių turintys modeliai (skalpelis, pirštinės) – po vieną tinklelį medžiagai (mažiau piešimo komandų)
+  if (id === 'scalpel' || id === 'hands') g = mergeStatic(g);
   g.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) o.castShadow = true;
   });

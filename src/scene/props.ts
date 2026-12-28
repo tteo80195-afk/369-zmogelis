@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { GAUZE, HANDLE, STEEL, weave } from './materials';
+import { GAUZE, GAUZE_ROLL, HANDLE, STEEL, STEEL_SATIN, weave } from './materials';
 
 /**
  * T27: tikresni daiktai lauke – peilis, marlės ritinėliai, servetėlės, Balfour skėtiklis.
@@ -77,30 +77,44 @@ export function buildKnife(): THREE.Group {
  * Peilio tvirtinimas: du suvynioti marlės ritinėliai abipus peilio ir du pleistro juostelės per juos.
  * Vietinė plokštuma XY – odos plokštuma, +z – iš kūno (išilgai peilio rankenos).
  */
-export function buildGauzeFix(): THREE.Mesh {
-  const parts: THREE.BufferGeometry[] = [];
+export function buildGauzeFix(): THREE.Group {
+  const g = new THREE.Group();
+  const rolls: THREE.BufferGeometry[] = [];
   for (const sy of [-1, 1]) {
-    const roll = new THREE.CylinderGeometry(0.0085, 0.0085, 0.05, 18, 1);
-    roll.rotateZ(Math.PI / 2);
-    roll.translate(0, sy * 0.02, 0.008);
-    parts.push(roll);
-    // Įvyniojimo sluoksniai galuose (šiek tiek platesni žiedai)
-    for (const sx of [-1, 1]) {
-      const ring = new THREE.TorusGeometry(0.0083, 0.0011, 6, 18);
-      ring.rotateY(Math.PI / 2);
-      ring.translate(sx * 0.0245, sy * 0.02, 0.008);
-      parts.push(ring);
+    // Minkštas ritinėlis: šiek tiek suspaustas (prispaustas pleistru), nelygus paviršius
+    const roll = new THREE.CylinderGeometry(0.0085, 0.0085, 0.05, 16, 4);
+    const p = roll.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const a = Math.atan2(z, x);
+      const lump = 1 + 0.06 * Math.sin(a * 5 + y * 140 + sy) + 0.04 * Math.sin(y * 260 + a * 3);
+      const squash = 0.78; // suspausta žemyn (z – vėliau statmenai odai)
+      p.setXYZ(i, x * lump, y * (1 - 0.04 * Math.abs(Math.sin(a))), z * lump * squash);
     }
+    roll.computeVertexNormals();
+    roll.rotateZ(Math.PI / 2); // ašis – x; suplota z kryptimi (statmenai odai)
+    roll.translate(0, sy * 0.02, 0.0068);
+    rolls.push(roll);
   }
+  const rm = new THREE.Mesh(merge(rolls), GAUZE_ROLL);
+  // Pleistro juostelės per ritinėlius: išlinkusios pagal jų formą
+  const tapes: THREE.BufferGeometry[] = [];
   for (const sx of [-1, 1]) {
-    const tape = new THREE.BoxGeometry(0.01, 0.07, 0.0008);
-    tape.translate(sx * 0.014, 0, 0.0172);
-    parts.push(tape);
+    const tape = new THREE.PlaneGeometry(0.01, 0.075, 1, 12);
+    const tp = tape.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < tp.count; i++) {
+      const y = tp.getY(i);
+      const over = Math.max(0, 1 - ((Math.abs(y) - 0.02) / 0.0085) ** 2);
+      tp.setZ(i, 0.0005 + (Math.abs(y) < 0.02 + 0.0085 ? Math.sqrt(over) * 0.0135 : 0) + (Math.abs(y) < 0.02 - 0.0085 ? 0.0135 : 0));
+    }
+    tape.computeVertexNormals();
+    tape.translate(sx * 0.014, 0, 0);
+    tapes.push(tape);
   }
-  const m = new THREE.Mesh(merge(parts), GAUZE);
-  m.castShadow = true;
-  m.receiveShadow = true;
-  return m;
+  const tm = new THREE.Mesh(merge(tapes), GAUZE);
+  for (const m of [rm, tm]) { m.castShadow = true; m.receiveShadow = true; }
+  g.add(rm, tm);
+  return g;
 }
 
 /** Servetėlė: sulankstyta, susiraukšlėjusi (viršūnių poslinkis), apie 5,6 × 4,6 cm. */
@@ -137,7 +151,7 @@ export function spongeMaterial(): THREE.MeshStandardMaterial {
  * Balfour pilvo skėtiklis: stačiakampis rėmas, dvi šoninės vielinės (langelinės) mentės, įstatytos į žaizdos kraštus,
  * ir lenkta vidurinė mentė viršutiniame žaizdos krašte; sparnuotos veržlės ant stovų. Viskas – viena geometrija, plienas.
  */
-export function buildBalfour(z0: number, z1: number, halfW: number, yTop: number): THREE.Mesh {
+export function buildBalfour(z0: number, z1: number, halfW: number, yTop: number): THREE.Group {
   const parts: THREE.BufferGeometry[] = [];
   const zc = (z0 + z1) / 2, frameX = halfW + 0.04, zA = z0 - 0.015, zB = z1 + 0.03;
   const bar = (a: THREE.Vector3, b: THREE.Vector3, r: number) => {
@@ -195,11 +209,15 @@ export function buildBalfour(z0: number, z1: number, halfW: number, yTop: number
     bp.setXYZ(i, x * (1 - 0.15 * v), yy, zz);
   }
   blade.computeVertexNormals();
-  parts.push(blade);
   bar(new THREE.Vector3(0, yTop, zA + 0.005), new THREE.Vector3(0, yTop, zA - 0.01), 0.004);
   const m = new THREE.Mesh(merge(parts), STEEL);
   m.castShadow = true;
-  return m;
+  // T30: didelė mentės plokštuma – satininis (matinis) plienas, kad neakintų
+  const bm = new THREE.Mesh(blade, STEEL_SATIN);
+  bm.castShadow = true;
+  const g = new THREE.Group();
+  g.add(m, bm);
+  return g;
 }
 
 /**

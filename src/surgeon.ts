@@ -858,9 +858,10 @@ window.addEventListener('resize', () => {
 // Testams ir matavimams
 (window as unknown as Record<string, unknown>).__perf = stats;
 (window as unknown as Record<string, unknown>).__world = world;
+const lastFrame = { calls: 0, triangles: 0 };
 (window as unknown as Record<string, unknown>).__budget = (): FrameBudget => {
   const t = measureTextures(world.scene, post.targets());
-  return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, textures: t.count, textureMB: +t.textureMB.toFixed(2), targetsMB: +t.targetsMB.toFixed(2) };
+  return { calls: lastFrame.calls, triangles: lastFrame.triangles, textures: t.count, textureMB: +t.textureMB.toFixed(2), targetsMB: +t.targetsMB.toFixed(2) };
 };
 (window as unknown as Record<string, unknown>).__quality = () => ({ quality, pixelRatio: dynRes.current(), info: { ...renderer.info.memory } });
 (window as unknown as Record<string, unknown>).__quiz = () => (quiz ? { want: quiz.items[quiz.i], i: quiz.i, n: quiz.items.length } : null);
@@ -931,6 +932,9 @@ renderer.setAnimationLoop(() => {
   prev = now;
   renderer.info.reset();
   post.render(world.scene, world.camera);
+  // Užbaigto kadro skaičiai (testai skaito juos, ne skaitiklį kadro viduryje)
+  lastFrame.calls = renderer.info.render.calls;
+  lastFrame.triangles = renderer.info.render.triangles;
   stats.tick(renderer, `Kokybė ${quality} · raiška ×${dynRes.current().toFixed(2)} · šeiderių programų ${renderer.info.programs?.length ?? 0}`);
 });
 

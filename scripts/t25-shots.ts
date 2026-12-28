@@ -93,7 +93,8 @@ for (const q of qualities) {
       while (performance.now() - t0 < 3000) { await new Promise((res) => requestAnimationFrame(() => res(0))); n++; }
       return +(n / ((performance.now() - t0) / 1000)).toFixed(1);
     });
-    out.push({ view, q, ...b, swiftshaderFps: fps, file, errors: errors.slice(0, 3) });
+    const vis = await page.evaluate(`(() => { const w = window.__world; const out = {}; w.scene.traverseVisible((o) => { if (o.isMesh) { let p = o; while (p.parent && p.parent !== w.scene) p = p.parent; const k = (p.name || p.type) + '/' + (o.name || o.geometry.type); out[k] = (out[k] || 0) + 1; } }); return Object.entries(out).sort((a, b) => b[1] - a[1]).slice(0, 6); })()`);
+    out.push({ view, q, ...b, swiftshaderFps: fps, file, errors: errors.slice(0, 3), vis });
     await page.close();
   }
 }
