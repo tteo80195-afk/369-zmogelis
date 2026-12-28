@@ -3,7 +3,7 @@ import type { Snapshot } from '../game/engine';
 import { hitPoint, type StabPoint } from '../game/stab';
 import type { TargetId } from '../game/data';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
@@ -155,6 +155,19 @@ export class OperatingScene {
     const skinMat = tissue(TISSUE.skin).clone();
     skinMat.side = THREE.DoubleSide;
     addWoundCut(skinMat);
+    // T33: oda piešiama tik operacinio lauko dėžėje (anga + paraštė, visa kita po apklotu) – nukirsti kūno kraštai
+    // (šonai ties stalu, klubai, kaklas) niekada nesimato
+    {
+      const prev = skinMat.onBeforeCompile;
+      skinMat.onBeforeCompile = (sh, r) => {
+        prev.call(skinMat, sh, r);
+        sh.uniforms.uSkinBox = OperatingScene.skinBox;
+        sh.fragmentShader = sh.fragmentShader
+          .replace('uniform vec4 uWound;', 'uniform vec4 uWound;\nuniform vec4 uSkinBox;')
+          .replace('void main() {', 'void main() {\n  if (uSkinBox.w > 0.5 && (abs(vWoundPos.x) > uSkinBox.x || vWoundPos.z < uSkinBox.y || vWoundPos.z > uSkinBox.z)) discard;');
+      };
+      skinMat.customProgramCacheKey = () => 'wound-cut-skinbox';
+    }
     this.torsoMat = skinMat;
     const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.75, 8, 24), skinMat);
     torso.customDepthMaterial = this.woundDepthMat();
@@ -445,6 +458,10 @@ export class OperatingScene {
     this.skinOrig = (mesh.geometry.getAttribute('position').array as Float32Array).slice();
     const box = new THREE.Box3().setFromObject(mesh);
     this.tableTop.position.y = box.min.y - 0.03;
+    // T33: apklotas guli ant kūno (nuo kaklo iki kojų), užuolaida ties kaklu, rankos ant lentų
+    this.drape.geometry.dispose();
+    this.drape.geometry = this.buildDrape();
+    this.buildAnesthesiaCorner();
     // Pjūvio linija, juosta ir vedamas pjūvis seka odos paviršių visu ilgiu
     this.fitIncisionToSkin();
     const ym = this.heightAt(0, -0.22);
@@ -519,7 +536,7 @@ export class OperatingScene {
     this.skinMask = mask;
     // Viskas, kas guli ant odos
     this.drape.geometry.dispose();
-    this.drape.geometry = this.region === 'chest' ? drapeGeometry(0.17, -0.63, -0.405, (x, z) => this.skinOrNaN(x, z)) : drapeGeometry(0.135, -0.43, -0.01);
+    this.drape.geometry = this.buildDrape();
     if (this.cutFitted) this.fitIncisionToSkin();
     this.woundShapeKey = '';
     const ym = this.heightAt(0, -0.22);
@@ -530,6 +547,197 @@ export class OperatingScene {
     const ds = this.chestParts.get('drainSites');
     if (ds) for (const c of ds.children) if (!(c as THREE.Mesh).geometry || (c as THREE.Mesh).geometry.type !== 'CylinderGeometry') c.position.y = this.heightAt(c.position.x, c.position.z) + 0.002;
     this.wound.fatMm = p.fatMm;
+  }
+
+  // ---------- T33: apklotai ant kūno, anesteziologo užuolaida, rankos ir kojos ----------
+  /** Kojų (po apklotu) aukštis virš stalo: dvi kojos, siaurėjančios link pėdų, pėdos pakelia apklotą. */
+  private legsY(x: number, z: number, tableY: number): number {
+    if (z < 0.02 || z > 0.84) return -1;
+    let best = -1;
+    const t = Math.min(1, (z - 0.02) / 0.7);
+    const r = 0.085 - 0.04 * t; // šlaunis → blauzda
+    const sx = this.bodyKey ? this.bodySx(0.05) : 1;
+    for (const s of [-1, 1]) {
+      const xc = s * (0.1 * sx - 0.03 * t);
+      const dx = x - xc;
+      if (Math.abs(dx) < r) best = Math.max(best, tableY + r + Math.sqrt(r * r - dx * dx) * 0.85);
+      // Pėdos: pirštai į viršų (z ≈ 0.76–0.82)
+      if (z > 0.74 && Math.abs(dx) < 0.045) best = Math.max(best, tableY + 0.06 + 0.11 * Math.exp(-(((z - 0.78) / 0.03) ** 2)));
+    }
+    return best;
+  }
+  /** Rankos ant rankų lentų (statmenai stalui, ties pečiais). */
+  private armY(x: number, z: number, tableY: number): number {
+    if (z < -0.62 || z > -0.5 || Math.abs(x) < 0.3 || Math.abs(x) > 0.78) return -1;
+    const dz = (z + 0.56) / 0.045;
+    return Math.abs(dz) < 1 ? tableY + 0.015 + 0.04 * Math.sqrt(1 - dz * dz) : tableY + 0.015;
+  }
+  /**
+   * Apklotas: vienas lakštas, gulintis ant kūno ir kojų, su raukšlėmis, nukarantis per stalo kraštus (šonuose ir kojūgalyje),
+   * su anga operaciniam laukui (tik ten, kur yra oda) ir anesteziologo užuolaida ties kaklu (ta pati geometrija).
+   */
+  /** Odos matomumo dėžė (x pusplotis, z nuo, z iki, įjungta). */
+  static readonly skinBox = { value: new THREE.Vector4(0, 0, 0, 0) };
+  private buildDrape(): THREE.BufferGeometry {
+    const chest = this.region === 'chest';
+    const HX = chest ? 0.17 : 0.135, HZ0 = chest ? -0.63 : -0.43, HZ1 = chest ? -0.405 : -0.035;
+    OperatingScene.skinBox.value.set(HX + 0.035, HZ0 - 0.035, HZ1 + 0.03, 1);
+    const tableY = this.tableTop.position.y + 0.03;
+    const TX = 0.31, TZ1 = 0.85; // stalo kraštai
+    const st = 0.02, X0 = -0.8, X1 = 0.8, Z0 = -0.66, Z1 = 1.05;
+    const NX = Math.round((X1 - X0) / st) + 1, NZ = Math.round((Z1 - Z0) / st) + 1;
+    const H = new Float32Array(NX * NZ);
+    const hx = (z: number) => (z < HZ0 + 0.045 ? HX - (HZ0 + 0.045 - z) * 2.4 : HX);
+    const hole = (x: number, z: number) => Math.abs(x) < hx(z) && z > HZ0 && z < HZ1 && !Number.isNaN(this.skinOrNaN(x, z));
+    // 1) Aukščių laukas: oda, kojos, rankos, stalas; už stalo – nukarimas
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+      const x = X0 + i * st, z = Z0 + j * st;
+      const sk = this.skinOrNaN(x, z);
+      let y = tableY + 0.004;
+      if (!Number.isNaN(sk)) {
+        // Lakštas storesnis už tinklelio paklaidą (oda nepralenda); prie angos krašto nusileidžia iki odos
+        const dX = Math.max(0, Math.abs(x) - hx(Math.max(HZ0, Math.min(HZ1, z)))), dZ = Math.max(0, HZ0 - z, z - HZ1);
+        const dEdge = Math.hypot(dX, dZ);
+        y = Math.max(y, sk + 0.002 + 0.013 * Math.min(1, dEdge / 0.025));
+      }
+      y = Math.max(y, this.legsY(x, z, tableY) + 0.006, this.armY(x, z, tableY) + 0.006);
+      const outX = Math.abs(x) - TX, outZ = z - TZ1;
+      const onArm = this.armY(x, z, tableY) > 0;
+      if (!onArm && (outX > 0 || outZ > 0)) {
+        const d = Math.max(outX, outZ);
+        y = tableY + 0.004 - Math.min(0.5, d * 18); // staigus nukarimas per kraštą
+      }
+      H[j * NX + i] = y;
+    }
+    // 2) Minkštumas: lakštas neprigula prie kiekvienos odos raukšlės (išlyginimas), angos kraštas – ant odos
+    for (let pass = 0; pass < 2; pass++) {
+      const C = H.slice();
+      for (let j = 1; j < NZ - 1; j++) for (let i = 1; i < NX - 1; i++) {
+        const y0 = C[j * NX + i]!;
+        if (y0 < tableY - 0.01) continue;
+        const avg = (C[j * NX + i - 1]! + C[j * NX + i + 1]! + C[(j - 1) * NX + i]! + C[(j + 1) * NX + i]! + 4 * y0) / 8;
+        H[j * NX + i] = Math.max(y0 - 0.001, avg); // išlyginta, bet beveik ne žemiau paviršiaus
+      }
+    }
+    // 3) Geometrija su raukšlėmis
+    const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+      let x = X0 + i * st, z = Z0 + j * st;
+      let y = H[j * NX + i]!;
+      const hang = y < tableY - 0.01;
+      // Raukšlės: viršuje smulkios, nukarusiame krašte – stambios klostės
+      const n = Math.sin(x * 37 + z * 11) * Math.cos(z * 29 - x * 7);
+      if (hang) {
+        const depth = (tableY - y) / 0.5;
+        if (Math.abs(x) > TX) x += Math.sign(x) * (0.006 + 0.012 * Math.sin(z * 31) * depth);
+        if (z > TZ1) z += 0.006 + 0.012 * Math.sin(x * 33) * depth;
+      } else if (!hole(x, z)) y += 0.0025 * n;
+      pos.push(x, y, z);
+      uv.push(i / (NX - 1), j / (NZ - 1));
+    }
+    for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) {
+      const a = j * NX + i, b = a + 1, c = a + NX, d = c + 1;
+      const cx = X0 + (i + 0.5) * st, cz = Z0 + (j + 0.5) * st;
+      if (hole(cx, cz)) continue;
+      // Nukaręs kraštas baigiasi ~0,45 m virš grindų (tolimesnis lakštas nereikalingas)
+      if (H[a]! < 0.4 && H[b]! < 0.4 && H[c]! < 0.4 && H[d]! < 0.4) continue;
+      idx.push(a, c, b, b, c, d);
+    }
+    const sheet = new THREE.BufferGeometry();
+    sheet.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    sheet.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    sheet.setIndex(idx);
+    sheet.computeVertexNormals();
+    // 4) Anesteziologo užuolaida ties kaklu: vertikalus lakštas su klostėmis
+    const scr = new THREE.PlaneGeometry(0.95, 0.62, 38, 12);
+    const sp = scr.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < sp.count; i++) {
+      const x = sp.getX(i), yy = sp.getY(i);
+      sp.setXYZ(i, x, tableY + 0.31 + yy, Z0 - 0.005 + 0.012 * Math.sin(x * 26) * (0.4 + (0.31 - yy) * 1.2) - Math.max(0, 0.31 - yy - 0.5) * 0.15);
+    }
+    scr.computeVertexNormals();
+    const g = mergeGeometries([sheet, scr], false) ?? sheet;
+    g.computeBoundingSphere();
+    return g;
+  }
+  private anesthesia: THREE.Group | null = null;
+  private headMat: THREE.MeshStandardMaterial | null = null;
+  /** Užuolaidos lankas, galva su intubacijos vamzdeliu ir kvėpavimo žarna į aparatą, rankų lentos. */
+  private buildAnesthesiaCorner(): void {
+    if (this.anesthesia) return;
+    const tableY = this.tableTop.position.y + 0.03;
+    const g = new THREE.Group();
+    g.name = 'anesthesia';
+    const arch = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.42, tableY - 0.05, -0.665), new THREE.Vector3(-0.4, tableY + 0.6, -0.665),
+      new THREE.Vector3(0, tableY + 0.64, -0.665), new THREE.Vector3(0.4, tableY + 0.6, -0.665), new THREE.Vector3(0.42, tableY - 0.05, -0.665)]), 32, 0.008, 8), STEEL);
+    // Galva – atskira paprasta odos medžiaga (odos medžiaga už lauko dėžės nepiešiama); spalva – pagal pacientą
+    this.headMat = new THREE.MeshStandardMaterial({ color: 0xc98f74, roughness: 0.6 });
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.095, 20, 14), this.headMat);
+    head.scale.set(0.9, 0.85, 1.1);
+    head.position.set(0, tableY + 0.09, -0.83);
+    const capM = new THREE.Mesh(new THREE.SphereGeometry(0.1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x7fa6c8, roughness: 0.9 }));
+    capM.rotation.x = -Math.PI / 2 - 0.3;
+    capM.position.set(0, tableY + 0.09, -0.86);
+    const plastic = new THREE.MeshStandardMaterial({ color: 0xe8eef0, roughness: 0.3, transparent: true, opacity: 0.9 });
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, tableY + 0.13, -0.76), new THREE.Vector3(0, tableY + 0.2, -0.79), new THREE.Vector3(-0.05, tableY + 0.24, -0.86)]), 16, 0.006, 8), plastic);
+    const hoseMat = new THREE.MeshStandardMaterial({ color: 0x3a6ab0, roughness: 0.5 });
+    const hose = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.05, tableY + 0.24, -0.86), new THREE.Vector3(-0.25, tableY + 0.3, -1.0), new THREE.Vector3(-0.55, tableY + 0.15, -1.3), new THREE.Vector3(-0.72, 1.05, -1.4)]), 40, 0.012, 8), hoseMat);
+    g.add(arch, head, capM, tube, hose);
+    // Rankų lentos (minkštos, tamsios) – rankos ant jų po apklotu
+    const boardMat = new THREE.MeshStandardMaterial({ color: 0x23323a, roughness: 0.7 });
+    for (const sx of [-1, 1]) {
+      const board = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.03, 0.14), boardMat);
+      board.position.set(sx * 0.55, tableY - 0.003, -0.56);
+      g.add(board);
+    }
+    // Po vieną tinklelį medžiagai; šešėlius meta tik lankas ir lentos (galva, vamzdeliai – už užuolaidos)
+    const merged = mergeStatic(g);
+    merged.name = 'anesthesia';
+    merged.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.receiveShadow = true;
+      m.castShadow = m.material === STEEL || (m.material as THREE.MeshStandardMaterial).color?.getHex() === 0x23323a;
+    });
+    this.scene.add(merged);
+    this.anesthesia = merged;
+    if (this.drapeUnder) this.drapeUnder.visible = false;
+  }
+
+  /** Testams: kamera į nurodytą padėtį (ir lieka ten, kol atnaujinama būsena). */
+  debugCamera(pos: [number, number, number], look: [number, number, number]): void {
+    this.camGoal = { pos: new THREE.Vector3(...pos), look: new THREE.Vector3(...look) };
+    this.camera.position.copy(this.camGoal.pos);
+    this.camLook.copy(this.camGoal.look);
+    this.camera.lookAt(this.camLook);
+    this.camera.updateMatrixWorld(true);
+    this.debugCam = true;
+  }
+  private debugCam = false;
+  /** Testams: odos tinklelio atviri kraštai (briaunos, priklausančios vienam trikampiui) – taškai. */
+  skinBoundary(maxPts = 500): number[][] {
+    if (!this.skinMesh) return [];
+    const g = this.skinMesh.geometry;
+    const pos = g.getAttribute('position') as THREE.BufferAttribute;
+    const idx = g.index;
+    const key = (i: number) => `${Math.round(pos.getX(i) * 1e4)},${Math.round(pos.getY(i) * 1e4)},${Math.round(pos.getZ(i) * 1e4)}`;
+    const edges = new Map<string, [number, number, number]>();
+    const T = idx ? idx.count / 3 : pos.count / 3;
+    const vi = (t: number, k: number) => (idx ? idx.getX(t * 3 + k) : t * 3 + k);
+    for (let t = 0; t < T; t++) for (let k = 0; k < 3; k++) {
+      const a = vi(t, k), b = vi(t, (k + 1) % 3);
+      const ka = key(a), kb = key(b);
+      const e = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
+      const cur = edges.get(e);
+      if (cur) cur[2]++; else edges.set(e, [a, b, 1]);
+    }
+    const pts: number[][] = [];
+    for (const [a, b, n] of edges.values()) if (n === 1) pts.push([(pos.getX(a) + pos.getX(b)) / 2, (pos.getY(a) + pos.getY(b)) / 2, (pos.getZ(a) + pos.getZ(b)) / 2]);
+    const step = Math.max(1, Math.floor(pts.length / maxPts));
+    return pts.filter((_, i) => i % step === 0);
   }
 
   /** Testams: liemens plotis ekrane (ekrano pločio dalimis) kūno lygyje z. */
@@ -625,6 +833,7 @@ export class OperatingScene {
     // Odos tonas: tekstūros spalva padauginama santykiu su baziniu odos tonu (tiesinėje erdvėje)
     const base = new THREE.Color(TISSUE.skin.color), tone = new THREE.Color(SKIN_TONES[p.skin] ?? TISSUE.skin.color);
     this.torsoMat.color.setRGB(tone.r / base.r, tone.g / base.g, tone.b / base.b);
+    this.headMat?.color.copy(tone);
     // Randai (paciento dešinė – −x): vidurinė laparotomija, apendektomija (McBurney), cholecistektomija (Kocher),
     // cezario pjūvis (Pfannenstiel), kirkšnies išvarža
     if (!this.scarMat) {
@@ -680,6 +889,7 @@ export class OperatingScene {
     this.lamp.color.setHex(st.lampColor);
     this.lamp.intensity = st.lampIntensity;
     this.fill.intensity = st.fill;
+    (this.drape.material as THREE.MeshStandardMaterial).color.setHex(st.drape);
     (this.scene.background as THREE.Color).setHex(st.bg);
     (this.scene.fog as THREE.Fog).color.setHex(st.bg);
     if (this.monitorCanvas) this.setMonitorCanvas(this.monitorCanvas);
@@ -749,12 +959,22 @@ export class OperatingScene {
     this.scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
     const prev = renderer.getRenderTarget();
     const parts = [...this.scene.children];
-    for (let i = 0; i < parts.length; i++) {
-      renderer.setRenderTarget(target as THREE.WebGLRenderTarget | null);
-      await renderer.compileAsync(parts[i]!, this.camera, this.scene);
-      onProgress((i + 1) / parts.length);
+    const restore = () => {
+      for (const o of hidden) o.visible = false;
+      this.scene.remove(warm);
+    };
+    try {
+      for (let i = 0; i < parts.length; i++) {
+        renderer.setRenderTarget(target as THREE.WebGLRenderTarget | null);
+        await renderer.compileAsync(parts[i]!, this.camera, this.scene);
+        onProgress((i + 1) / parts.length);
+      }
+    } catch (e) {
+      restore(); // nepavykus – nieko nepaliekame matomo
+      throw e;
+    } finally {
+      renderer.setRenderTarget(prev);
     }
-    renderer.setRenderTarget(prev);
     return () => {
       for (const o of hidden) o.visible = false;
       this.scene.remove(warm);
@@ -1515,14 +1735,14 @@ export class OperatingScene {
     this.lz0 = chest ? OperatingScene.CHEST_Z0 : OperatingScene.LINE_Z0;
     this.lz1 = chest ? OperatingScene.CHEST_Z1 : OperatingScene.LINE_Z1;
     this.drape.geometry.dispose();
-    this.drape.geometry = chest ? drapeGeometry(0.17, -0.63, -0.405, (x, z) => this.skinOrNaN(x, z)) : drapeGeometry(0.135, -0.43, -0.01);
+    this.drape.geometry = this.skinMesh ? this.buildDrape() : chest ? drapeGeometry(0.17, -0.63, -0.405, (x, z) => this.skinOrNaN(x, z)) : drapeGeometry(0.135, -0.43, -0.01);
     // Po pečiais ir kaklu – antras apklotas (pro tarpą tarp odos ir apkloto nesimato stalo)
     if (!this.drapeUnder) {
       this.drapeUnder = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.2).rotateX(-Math.PI / 2), this.drape.material as THREE.Material);
       this.drapeUnder.position.set(0, 0.93, -0.72);
       this.scene.add(this.drapeUnder);
     }
-    this.drapeUnder.visible = chest;
+    this.drapeUnder.visible = chest && !this.anesthesia;
     this.retractor.visible = false;
     if (this.sternRetractor) this.sternRetractor.visible = false;
     // Su lauku susiję daiktai perkeliami į naujos srities centrą
@@ -1995,7 +2215,7 @@ export class OperatingScene {
     const fasciaShut = !!f?.fasciaClosed && !closedDef;
     this.skinClosed.visible = !incised || closedDef || fasciaShut;
     (this.skinClosed.material as THREE.MeshStandardMaterial).color.setHex(closedDef ? 0x8a5a4a : 0x4a2a6a);
-    this.camGoal = s && s.phase !== 'prep' ? (this.region === 'chest' ? CAM_CLOSE_CHEST : this.caseId === 'spleen' ? CAM_CLOSE_SPLEEN : CAM_CLOSE) : CAM_WIDE;
+    if (!this.debugCam) this.camGoal = s && s.phase !== 'prep' ? (this.region === 'chest' ? CAM_CLOSE_CHEST : this.caseId === 'spleen' ? CAM_CLOSE_SPLEEN : CAM_CLOSE) : CAM_WIDE;
     this.woundEdges.visible = incised && !closedDef && !f?.tempClosed;
     this.incisionBand.visible = !incised || (!!f?.fasciaClosed && !closedDef);
     if (!incised) {

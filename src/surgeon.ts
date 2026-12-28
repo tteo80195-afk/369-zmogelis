@@ -127,8 +127,10 @@ const closeLoading = () => {
   (document.getElementById('solo') as HTMLButtonElement | null)?.click();
 });
 const setLoad = (f: number, txt: string) => {
-  (document.getElementById('loadBar') as HTMLElement).style.width = `${Math.round(f * 100)}%`;
-  (document.getElementById('loadTxt') as HTMLElement).textContent = `${txt} · ${Math.round(f * 100)} %`;
+  // Langas gali būti jau uždarytas (testų „menu()“) – tada tik praleidžiama
+  const bar = document.getElementById('loadBar'), t = document.getElementById('loadTxt');
+  if (bar) bar.style.width = `${Math.round(f * 100)}%`;
+  if (t) t.textContent = `${txt} · ${Math.round(f * 100)} %`;
 };
 async function warmup(): Promise<void> {
   const base = import.meta.env.BASE_URL;
@@ -143,25 +145,34 @@ async function warmup(): Promise<void> {
   world.update(0);
   setLoad(0.35, 'Ruošiamos medžiagos ir šešėliai');
   const restore = await world.prewarm(renderer, post.warmTarget(), (f) => setLoad(0.35 + 0.55 * f, 'Ruošiamos medžiagos ir šešėliai'));
+  // Matomumas atkuriamas bet kuriuo atveju (net jei bandomasis kadras nepavyktų) – kitaip liktų matomi paslėpti daiktai
+  warmRestore = restore;
   // Vienas kadras su viskuo matomu: šešėlių gylio ir apdorojimo šeideriai
   renderer.info.reset();
-  post.render(world.scene, world.camera);
-  restore();
+  try {
+    post.render(world.scene, world.camera);
+  } finally {
+    restore();
+    warmRestore = null;
+  }
   if (snap) world.applySnapshot(snap);
   world.update(0);
   post.render(world.scene, world.camera);
   setLoad(1, 'Pasiruošta – galite pradėti');
-  (document.getElementById('loadStart') as HTMLButtonElement).disabled = false;
-  (document.getElementById('loadMenu') as HTMLButtonElement).disabled = false;
-  (document.getElementById('loadStart') as HTMLButtonElement).focus();
+  const ls = document.getElementById('loadStart') as HTMLButtonElement | null, lm = document.getElementById('loadMenu') as HTMLButtonElement | null;
+  if (ls) { ls.disabled = false; ls.focus(); }
+  if (lm) lm.disabled = false;
   warming = false;
   startup.ready = true;
   startup.readyMs = Math.round(performance.now());
   startup.programs = renderer.info.programs?.length ?? 0;
   console.info(`Paruošta per ${startup.readyMs} ms, šeiderių programų: ${startup.programs}`);
 }
+let warmRestore: (() => void) | null = null;
 void warmup().catch((e) => {
-  console.warn('Išankstinis paruošimas nepavyko, žaidžiama be jo', e);
+  console.error('Išankstinis paruošimas nepavyko', e);
+  warmRestore?.();
+  warmRestore = null;
   warming = false;
   startup.ready = true;
   closeLoading();

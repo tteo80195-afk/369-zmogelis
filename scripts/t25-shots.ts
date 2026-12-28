@@ -49,6 +49,7 @@ for (const q of qualities) {
     const qs = view === 'krutine' ? `case=chest&seed=1` : `case=liver&seed=7`;
     await page.goto(`${url}?mode=chirurgams&${qs}&q=${q}&autores=0&speed=6${process.env.EXTRA ? `&${process.env.EXTRA}` : ""}`);
     await waitReady(page);
+    await page.waitForFunction('!window.__startup || window.__startup.ready', null, { timeout: 180000 });
     await page.evaluate('window.__startup && window.__startup.menu && window.__startup.menu()');
     // Paspaudimas per evaluate: Playwright nelaukia naršymo (kartais užstrigdavo 30 s)
     for (let k = 0; k < 3; k++) {
@@ -94,7 +95,8 @@ for (const q of qualities) {
       return +(n / ((performance.now() - t0) / 1000)).toFixed(1);
     });
     const vis = await page.evaluate(`(() => { const w = window.__world; const out = {}; w.scene.traverseVisible((o) => { if (o.isMesh) { let p = o; while (p.parent && p.parent !== w.scene) p = p.parent; const k = (p.name || p.type) + '/' + (o.name || o.geometry.type); out[k] = (out[k] || 0) + 1; } }); return Object.entries(out).sort((a, b) => b[1] - a[1]).slice(0, 6); })()`);
-    out.push({ view, q, ...b, swiftshaderFps: fps, file, errors: errors.slice(0, 3), vis });
+    const top = await page.evaluate(`window.__world.scene.children.map((c) => c.name || c.type).join(',')`);
+    out.push({ view, q, ...b, swiftshaderFps: fps, file, errors: errors.slice(0, 3), vis, top });
     await page.close();
   }
 }

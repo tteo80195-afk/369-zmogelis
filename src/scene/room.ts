@@ -26,13 +26,15 @@ interface RoomStyle {
   lampIntensity: number;
   fill: number;
   bg: number;
+  /** Apklotų spalva (kiekvienoje operacinėje savi). */
+  drape: number;
 }
 
 export const ROOM_STYLE: Record<RoomVariant, RoomStyle> = {
-  nauja: { floor: 0x9aa4a8, wall: 0xd3dbde, tiles: false, lampKind: 'led', lampColor: 0xf4f8ff, lampIntensity: 12, fill: 0.5, bg: 0x1a2226 },
-  sena: { floor: 0x2a3b3e, wall: 0x3c5a5a, tiles: true, lampKind: 'round', lampColor: 0xfff6e8, lampIntensity: 11, fill: 0.4, bg: 0x0a1014 },
-  palapine: { floor: 0x4a3e2e, wall: 0x5f6044, tiles: false, lampKind: 'bulb', lampColor: 0xffe2b8, lampIntensity: 10, fill: 0.25, bg: 0x0d0c08 },
-  rajono: { floor: 0x6e6a5e, wall: 0x8fb2c4, tiles: true, lampKind: 'round', lampColor: 0xfff2dc, lampIntensity: 11, fill: 0.45, bg: 0x111a20 },
+  nauja: { floor: 0x9aa4a8, wall: 0xd3dbde, tiles: false, lampKind: 'led', lampColor: 0xf4f8ff, lampIntensity: 12, fill: 0.5, bg: 0x1a2226, drape: 0x2c5f86 },
+  sena: { floor: 0x2a3b3e, wall: 0x3c5a5a, tiles: true, lampKind: 'round', lampColor: 0xfff6e8, lampIntensity: 11, fill: 0.4, bg: 0x0a1014, drape: 0x1f5248 },
+  palapine: { floor: 0x4a3e2e, wall: 0x5f6044, tiles: false, lampKind: 'bulb', lampColor: 0xffe2b8, lampIntensity: 10, fill: 0.25, bg: 0x0d0c08, drape: 0x4e5a3a },
+  rajono: { floor: 0x6e6a5e, wall: 0x8fb2c4, tiles: true, lampKind: 'round', lampColor: 0xfff2dc, lampIntensity: 11, fill: 0.45, bg: 0x111a20, drape: 0x3f7a74 },
 };
 
 /** Operacinė pagal sėklą (tolygiai visos 4). */
@@ -97,31 +99,63 @@ export function buildRoom(steel: THREE.Material, variant: RoomVariant = 'sena'):
   g.add(floor);
   const wallTex = st.tiles ? tileTexture(st.wall) : null;
   const wallMat = new THREE.MeshStandardMaterial({ color: wallTex ? 0xffffff : st.wall, map: wallTex, roughness: variant === 'palapine' ? 1 : 0.8 });
-  const wallH = variant === 'palapine' ? 2.6 : 3.2;
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(10, wallH), wallMat);
-  back.position.set(0, wallH / 2, -3);
-  g.add(back);
-  const left = back.clone();
-  left.rotation.y = Math.PI / 2;
-  left.position.set(-3, wallH / 2, 0);
-  const right = back.clone();
-  right.rotation.y = -Math.PI / 2;
-  right.position.set(3, wallH / 2, 0);
-  g.add(left, right);
   if (variant === 'palapine') {
-    // Palapinės stogas: du nuožulnūs brezento lakštai ir stulpai
+    // Lauko palapinė: A formos brezentas nuo kraigo (2,9 m) iki žemės, galinė trikampė siena, kraigo ir šoniniai stulpai
+    const canvasTex = (() => {
+      if (typeof document === 'undefined') return null;
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const x = c.getContext('2d')!;
+      x.fillStyle = '#5f6044';
+      x.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 128; i += 2) { x.fillStyle = `rgba(0,0,0,${0.03 + (i % 6 === 0 ? 0.03 : 0)})`; x.fillRect(0, i, 128, 1); }
+      x.fillStyle = 'rgba(30,28,18,0.35)';
+      x.fillRect(0, 60, 128, 3); // siūlė
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(6, 3);
+      return t;
+    })();
+    const canvas = new THREE.MeshStandardMaterial({ color: canvasTex ? 0xffffff : 0x5f6044, map: canvasTex, roughness: 1, side: THREE.DoubleSide });
+    const ridge = 2.9, half = 2.7, len = 9;
     for (const sx of [-1, 1]) {
-      const roof = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 10), wallMat);
-      roof.rotation.x = Math.PI / 2;
-      roof.rotation.y = sx * 0.42;
-      roof.position.set(sx * 1.5, 3.2, 0);
-      g.add(roof);
+      const slope = new THREE.PlaneGeometry(Math.hypot(half, ridge), len, 1, 18);
+      const pp = slope.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < pp.count; i++) pp.setZ(i, Math.sin(pp.getY(i) * 2.2) * 0.04); // brezento įlinkimai tarp lankų
+      // Plotis – x, ilgis – z (gulsčiai), tada pakreipiama nuo kraigo (x = 0) žemyn iki žemės (x = ±half)
+      slope.rotateX(-Math.PI / 2);
+      slope.rotateZ(-sx * Math.atan2(ridge, half));
+      slope.computeVertexNormals();
+      const m = new THREE.Mesh(slope, canvas);
+      m.position.set(sx * half / 2, ridge / 2, 0);
+      g.add(m);
     }
-    for (const [x, z] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]] as const) {
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 3, 8), new THREE.MeshStandardMaterial({ color: 0x3a3a2a, roughness: 0.8 }));
-      pole.position.set(x, 1.5, z);
+    const back = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(-half, 0), new THREE.Vector2(half, 0), new THREE.Vector2(0, ridge)])), canvas);
+    back.position.set(0, 0, -3);
+    g.add(back);
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x3a3a2a, roughness: 0.8 });
+    const rp = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, len, 8), poleMat);
+    rp.rotation.x = Math.PI / 2;
+    rp.position.set(0, ridge - 0.05, 0);
+    g.add(rp);
+    for (const z of [-2.2, 2.2]) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, ridge, 8), poleMat);
+      pole.position.set(0, ridge / 2, z);
       g.add(pole);
     }
+  } else {
+    const wallH = 3.2;
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(10, wallH), wallMat);
+    back.position.set(0, wallH / 2, -3);
+    g.add(back);
+    const left = back.clone();
+    left.rotation.y = Math.PI / 2;
+    left.position.set(-3, wallH / 2, 0);
+    const right = back.clone();
+    right.rotation.y = -Math.PI / 2;
+    right.position.set(3, wallH / 2, 0);
+    g.add(left, right);
   }
 
   // Operacinės lempos
