@@ -18,7 +18,7 @@ import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js'
 
 const dir = process.argv[2];
 if (!dir) throw new Error('Nurodykite aplanką su OBJ failais');
-const SET = (process.argv[3] ?? 'abdomen') as 'abdomen' | 'chest' | 'thigh';
+const SET = (process.argv[3] ?? 'abdomen') as 'abdomen' | 'chest' | 'thigh' | 'head';
 
 const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => `FJ${a + i}`);
 
@@ -76,7 +76,20 @@ const THIGH: typeof ABDOMEN = SET !== 'thigh' ? {} : {
   profL: { files: filesOf('FMA20797'), tris: 600 },
 };
 
-const GROUPS = SET === 'chest' ? CHEST : SET === 'thigh' ? THIGH : ABDOMEN;
+const HEAD: typeof ABDOMEN = SET !== 'head' ? {} : {
+  // 4 atvejis (epidurinė hematoma): galvos oda (be pečių), kaukolės kaulai, didžiųjų pusrutulių žievė
+  skinHead: { files: ['FJ2810'], tris: 9000, keep: (x, _y, z) => z > 1470 || (z > 1430 && Math.abs(x) < 70) },
+  frontal: { files: ['FJ3200'], tris: 2500 },
+  occipital: { files: ['FJ3309'], tris: 2000 },
+  temporalR: { files: ['FJ3386'], tris: 2000 },
+  temporalL: { files: ['FJ3281'], tris: 2000 },
+  parietalR: { files: ['FJ3380'], tris: 2500 },
+  parietalL: { files: ['FJ3274'], tris: 2500 },
+  brainR: { files: ['FJ1745', 'FJ1788', 'FJ1834'], tris: 4000 },
+  brainL: { files: ['FJ1744', 'FJ1787', 'FJ1833'], tris: 4000 },
+};
+
+const GROUPS = SET === 'chest' ? CHEST : SET === 'thigh' ? THIGH : SET === 'head' ? HEAD : ABDOMEN;
 
 /** mm (BodyParts3D: x – paciento kairė, −y – priekis, z – aukštyn) → m scenoje (gulintis, galva −z, priekis +y). */
 function tf(x: number, y: number, z: number): [number, number, number] {

@@ -115,7 +115,7 @@ export interface MasterInfo {
   /** Vaizdui: kraujas iš naujos vietos. */
   newBleedAt: TargetId | null;
   /** Kuris meistro atvejis ir jo klausimai „kodėl“. */
-  caseId: 'liver' | 'spleen' | 'organ' | 'chest' | 'thigh' | 'blast';
+  caseId: 'liver' | 'spleen' | 'organ' | 'chest' | 'thigh' | 'blast' | 'head';
   questions: WhyQuestion[];
   /** Blužnies atvejo būsena (vaizdui). */
   spleen?: Record<string, boolean>;

@@ -5,7 +5,7 @@ import type { CaseData, CaseVariant } from './caseTypes';
 import { CHEST_ORGANS, chestSide, describeEntry, type StabPoint } from './stab';
 import { INSPECT, QUADRANTS, TARGET_BY_ID, TOOLS, TOOL_BY_ID, type TargetId, type ToolId } from './data';
 
-export type PrepId = 'fixKnife' | 'checklist' | 'orderBlood' | 'antibiotic' | 'warming' | 'prepWide' | 'prepNarrow' | 'tqCheck';
+export type PrepId = 'fixKnife' | 'checklist' | 'orderBlood' | 'antibiotic' | 'warming' | 'prepWide' | 'prepNarrow' | 'tqCheck' | 'headPos' | 'repeatCT';
 
 export type Action =
   | { t: 'prep'; id: PrepId }
@@ -145,7 +145,7 @@ export interface Snapshot {
   /** Atvejo failo id (kepenys, blužnis, kiti organai). */
   caseId: string;
   /** Kuri kūno sritis atverta (scenai). */
-  region: 'abdomen' | 'chest' | 'thigh';
+  region: 'abdomen' | 'chest' | 'thigh' | 'head';
   stepsDone: number;
   hintLevel: number;
   hintStep: number;
@@ -172,7 +172,7 @@ export function isValidAction(a: unknown): a is Action {
   const o = a as Record<string, unknown>;
   switch (o.t) {
     case 'prep':
-      return ['fixKnife', 'checklist', 'orderBlood', 'antibiotic', 'warming', 'prepWide', 'prepNarrow', 'tqCheck'].includes(String(o.id));
+      return ['fixKnife', 'checklist', 'orderBlood', 'antibiotic', 'warming', 'prepWide', 'prepNarrow', 'tqCheck', 'headPos', 'repeatCT'].includes(String(o.id));
     case 'begin': case 'pause': case 'count': case 'drain': case 'tempClose': case 'hint': case 'drainCheck': case 'extendAbdomen': case 'noFasciotomy':
       return true;
     case 'chestDecide':
@@ -444,7 +444,7 @@ export class Game {
   }
 
   /** Kur vyksta operacija (krūtinės atvejis perrašo). */
-  region(): 'abdomen' | 'chest' | 'thigh' {
+  region(): 'abdomen' | 'chest' | 'thigh' | 'head' {
     return 'abdomen';
   }
 
@@ -528,6 +528,9 @@ export class Game {
         return this.yes('Įjungta šildymo antklodė ir kraujo šildytuvas.');
       case 'tqCheck':
         return this.no('Turniketo šiame atvejyje nėra.');
+      case 'headPos':
+      case 'repeatCT':
+        return this.no('Šiame atvejyje tokio veiksmo nėra.');
       case 'prepWide':
       case 'prepNarrow':
         if (f.incision) return this.no('Laukas jau paruoštas, pjūvis padarytas.');

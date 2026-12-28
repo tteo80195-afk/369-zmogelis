@@ -16,7 +16,7 @@ const C = liver as unknown as CaseData;
 
 describe('Instrumentai (T6)', () => {
   it('12 pilvo instrumentų, 2 krūtinės (pjūklas, pleuros drenas), šlaunies šuntas ir rankos', () => {
-    expect(TOOLS.filter((t) => t.id !== 'hands')).toHaveLength(15);
+    expect(TOOLS.filter((t) => t.id !== 'hands')).toHaveLength(18);
     expect(TOOLS.some((t) => t.id === 'shunt')).toBe(true);
     expect(TOOLS.some((t) => t.id === 'saw') && TOOLS.some((t) => t.id === 'tube')).toBe(true);
   });
@@ -43,7 +43,7 @@ describe('Instrumentai (T6)', () => {
       }
     }
     // Krūtinės instrumentai tikrinami krūtinės atvejyje (tests/stab.test.ts), šuntas – šlaunies (tests/thigh.test.ts)
-    expect([...changed].sort()).toEqual(TOOLS.map((t) => t.id).filter((id) => id !== 'saw' && id !== 'tube' && id !== 'shunt').sort());
+    expect([...changed].sort()).toEqual(TOOLS.map((t) => t.id).filter((id) => id !== 'saw' && id !== 'tube' && id !== 'shunt' && id !== 'drill' && id !== 'craniotome' && id !== 'elevator').sort());
   });
   it('kiekviena struktūra turi LT, EN ir lotynišką pavadinimą', () => {
     for (const t of TARGETS) {

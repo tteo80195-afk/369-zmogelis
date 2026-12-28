@@ -30,7 +30,7 @@ export class LocalClient implements GameClient {
   private seq = 0;
   private readonly pending = new Map<number, (r: ActionResult) => void>();
 
-  constructor(seed: number, speed = 1, master = false, caseId: 'liver' | 'spleen' | 'organ' | 'chest' | 'thigh' | 'blast' | 'any' = 'any') {
+  constructor(seed: number, speed = 1, master = false, caseId: 'liver' | 'spleen' | 'organ' | 'chest' | 'thigh' | 'blast' | 'head' | 'any' = 'any') {
     this.w = new Worker(new URL('../game/worker.ts', import.meta.url), { type: 'module' });
     this.w.onmessage = (ev: MessageEvent) => {
       const m = ev.data as { type: string; snap?: Snapshot; id?: number; result?: ActionResult };

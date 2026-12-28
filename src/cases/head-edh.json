@@ -1,0 +1,309 @@
+{
+ "id": "head-edh",
+ "title": {
+  "lt": "Kritimas nuo pastolių: epidurinė hematoma",
+  "en": "Fall from scaffolding: epidural hematoma"
+ },
+ "story": {
+  "lt": "Kritimas nuo pastolių. Kompiuterinė tomografija skubios pagalbos skyriuje: epidurinė hematoma smilkinio srityje. Sąmonė blogėja.",
+  "en": "Fall from scaffolding; CT shows a temporal epidural hematoma; consciousness deteriorating."
+ },
+ "patient": {
+  "weightKg": 78,
+  "initialLossMl": 250,
+  "hr": 72,
+  "sbp": 150,
+  "dbp": 84,
+  "rr": 14,
+  "spo2": 96,
+  "temp": 36.4
+ },
+ "patientSource": "Pacientas išgalvotas; skaičiai – žaidimo parametrai (needs_review)",
+ "equipment": [
+  "Galvos žiedas",
+  "Rankinis kaukolės grąžtas",
+  "Kraniotomas",
+  "Bipolinis koaguliatorius",
+  "Kaulų vaškas",
+  "Siurbtukas"
+ ],
+ "prepSeconds": 60,
+ "operationSeconds": 900,
+ "bloodUnits": 2,
+ "variants": [
+  {
+   "id": "edh",
+   "lt": "Epidurinė hematoma",
+   "secondary": null
+  }
+ ],
+ "variantSource": "200 variantų pagal sėklą (pusė, pradinis tūris, augimo greitis)",
+ "bleeding": {
+  "note": "Žaidimo parametrai, needs_review",
+  "needs_review": true,
+  "scalp": 18,
+  "scalpControlled": 4,
+  "mma": 45,
+  "boneEdge": 3,
+  "anisoMl": 50,
+  "herniationMl": 85,
+  "herniationDeathS": 180,
+  "repeatCtS": 600,
+  "residualMl": 4,
+  "reaccumulateFactor": 1.0,
+  "coagulationFactor": 1
+ },
+ "physiologyGame": {
+  "note": "Žaidimo parametrai, needs_review",
+  "anesthesiaSbpDrop": 8,
+  "anesthesiaDropMinutes": 3,
+  "closeMinSbp": 60,
+  "shockDeathSbp": 45,
+  "shockDeathSeconds": 60
+ },
+ "steps": [
+  {
+   "n": 1,
+   "id": "urgent",
+   "lt": "Nedelsti: vyzdžiai nevienodi – iškart į operacinę (be pakartotinės KT)",
+   "tools": "Sprendimas",
+   "error": "Delsimas, kai vyzdžiai nevienodi: hematoma didėja, smegenys užstringa",
+   "hint": {
+    "what": "Hematoma didėja ir spaudžia smegenis. Nedelskite – operuokite iškart.",
+    "with": "Nespauskite „Pakartoti KT“; pradėkite operaciją.",
+    "where": [
+     "act:begin"
+    ]
+   },
+   "source": "Projekto medicinos skirtukas: 4 atvejis; Vanderbilt Global Surgical Atlas: Lateral Craniotomy (Mbabazi, Mutiso)",
+   "needs_review": true
+  },
+  {
+   "n": 2,
+   "id": "safety",
+   "lt": "Saugos patikra, kraujas, antibiotikas",
+   "tools": "Patikros lapas",
+   "error": "Praleista patikra: prarandami saugos taškai",
+   "hint": {
+    "what": "Atlikite saugos patikrą, užsakykite kraują, suleiskite antibiotiką.",
+    "with": "Pasiruošimo skydelio mygtukai.",
+    "where": [
+     "prep:checklist",
+     "prep:orderBlood",
+     "prep:antibiotic"
+    ]
+   },
+   "source": "PSO saugos patikra (ištrauka)",
+   "needs_review": true
+  },
+  {
+   "n": 3,
+   "id": "position",
+   "lt": "Galva pasukta nuo sužalotos pusės, galvos žiedas, galūgalis pakeltas, kaklas saugomas",
+   "tools": "Galvos žiedas, volelis po pečiais",
+   "error": "Netinkama padėtis: blogas priėjimas, daugiau kraujuoja",
+   "hint": {
+    "what": "Paguldykite: galva pasukta į priešingą pusę ant galvos žiedo, galūgalis pakeltas. Kol neatmestas kaklo sužalojimas – sukamas visas kūnas.",
+    "with": "„Galvos padėtis“.",
+    "where": [
+     "prep:headPos"
+    ]
+   },
+   "source": "Vanderbilt Global Surgical Atlas: Lateral Craniotomy (Mbabazi, Mutiso)",
+   "needs_review": true
+  },
+  {
+   "n": 4,
+   "id": "prep",
+   "lt": "Nukirpti plaukus ir paruošti pusę galvos",
+   "tools": "Antiseptikas",
+   "error": "Per siauras laukas",
+   "hint": {
+    "what": "Paruoškite sužalotos pusės galvos odą.",
+    "with": "„Paruošti lauką plačiai“.",
+    "where": [
+     "prep:prepWide"
+    ]
+   },
+   "source": "Vanderbilt Global Surgical Atlas: Lateral Craniotomy (Mbabazi, Mutiso)",
+   "needs_review": true
+  },
+  {
+   "n": 5,
+   "id": "incision",
+   "lt": "„Klaustuko“ pjūvis prieš ausį ir virš jos iki kaulo",
+   "tools": "Skalpelis nr. 10, koaguliatorius",
+   "error": "Pažeista paviršinė smilkinio arterija – lopas be kraujotakos",
+   "hint": {
+    "what": "Pjaukite pažymėta „klaustuko“ linija iki kaulo.",
+    "with": "Skalpelis (1) ant galvos odos.",
+    "where": [
+     "scalp"
+    ]
+   },
+   "source": "Vanderbilt Global Surgical Atlas: Lateral Craniotomy (Mbabazi, Mutiso)",
+   "needs_review": true
+  },
+  {
+   "n": 6,
+   "id": "flap",
+   "lt": "Pakelti odos ir smilkinio raumens lopą kartu",
+   "tools": "Periostinis keltuvas",
+   "error": "Lopas pakeltas ne tame sluoksnyje",
+   "hint": {
+    "what": "Pakelkite odą, antkaulį ir smilkinio raumenį kartu.",
+    "with": "Periostinis keltuvas (L).",
+    "where": [
+     "scalpflap"
+    ]
+   },
+   "source": "Vanderbilt Global Surgical Atlas: Lateral Craniotomy (Mbabazi, Mutiso)",
+   "needs_review": true
+  },
+  {
+   "n": 7,
+   "id": "burr",
+   "lt": "Trepanacijos skylės (3–4), sustoti pasiekus vidinę plokštelę",
+   "tools": "Rankinis grąžtas",
+   "error": "Grąžtas „įkrenta“ į smegenis",
+   "hint": {
+    "what": "Išgręžkite trepanacijos skyles, drėkinkite; sustokite pasiekę vidinę plokštelę.",
+    "with": "Rankinis grąžtas (G).",
+    "where": [
+     "skull"
+    ]
+   },
+   "source": "Vanderbilt Global Surgical Atlas: Lateral Craniotomy (Mbabazi, Mutiso); Vanderbilt Global Surgical Atlas: Burrhole Craniotomy",
+   "needs_review": true
+  },
+  {
+   "n": 8,
+   "id": "boneflap",
+   "lt": "Sujungti skyles (apatines – paskutines) ir pakelti kaulo lopą",
+   "tools": "Kraniotomas",
+   "error": "Apatinėse skylėse pažeidžiama vidurinė smegenų dangalų arterija",
+   "hint": {
+    "what": "Sujunkite skyles kraniotomu, apatines – paskutines, ir pakelkite kaulo lopą.",
+    "with": "Kraniotomas (K).",
+    "where": [
+     "boneflap"
+    ]
+   },
+   "source": "Vanderbilt Global Surgical Atlas: Lateral Craniotomy (Mbabazi, Mutiso)",
+   "needs_review": true
+  },
+  {
+   "n": 9,
+   "id": "evacuate",
+   "lt": "Pašalinti hematomą (siurbtuku), plono krešulio ant dangalo nevalyti",
+   "tools": "Siurbtukas",
+   "error": "Hematoma lieka – smegenys toliau spaudžiamos",
+   "hint": {
+    "what": "Atsargiai išsiurbkite krešulį.",
+    "with": "Siurbtukas (7) ant hematomos.",
+    "where": [
+     "hematoma"
+    ]
+   },
+   "source": "Vanderbilt Global Surgical Atlas: Lateral Craniotomy (Mbabazi, Mutiso)",
+   "needs_review": true
+  },
+  {
+   "n": 10,
+   "id": "mma",
+   "lt": "Užkrešuoti kraujuojančią vidurinę smegenų dangalų arteriją",
+   "tools": "Bipolinis koaguliatorius",
+   "error": "Arterija toliau kraujuoja – hematoma susikaupia vėl",
+   "hint": {
+    "what": "Raskite kraujuojančią arteriją ir užkrešuokite.",
+    "with": "Koaguliatorius (6) ant arterijos.",
+    "where": [
+     "mma"
+    ]
+   },
+   "source": "Vanderbilt Global Surgical Atlas: Lateral Craniotomy (Mbabazi, Mutiso)",
+   "needs_review": true
+  },
+  {
+   "n": 11,
+   "id": "tack",
+   "lt": "Kietąjį dangalą prisiūti prie antkaulio (pakabinti), patikrinti hemostazę",
+   "tools": "Adatkotis",
+   "error": "Kraujavimas tarp kaulo ir dangalo",
+   "hint": {
+    "what": "Pakabinkite kietąjį dangalą siūlais prie antkaulio.",
+    "with": "Adatkotis (0) ant kietojo dangalo.",
+    "where": [
+     "dura"
+    ]
+   },
+   "source": "Vanderbilt Global Surgical Atlas: Lateral Craniotomy (Mbabazi, Mutiso)",
+   "needs_review": true
+  },
+  {
+   "n": 12,
+   "id": "bone-back",
+   "lt": "Grąžinti kaulo lopą ir pritvirtinti",
+   "tools": "Adatkotis",
+   "error": "Kaulo lopas negrąžintas – smegenys neapsaugotos",
+   "hint": {
+    "what": "Sulygiuokite kaulo lopą pagal skyles ir pritvirtinkite siūlais.",
+    "with": "Adatkotis (0) ant kaulo lopo.",
+    "where": [
+     "boneflap"
+    ]
+   },
+   "source": "Vanderbilt Global Surgical Atlas: Lateral Craniotomy (Mbabazi, Mutiso)",
+   "needs_review": true
+  },
+  {
+   "n": 13,
+   "id": "count",
+   "lt": "Suskaičiuoti servetėles ir instrumentus",
+   "tools": "Skaičiavimas",
+   "error": "Paliktas daiktas",
+   "hint": {
+    "what": "Suskaičiuokite.",
+    "with": "„Skaičiuoti“.",
+    "where": [
+     "act:count"
+    ]
+   },
+   "source": "PSO saugos patikra",
+   "needs_review": true
+  },
+  {
+   "n": 14,
+   "id": "close",
+   "lt": "Užsiūti galvos odą",
+   "tools": "Odos segiklis",
+   "error": "Neuždaryta žaizda",
+   "hint": {
+    "what": "Uždarykite odą.",
+    "with": "Odos segiklis (E).",
+    "where": [
+     "scalp"
+    ]
+   },
+   "source": "Vanderbilt Global Surgical Atlas: Lateral Craniotomy (Mbabazi, Mutiso)",
+   "needs_review": true
+  }
+ ],
+ "sources": [
+  {
+   "id": "Vanderbilt: Lateral Craniotomy",
+   "title": "Vanderbilt Global Surgical Atlas: Lateral Craniotomy (Mbabazi, Mutiso)",
+   "url": "https://www.vumc.org/global-surgical-atlas/sites/default/files/public_files/PDF/Lateral%20Craniotomy%201-3.pdf"
+  },
+  {
+   "id": "Vanderbilt: Burrhole Craniotomy",
+   "title": "Vanderbilt Global Surgical Atlas: Burrhole Craniotomy",
+   "url": "https://www.vumc.org/global-surgical-atlas/sites/default/files/public_files/PDF/Burrhole%20craniotomy%20(Complete).pdf"
+  },
+  {
+   "id": "Medicinos skirtukas (4 atvejis)",
+   "title": "Projekto medicinos skirtukas: 4 atvejis (kritimas nuo pastolių)",
+   "url": "https://claude.ai/artifact/DeSdaBJ9MGFjTeQd1RoCwN"
+  }
+ ]
+}

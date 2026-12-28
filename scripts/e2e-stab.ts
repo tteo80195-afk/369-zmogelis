@@ -20,9 +20,9 @@ const MASTER = process.env.MASTER === '1';
 mkdirSync('shots', { recursive: true });
 
 // Po vieną sėklą kiekvienai klasei
-const want = (process.argv[3] ?? 'liver,spleen,organ,vessel,wall,heart,lung,chestwall,thigh,blast').split(',');
+const want = (process.argv[3] ?? 'liver,spleen,organ,vessel,wall,heart,lung,chestwall,thigh,blast,head').split(',');
 const CH = ['heart', 'lung', 'chestwall'] as const;
-const onlyFor = (c: string) => (CH.includes(c as never) ? [...CH] : c === 'thigh' ? ['thigh'] : c === 'blast' ? ['blast'] : undefined);
+const onlyFor = (c: string) => (CH.includes(c as never) ? [...CH] : c === 'thigh' ? ['thigh'] : c === 'blast' ? ['blast'] : c === 'head' ? ['head'] : undefined);
 const seeds: [string, number][] = [];
 for (const c of want) {
   for (let s = 1; s < 5000; s++) {
@@ -57,14 +57,15 @@ for (const [cls, seed] of seeds) {
   const chestCase = cls === 'heart+pilvas' || CH.includes(cls as never);
   const thighCase = cls.startsWith('thigh');
   const blastCase = cls === 'blast';
-  const { game, kind } = createStabGame(seed, MASTER, chestCase ? [...CH] as never : thighCase ? ['thigh'] as never : blastCase ? ['blast'] as never : undefined);
+  const headCase = cls === 'head';
+  const { game, kind } = createStabGame(seed, MASTER, chestCase ? [...CH] as never : thighCase ? ['thigh'] as never : blastCase ? ['blast'] as never : headCase ? ['head'] as never : undefined);
   const acts: Action[] = [];
   const orig = game.apply.bind(game);
   (game as unknown as { apply: (a: Action) => unknown }).apply = (a: Action) => { acts.push(a); return orig(a); };
   playAnyStab(game, kind);
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
   page.on('pageerror', (e) => errors.push(`${cls}: ${e}`));
-  await page.goto(`${url}?mode=chirurgams&speed=6&seed=${seed}${chestCase ? '&case=chest' : thighCase ? '&case=thigh' : blastCase ? '&case=blast' : ''}${MASTER ? '&master=1' : ''}`);
+  await page.goto(`${url}?mode=chirurgams&speed=6&seed=${seed}${chestCase ? '&case=chest' : thighCase ? '&case=thigh' : blastCase ? '&case=blast' : headCase ? '&case=head' : ''}${MASTER ? '&master=1' : ''}`);
   await page.waitForTimeout(800);
   await page.waitForFunction('!!(window.__startup && window.__startup.ready)', null, { timeout: 180000 }); // T26: įkėlimo langas
   await page.evaluate('window.__startup.menu && window.__startup.menu()'); // T29: įkėlimo langas lieka iki „Pradėti“ – testai eina per meniu
@@ -83,7 +84,7 @@ for (const [cls, seed] of seeds) {
     if (!s || (s.phase === 'ended' && (a as { t: string }).t !== 'why')) break;
     if (a.t === 'begin' && s.phase !== 'prep') continue;
     // Pele: prieš veiksmą kiekviena krūtinės struktūra turi būti parenkama ekrane ten, kur ją rodo žymė
-    if (a.t === 'use' && a.target && ['heart', 'lungR', 'lungL', 'pericardium', 'sternum', 'drainR', 'drainL', 'chest', 'thighskin', 'thighwound', 'tourniquet', 'femProx', 'femDist', 'femart', 'femvein', 'saphenous'].includes(a.target)) {
+    if (a.t === 'use' && a.target && ['heart', 'lungR', 'lungL', 'pericardium', 'sternum', 'drainR', 'drainL', 'chest', 'thighskin', 'thighwound', 'tourniquet', 'femProx', 'femDist', 'femart', 'femvein', 'saphenous', 'scalp', 'scalpflap', 'skull', 'boneflap', 'hematoma', 'mma', 'dura'].includes(a.target)) {
       // Kamera turi nusistovėti (po operacijos pradžios ar srities pakeitimo ji slenka)
       await page.waitForTimeout(1500);
       let p = null;
@@ -108,6 +109,11 @@ for (const [cls, seed] of seeds) {
     if (thighCase && a.t === 'use' && ['tourniquet', 'femart', 'femvein', 'thighwound', 'calf'].includes(a.target) && ['hands', 'needle', 'shunt', 'cautery', 'scalpel'].includes(a.tool)) {
       await page.waitForTimeout(700);
       await page.screenshot({ path: `shots/stab-${cls}-${a.tool}-${a.target}.png` });
+    }
+    // Galva: lopas, kaulas pakeltas (hematoma), hematoma pašalinta (arterija), kaulas grąžintas
+    if (headCase && a.t === 'use' && ['elevator', 'craniotome', 'suction', 'needle'].includes(a.tool) && ['scalpflap', 'boneflap', 'hematoma'].includes(a.target)) {
+      await page.waitForTimeout(900);
+      await page.screenshot({ path: `shots/stab-head-${a.tool}-${a.target}.png` });
     }
     // Sprogimas: tamponuota, skylės uždarytos, laikinas uždarymas
     if (blastCase && ((a.t === 'use' && a.tool === 'retractor') || a.t === 'decide' || a.t === 'tempClose')) {

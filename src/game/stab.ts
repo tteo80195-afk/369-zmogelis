@@ -20,7 +20,9 @@ export interface StabPoint {
   /** Pažeisti organai (žaidimo taikiniai) ir gylis nuo odos (mm), eilės tvarka. */
   hits: [TargetId, number][];
   /** Kūno sritis: pilvas, krūtinė arba šlaunis (T34). */
-  region: 'abdomen' | 'chest' | 'thigh';
+  region: 'abdomen' | 'chest' | 'thigh' | 'head';
+  /** 4 atvejis: hematomos pusė, pradinis tūris (ml), augimo greitis (ml/min). */
+  head?: { side: 'R' | 'L'; v0: number; rate: number };
   /** Šlaunis: kuri koja ir kuri arterija pažeista (bendroji, paviršinė ar gilioji šlaunies). */
   leg?: 'R' | 'L';
   artery?: 'cfa' | 'sfa' | 'pfa';
@@ -80,9 +82,19 @@ export const BLAST_POINTS: StabPoint[] = (blastCases as unknown as { frags: { e:
     blast: c.frags.map((f) => ({ e: f.e as [number, number, number], d: f.d as [number, number, number] })), pts,
   };
 });
-export const ALL_POINTS: StabPoint[] = [...STAB_POINTS, ...THIGH_POINTS, ...BLAST_POINTS];
+/**
+ * 4 atvejis (kritimas nuo pastolių, epidurinė hematoma): 200 variantų (indeksai nuo 3000) – pusė, pradinis hematomos
+ * tūris 35–60 ml ir augimo greitis 3–6 ml/min (žaidimo parametrai, needs_review). Ne trajektorijos, o variantai pagal sėklą.
+ */
+export const HEAD_POINTS: StabPoint[] = Array.from({ length: 200 }, (_, k) => {
+  const r = mulberry32(4004 + k);
+  const side: 'R' | 'L' = r() < 0.5 ? 'R' : 'L';
+  const v0 = Math.round(35 + r() * 25), rate = Math.round((3 + r() * 3) * 10) / 10;
+  return { i: 3000 + k, e: [side === 'R' ? -0.08 : 0.08, 1.0, -0.8], d: [side === 'R' ? 1 : -1, 0, 0], len: 0, hits: [['hematoma', 0], ['mma', 0]], region: 'head', head: { side, v0, rate } };
+});
+export const ALL_POINTS: StabPoint[] = [...STAB_POINTS, ...THIGH_POINTS, ...BLAST_POINTS, ...HEAD_POINTS];
 
-export type StabClass = 'vessel' | 'liver' | 'spleen' | 'organ' | 'wall' | 'heart' | 'lung' | 'chestwall' | 'thigh' | 'blast';
+export type StabClass = 'vessel' | 'liver' | 'spleen' | 'organ' | 'wall' | 'heart' | 'lung' | 'chestwall' | 'thigh' | 'blast' | 'head';
 
 /**
  * Kuris atvejis. Krūtinė: širdis ar didžiosios kraujagyslės (krūtinkaulio perpjovimas), plautis (drenas ir sprendimas),
@@ -91,6 +103,7 @@ export type StabClass = 'vessel' | 'liver' | 'spleen' | 'organ' | 'wall' | 'hear
 export function classify(p: StabPoint): StabClass {
   if (p.region === 'thigh') return 'thigh';
   if (p.blast) return 'blast';
+  if (p.region === 'head') return 'head';
   const all = p.hits.map((h) => h[0] as string);
   // Širdis ar didžiosios krūtinės kraujagyslės – krūtinės atvejis (pilvo organai jame – papildomi sužalojimai)
   if (all.some((t) => ['heart', 'aortaT', 'pulmTrunk', 'svc'].includes(t))) return 'heart';
@@ -140,6 +153,7 @@ export function hitPoint(p: StabPoint, id: TargetId): [number, number, number] |
 /** Įdūrio vieta žodžiais (pilvo sritys). */
 export function describeEntry(p: StabPoint): string {
   const [x, , z] = p.e;
+  if (p.head) return `kritimas nuo pastolių, ${p.head.side === 'R' ? 'dešinės' : 'kairės'} smilkinio srities sumušimas`;
   if (p.blast) {
     const xs = p.blast.map((f) => f.e[0]), zs = p.blast.map((f) => f.e[2]);
     const cx = xs.reduce((a, b) => a + b, 0) / xs.length, cz = zs.reduce((a, b) => a + b, 0) / zs.length;
