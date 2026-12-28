@@ -8,6 +8,8 @@ import chestLungJson from './cases/chest-lung.json';
 import chestHeartJson from './cases/chest-heart.json';
 import { describeEntry } from './game/stab';
 import { createStabGame, onlyFor } from './game/factory';
+import { describePatient } from './game/patient';
+import { ROOMS, ROOM_NAMES, roomForSeed, type RoomVariant } from './scene/room';
 import { GAME_NAME, VERSION } from './config';
 import type { CaseData } from './game/caseTypes';
 import { TARGET_BY_ID, TOOLS, TOOL_BY_ID, type TargetId, type ToolId } from './game/data';
@@ -63,6 +65,7 @@ app.appendChild(renderer.domElement);
 
 const world = new OperatingScene(window.innerWidth / window.innerHeight);
 const envReady = world.initEnvironment(renderer, quality);
+if (params0.get('oda') !== null && Number.isFinite(Number(params0.get('oda')))) world.forceSkin = Math.max(0, Math.min(5, Math.round(Number(params0.get('oda')))));
 const post = new PostFX(renderer, world.scene, world.camera, quality);
 post.setSize(window.innerWidth, window.innerHeight);
 world.setQuality(quality);
@@ -85,6 +88,8 @@ const startup = { ready: false, readyMs: 0, programs: 0, menu: () => closeLoadin
 let warming = true;
 // T29: laukimas naudingas – kol kompiliuojama, rodomas pirmos partijos atvejis ir valdymo patarimas
 let firstSeed: number | null = Number(params0.get('seed')) > 0 ? Number(params0.get('seed')) : Math.floor(Math.random() * 1e9);
+// T25.4: operacinė pagal pirmos partijos sėklą (?operacine= – testams; room= užimtas dvikovai)
+const roomVariant: RoomVariant = (ROOMS as string[]).includes(params0.get('operacine') ?? '') ? (params0.get('operacine') as RoomVariant) : roomForSeed(firstSeed ?? 0);
 let previewStab = -1;
 function casePreview(): string {
   try {
@@ -93,7 +98,7 @@ function casePreview(): string {
     const v = game.snapshot(0).vitals;
     const where = kind === 'chest' ? 'krūtinėje' : 'pilve';
     return `<h3>Atvejis: durtinė žaizda ${where}</h3>
-      <p>Vyras, apie 75 kg. Peilis įsmigęs ${describeEntry(stab)} ir paliktas žaizdoje.</p>
+      <p>${describePatient(game.patient)} Peilis įsmigęs ${describeEntry(stab)} ir paliktas žaizdoje. Vieta: ${ROOM_NAMES[roomVariant]}.</p>
       <p class="small">Pulsas ${v.hr.toFixed(0)} k./min, AKS ${v.sbp.toFixed(0)}/${v.dbp.toFixed(0)} mm Hg, SpO₂ ${v.spo2.toFixed(0)} %, kūno temperatūra ${v.temp.toFixed(1)} °C.</p>`;
   } catch {
     return '<h3>Atvejis: durtinė žaizda</h3><p>Peilis įsmigęs kūne ir paliktas žaizdoje.</p>';
@@ -130,6 +135,7 @@ async function warmup(): Promise<void> {
   setLoad(0.2, 'Įkeliama krūtinė, blužnis ir operacinės šviesa');
   // Visi vėliau reikalingi modeliai iš karto (krūtinė, blužnis), kad pirmas jų pasirodymas nestrigdytų
   await Promise.allSettled([world.loadChest(`${base}models/chest.glb`), world.loadSpleen(`${base}models/spleen.glb`), envReady]);
+  world.setRoom(roomVariant);
   world.update(0);
   setLoad(0.35, 'Ruošiamos medžiagos ir šešėliai');
   const restore = await world.prewarm(renderer, post.warmTarget(), (f) => setLoad(0.35 + 0.55 * f, 'Ruošiamos medžiagos ir šešėliai'));
@@ -544,9 +550,9 @@ function renderHud() {
   }
 
   if (s.phase === 'prep' && mode === 'solo' && masterMode) {
-    $('brief').innerHTML = `<div class="warn small">${WARNING}</div><h3>Meistro lygis</h3><p class="small">Vyras, peilis įsmigęs ${s.stab ? describeEntry(s.stab) : 'kūne'}. Daugiau nieko nežinoma. Patarimų, žingsnių sąrašo ir struktūrų pavadinimų nėra.</p>`;
+    $('brief').innerHTML = `<div class="warn small">${WARNING}</div><h3>Meistro lygis</h3><p class="small">${s.patient ? describePatient(s.patient) : 'Vyras.'} Peilis įsmigęs ${s.stab ? describeEntry(s.stab) : 'kūne'}. Daugiau nieko nežinoma. Patarimų, žingsnių sąrašo ir struktūrų pavadinimų nėra.</p>`;
   } else if (s.phase === 'prep' && mode === 'solo') {
-    $('brief').innerHTML = `<div class="warn small">${WARNING}</div><h3>${isChest() ? 'Durtinė krūtinės žaizda' : 'Durtinė pilvo žaizda'}</h3><p class="small">Peilis įsmigęs ${s.stab ? describeEntry(s.stab) : 'pilve'}. Peilis paliktas žaizdoje.</p><p class="small dim">Įranga: ${C.equipment.join(', ')}</p>`;
+    $('brief').innerHTML = `<div class="warn small">${WARNING}</div><h3>${isChest() ? 'Durtinė krūtinės žaizda' : 'Durtinė pilvo žaizda'}</h3><p class="small">${s.patient ? describePatient(s.patient) + ' ' : ''}Peilis įsmigęs ${s.stab ? describeEntry(s.stab) : 'pilve'}. Peilis paliktas žaizdoje.</p><p class="small dim">Įranga: ${C.equipment.join(', ')}</p>`;
   } else if (s.phase !== 'prep' && mode === 'solo') $('brief').innerHTML = '';
 
   if (s.events.length !== lastLogLen || s.phase === 'ended') {
@@ -633,8 +639,8 @@ function showDebrief() {
     recordedFor = snap;
     const crit = ms ? ms.critical.length > 0 : !!snap.score.deductions.find((d) => /tamponas|Sužalota sveika struktūra: (Pilvinė aorta|Apatinė tuščioji|Kepenų ir dvylikapirštės)/.test(d.reason)) || !snap.outcome?.survived;
     // Meistro rezultatas įrašomas tik atsakius į klausimus
-    if (!ms) recordCase(C === LIVER ? 'kepenys' : C === SPLEEN ? 'bluznis' : 'organai', snap.score.total, crit, snap.vitals.lostMl - C.patient.initialLossMl);
-    else if (ms && (snap as MSnap).master!.why.every((x) => x !== null)) recordCase(C === SPLEEN ? 'meistras-bluznis' : C === STAB ? 'meistras-organai' : isChest() ? 'meistras-krutine' : 'meistras-kepenys', ms.total, crit, snap.vitals.lostMl - C.patient.initialLossMl);
+    if (!ms) recordCase(C === LIVER ? 'kepenys' : C === SPLEEN ? 'bluznis' : 'organai', snap.score.total, crit, snap.vitals.lostMl - (snap.initialLossMl ?? C.patient.initialLossMl));
+    else if (ms && (snap as MSnap).master!.why.every((x) => x !== null)) recordCase(C === SPLEEN ? 'meistras-bluznis' : C === STAB ? 'meistras-organai' : isChest() ? 'meistras-krutine' : 'meistras-kepenys', ms.total, crit, snap.vitals.lostMl - (snap.initialLossMl ?? C.patient.initialLossMl));
     else recordedFor = null;
   }
   const d = $('debrief');

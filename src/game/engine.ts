@@ -1,3 +1,4 @@
+import { effectiveWeight, generatePatient, type Patient } from './patient';
 import { PHYSIO_DT, Physiology, type Vitals } from '../sim/physiology';
 import { mulberry32 } from '../sim/rng';
 import type { CaseData, CaseVariant } from './caseTypes';
@@ -136,6 +137,9 @@ export interface Snapshot {
   variant: CaseVariant;
   /** Durtinė žaizda: įdūrio vieta, kryptis ir pažeisti organai (vaizdui). */
   stab: StabPoint | null;
+  /** T25.5: pacientas (išvaizdai ir aprašymui). */
+  patient: Patient;
+  initialLossMl: number;
   /** Atvejo failo id (kepenys, blužnis, kiti organai). */
   caseId: string;
   /** Kuri kūno sritis atverta (scenai). */
@@ -312,7 +316,12 @@ export class Game {
   readonly stab: StabPoint | null;
   protected stepW = STEP_TOTAL / 15;
 
-  constructor(c: CaseData, seed: number, opts: { stab?: StabPoint; main?: string[] } = {}) {
+  /** T25.5: pacientas (pagal sėklą): masė, krešėjimas, riebalai, sąaugos, išvaizda. */
+  readonly patient: Patient;
+  /** Netekta iki operacinės (pagal paciento masę), ml. */
+  readonly initialLossMl: number;
+
+  constructor(c: CaseData, seed: number, opts: { stab?: StabPoint; main?: string[]; patient?: Patient } = {}) {
     this.c = c;
     this.seed = seed;
     const rng = mulberry32(seed);
@@ -320,7 +329,11 @@ export class Game {
     const v0 = c.variants[Math.floor(rng() * c.variants.length)] ?? c.variants[0]!;
     // Jei atvejo variantas jau sudarytas iš dūrio (meistro lygis), jis paliekamas
     this.variant = opts.stab && !v0.secondaries ? stabVariant(opts.stab, v0, opts.main ?? ['liver']) : v0;
-    this.physio = new Physiology(c.patient);
+    this.patient = opts.patient ?? generatePatient(seed);
+    // Masė keičia kraujo tūrį pusiau; pradinis netekimas skaliuojamas – pradžios būklė lieka tokia pati
+    const w = effectiveWeight(this.patient, c.patient.weightKg);
+    this.initialLossMl = c.patient.initialLossMl * (w / c.patient.weightKg);
+    this.physio = new Physiology({ ...c.patient, weightKg: w, initialLossMl: this.initialLossMl, coagFactor: this.patient.coagFactor });
     this.stepAt = c.steps.map(() => null);
     this.stepInOrder = c.steps.map(() => true);
     this.hintLevels = c.steps.map(() => 0);
@@ -532,7 +545,8 @@ export class Game {
       this.log('error', `${TOOL_BY_ID[tool].lt} nebuvo ant stalo: slaugytoja atneša (${FETCH_S} s).`);
       return { ok: false, msg: `${TOOL_BY_ID[tool].lt} nėra ant stalo – slaugytoja atneša per ${FETCH_S} s.` };
     }
-    const d = durationOf(tool, target);
+    const d0 = durationOf(tool, target);
+    const d = d0 > 0 ? d0 + this.patientExtra(tool, target) : d0;
     if (d <= 0 || this.phase !== 'op') return this.use(tool, target, extent);
     // Bandomasis vykdymas kopijoje: ar veiksmas tinkamas (klaidos ir baudos įsigalioja iškart)
     const probe = this.dryRun(tool, target, extent);
@@ -544,6 +558,13 @@ export class Game {
   }
 
   /** Atlieka veiksmą su būsenos kopija ir grąžina, ar jis būtų sėkmingas (būsena nekeičiama). */
+  /** T25.5: storas riebalų sluoksnis – pjūvis ilgesnis; sąaugos – pilvaplėvę atverti ilgiau. */
+  protected patientExtra(tool: ToolId, target: TargetId): number {
+    if (tool === 'scalpel' && target === 'skin') return Math.max(0, Math.round((this.patient.fatMm - 20) / 10));
+    if (tool === 'scissors' && target === 'peritoneum' && this.patient.adhesions) return 8;
+    return 0;
+  }
+
   protected dryRun(tool: ToolId, target: TargetId, extent: number): ActionResult {
     const saved = {
       f: structuredClone(this.f),
@@ -1038,13 +1059,17 @@ export class Game {
     });
 
     // Kraujavimo valdymas (20): 12 už netektą kiekį, 8 už laiką iki sustabdymo
-    const opLoss = v.lostMl - this.c.patient.initialLossMl;
-    const lossPart = 12 * clamp01(1 - (opLoss - 400) / 1600);
-    if (lossPart < 12) ded.push({ category: 'bleeding', points: 12 - lossPart, reason: `Operacijos metu netekta ${opLoss.toFixed(0)} ml kraujo (be atskaitos iki 400 ml)` });
+    // T25.5: ribos sąžiningos pacientui – blogesnis krešėjimas leidžia daugiau netekti, riebalai ir sąaugos – ilgiau
+    const cf = this.patient.coagFactor;
+    const extraT = this.patientExtra('scalpel', 'skin') + this.patientExtra('scissors', 'peritoneum');
+    const opLoss = v.lostMl - this.initialLossMl;
+    const lossFree = Math.round(400 * Math.max(1, cf));
+    const lossPart = 12 * clamp01(1 - (opLoss - lossFree) / (1600 * Math.max(1, cf)));
+    if (lossPart < 12) ded.push({ category: 'bleeding', points: 12 - lossPart, reason: `Operacijos metu netekta ${opLoss.toFixed(0)} ml kraujo (be atskaitos iki ${lossFree} ml)` });
     let timePart = 0;
     if (this.bleedControlledAt !== null) {
-      timePart = 8 * clamp01(1 - (this.bleedControlledAt - 240) / 600);
-      if (timePart < 8) ded.push({ category: 'bleeding', points: 8 - timePart, reason: `Kraujavimas sustabdytas tik po ${fmtTime(this.bleedControlledAt)} (be atskaitos iki 4:00)` });
+      timePart = 8 * clamp01(1 - (this.bleedControlledAt - 240 - extraT) / 600);
+      if (timePart < 8) ded.push({ category: 'bleeding', points: 8 - timePart, reason: `Kraujavimas sustabdytas tik po ${fmtTime(this.bleedControlledAt)} (be atskaitos iki ${fmtTime(240 + extraT)})` });
     } else ded.push({ category: 'bleeding', points: 8, reason: 'Kraujavimas nebuvo sustabdytas iki ≤ 10 ml/min' });
     const bleeding = lossPart + timePart;
 
@@ -1079,8 +1104,8 @@ export class Game {
     // Laikas (5): tik pacientui išgyvenus ir uždarius
     let time = 0;
     if (survived && this.outcome?.closed) {
-      time = 5 * clamp01(1 - (this.opTime - 480) / 420);
-      if (time < 5) ded.push({ category: 'time', points: 5 - time, reason: `Operacijos trukmė ${fmtTime(this.opTime)} (be atskaitos iki 8:00)` });
+      time = 5 * clamp01(1 - (this.opTime - 480 - extraT) / 420);
+      if (time < 5) ded.push({ category: 'time', points: 5 - time, reason: `Operacijos trukmė ${fmtTime(this.opTime)} (be atskaitos iki ${fmtTime(480 + extraT)})` });
     } else ded.push({ category: 'time', points: 5, reason: 'Laiko taškai skiriami tik išgyvenus ir uždarius pilvą' });
 
     // Baudos
@@ -1159,6 +1184,8 @@ export class Game {
       flags: structuredClone(this.f),
       variant: this.variant,
       stab: this.stab,
+      patient: this.patient,
+      initialLossMl: this.initialLossMl,
       caseId: this.c.id,
       region: this.region(),
       stepsDone: this.stepAt.filter((x) => x !== null).length,

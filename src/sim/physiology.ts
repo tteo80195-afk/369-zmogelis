@@ -21,6 +21,8 @@ export interface PatientInit {
   rr: number;
   spo2: number;
   temp: number;
+  /** T25.5: paciento krešėjimo daugiklis kraujavimui (numatyta 1). */
+  coagFactor?: number;
 }
 
 export interface PhysioInputs {
@@ -120,8 +122,10 @@ export class Physiology {
   /** Paciento individualūs nukrypimai nuo kreivių (sklaida). */
   private readonly off: { hr: number; sbp: number; rr: number; spo2: number };
   private bloodMlAvailable = 0;
+  private readonly coagFactor: number;
 
   constructor(init: PatientInit) {
+    this.coagFactor = init.coagFactor ?? 1;
     this.ebvMl = init.weightKg * PHYSIO_PARAMS.ebvMlPerKg;
     const f = init.initialLossMl / this.ebvMl;
     this.off = {
@@ -149,7 +153,7 @@ export class Physiology {
       dead: false,
       deathReason: null,
     };
-    this.v.coag = Physiology.coagOf(this.v.temp, this.v.ph);
+    this.v.coag = Physiology.coagOf(this.v.temp, this.v.ph) * this.coagFactor;
   }
 
   static phTarget(lossFrac: number): number {
@@ -177,7 +181,7 @@ export class Physiology {
     const P = PHYSIO_PARAMS;
     const min = dt / 60;
 
-    v.coag = Physiology.coagOf(v.temp, v.ph);
+    v.coag = Physiology.coagOf(v.temp, v.ph) * this.coagFactor;
     v.bleedMlMin = inp.baseBleedMlMin * v.coag;
     v.lostMl += v.bleedMlMin * min;
 

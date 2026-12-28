@@ -2,44 +2,159 @@ import * as THREE from 'three';
 import { buildInstrument } from './instruments';
 import type { ToolId } from '../game/data';
 
-/** Operacinės aplinka iš paprastų formų: grindys, sienos, lempos, monitorius, anestezijos aparatas, stovai. */
-export function buildRoom(steel: THREE.Material): THREE.Group {
+/**
+ * Operacinės aplinka (T25.4): 4 skirtingos operacinės ir komanda aplink stalą.
+ * Visos – savos procedūrinės formos (be išorinių modelių). Operacinė parenkama pagal partijos sėklą
+ * prieš išankstinį šeiderių kompiliavimą, todėl jos pasirinkimas nestrigdo.
+ */
+export type RoomVariant = 'nauja' | 'sena' | 'palapine' | 'rajono';
+export const ROOMS: RoomVariant[] = ['nauja', 'sena', 'palapine', 'rajono'];
+export const ROOM_NAMES: Record<RoomVariant, string> = {
+  nauja: 'nauja operacinė',
+  sena: 'sena operacinė',
+  palapine: 'lauko ligoninės palapinė',
+  rajono: 'rajono ligoninės operacinė',
+};
+
+interface RoomStyle {
+  floor: number;
+  wall: number;
+  tiles: boolean;
+  lampKind: 'led' | 'round' | 'bulb';
+  /** Operacinės lempos spalva ir stiprumas (OperatingScene pritaiko pagrindinei lempai). */
+  lampColor: number;
+  lampIntensity: number;
+  fill: number;
+  bg: number;
+}
+
+export const ROOM_STYLE: Record<RoomVariant, RoomStyle> = {
+  nauja: { floor: 0x9aa4a8, wall: 0xd3dbde, tiles: false, lampKind: 'led', lampColor: 0xf4f8ff, lampIntensity: 12, fill: 0.5, bg: 0x1a2226 },
+  sena: { floor: 0x2a3b3e, wall: 0x3c5a5a, tiles: true, lampKind: 'round', lampColor: 0xfff6e8, lampIntensity: 11, fill: 0.4, bg: 0x0a1014 },
+  palapine: { floor: 0x4a3e2e, wall: 0x5f6044, tiles: false, lampKind: 'bulb', lampColor: 0xffe2b8, lampIntensity: 10, fill: 0.25, bg: 0x0d0c08 },
+  rajono: { floor: 0x6e6a5e, wall: 0x8fb2c4, tiles: true, lampKind: 'round', lampColor: 0xfff2dc, lampIntensity: 11, fill: 0.45, bg: 0x111a20 },
+};
+
+/** Operacinė pagal sėklą (tolygiai visos 4). */
+export function roomForSeed(seed: number): RoomVariant {
+  return ROOMS[Math.abs(Math.floor(seed)) % ROOMS.length]!;
+}
+
+function tileTexture(base: number): THREE.Texture | null {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  const col = new THREE.Color(base);
+  g.fillStyle = `#${col.getHexString()}`;
+  g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = `#${col.clone().multiplyScalar(0.7).getHexString()}`;
+  g.lineWidth = 2;
+  for (let i = 0; i <= 128; i += 32) {
+    g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.stroke();
+    g.beginPath(); g.moveTo(0, i); g.lineTo(128, i); g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(20, 6);
+  return t;
+}
+
+/** Žmogaus siluetas chirurginiais drabužiais (kepurė, kaukė), sujungtas į dvi geometrijas. */
+function person(scrub: THREE.Material, skin: THREE.Material, cap: THREE.Material, h = 1.75): THREE.Group {
   const g = new THREE.Group();
-  const floorMat = new THREE.MeshStandardMaterial({ color: 0x2a3b3e, roughness: 0.35, metalness: 0.0 });
+  const k = h / 1.75;
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.17 * k, 0.62 * k, 4, 12), scrub);
+  body.position.y = 1.05 * k;
+  const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.14 * k, 0.12 * k, 0.75 * k, 10), scrub);
+  legs.position.y = 0.38 * k;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.105 * k, 14, 10), skin);
+  head.position.y = 1.58 * k;
+  const capM = new THREE.Mesh(new THREE.SphereGeometry(0.112 * k, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), cap);
+  capM.position.y = 1.6 * k;
+  const mask = new THREE.Mesh(new THREE.BoxGeometry(0.15 * k, 0.08 * k, 0.05 * k), cap);
+  mask.position.set(0, 1.55 * k, 0.09 * k);
+  g.add(body, legs, head, capM, mask);
+  for (const sx of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.05 * k, 0.42 * k, 4, 8), scrub);
+    arm.position.set(sx * 0.21 * k, 1.12 * k, 0.12 * k);
+    arm.rotation.x = -0.9;
+    g.add(arm);
+  }
+  return g;
+}
+
+/** Operacinės aplinka: grindys, sienos, lempos, monitorius, anestezijos aparatas, stovai, komanda. */
+export function buildRoom(steel: THREE.Material, variant: RoomVariant = 'sena'): THREE.Group {
+  const st = ROOM_STYLE[variant];
+  const g = new THREE.Group();
+  g.name = `room-${variant}`;
+  const floorMat = new THREE.MeshStandardMaterial({ color: st.floor, roughness: variant === 'palapine' ? 0.95 : 0.35, metalness: 0.0 });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   g.add(floor);
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0x3c5a5a, roughness: 0.8 });
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(10, 3.2), wallMat);
-  back.position.set(0, 1.6, -3);
+  const wallTex = st.tiles ? tileTexture(st.wall) : null;
+  const wallMat = new THREE.MeshStandardMaterial({ color: wallTex ? 0xffffff : st.wall, map: wallTex, roughness: variant === 'palapine' ? 1 : 0.8 });
+  const wallH = variant === 'palapine' ? 2.6 : 3.2;
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(10, wallH), wallMat);
+  back.position.set(0, wallH / 2, -3);
   g.add(back);
   const left = back.clone();
   left.rotation.y = Math.PI / 2;
-  left.position.set(-3, 1.6, 0);
+  left.position.set(-3, wallH / 2, 0);
   const right = back.clone();
   right.rotation.y = -Math.PI / 2;
-  right.position.set(3, 1.6, 0);
+  right.position.set(3, wallH / 2, 0);
   g.add(left, right);
+  if (variant === 'palapine') {
+    // Palapinės stogas: du nuožulnūs brezento lakštai ir stulpai
+    for (const sx of [-1, 1]) {
+      const roof = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 10), wallMat);
+      roof.rotation.x = Math.PI / 2;
+      roof.rotation.y = sx * 0.42;
+      roof.position.set(sx * 1.5, 3.2, 0);
+      g.add(roof);
+    }
+    for (const [x, z] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]] as const) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 3, 8), new THREE.MeshStandardMaterial({ color: 0x3a3a2a, roughness: 0.8 }));
+      pole.position.set(x, 1.5, z);
+      g.add(pole);
+    }
+  }
 
-  // Operacinės lempos (dvi galvos ant lankstų)
+  // Operacinės lempos
   const lampMat = new THREE.MeshStandardMaterial({ color: 0xe8ecee, roughness: 0.4, metalness: 0.2 });
-  const glow = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4e0, emissiveIntensity: 2.2 });
-  for (const [x, z] of [[0.15, 0.25], [-0.75, -0.7]] as const) {
-    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.1, 32), lampMat);
-    head.position.set(x, 2.75, z);
-    head.rotation.x = 0.25;
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.28, 32), glow);
-    lens.rotation.x = Math.PI / 2 + 0.25;
-    lens.position.set(x, 2.69, z + 0.015);
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.6, 8), lampMat);
-    arm.position.set(x, 3.05, z);
-    g.add(head, lens, arm);
+  const glow = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: st.lampColor, emissiveIntensity: 2.2 });
+  if (st.lampKind === 'bulb') {
+    // Lauko lempa: kabanti ant laido, atvira lemputė su gaubtu
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.16, 20, 1, true), new THREE.MeshStandardMaterial({ color: 0x4a5040, roughness: 0.6, side: THREE.DoubleSide }));
+    shade.position.set(0.15, 2.6, 0.25);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), glow);
+    bulb.position.set(0.15, 2.52, 0.25);
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.7, 6), new THREE.MeshStandardMaterial({ color: 0x111111 }));
+    cord.position.set(0.15, 3.0, 0.25);
+    g.add(shade, bulb, cord);
+  } else {
+    for (const [x, z] of [[0.15, 0.25], [-0.75, -0.7]] as const) {
+      const head = st.lampKind === 'led'
+        ? new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 0.42), lampMat)
+        : new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.1, 32), lampMat);
+      head.position.set(x, 2.75, z);
+      head.rotation.x = 0.25;
+      const lens = st.lampKind === 'led' ? new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.36), glow) : new THREE.Mesh(new THREE.CircleGeometry(0.28, 32), glow);
+      lens.rotation.x = Math.PI / 2 + 0.25;
+      lens.position.set(x, 2.71, z + 0.015);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.6, 8), lampMat);
+      arm.position.set(x, 3.05, z);
+      g.add(head, lens, arm);
+    }
   }
 
   // Anestezijos aparatas ir monitorius prie galvūgalio
   const dark = new THREE.MeshStandardMaterial({ color: 0x2b3236, roughness: 0.6 });
-  const machine = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.3, 0.5), new THREE.MeshStandardMaterial({ color: 0xd9dfe2, roughness: 0.5 }));
+  const machine = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.3, 0.5), new THREE.MeshStandardMaterial({ color: variant === 'palapine' ? 0x6a6e58 : 0xd9dfe2, roughness: 0.5 }));
   machine.position.set(-0.75, 0.65, -1.6);
   const screen = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 0.05), dark);
   screen.position.set(-0.75, 1.55, -1.45);
@@ -61,7 +176,6 @@ export function buildRoom(steel: THREE.Material): THREE.Group {
   const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1, 8), steel);
   legs.position.set(0.85, 0.5, 0.35);
   g.add(tray, legs);
-  // Instrumentai ant stalo (tie patys modeliai kaip rankoje), gulsti
   const onTray: ToolId[] = ['scalpel', 'scissors', 'forceps', 'kelly', 'vascular', 'needle', 'cautery', 'suction', 'stapler', 'balloon'];
   onTray.forEach((id, i) => {
     const m = buildInstrument(id);
@@ -73,6 +187,19 @@ export function buildRoom(steel: THREE.Material): THREE.Group {
   const canister = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.25, 16), new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, transparent: true, opacity: 0.5 }));
   canister.position.set(-0.6, 0.6, 0.6);
   g.add(canister);
+
+  // Komanda: anesteziologas galvūgalyje, instrumentuojanti slaugytoja prie stalo, asistentas priešais
+  const scrubCol = variant === 'palapine' ? 0x55603e : variant === 'nauja' ? 0x2f5f8a : 0x3d7a6a;
+  const scrub = new THREE.MeshStandardMaterial({ color: scrubCol, roughness: 0.9 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xc89a7c, roughness: 0.7 });
+  const cap = new THREE.MeshStandardMaterial({ color: variant === 'palapine' ? 0x7a7a60 : 0x7fa6c8, roughness: 0.9 });
+  const team: [number, number, number, number][] = [[-0.45, -1.35, 0.4, 1.72], [1.25, 0.55, -1.2, 1.66], [0.62, -0.25, -Math.PI / 2, 1.8]];
+  for (const [x, z, ry, h] of team) {
+    const p = person(scrub, skin, cap, h);
+    p.position.set(x, 0, z);
+    p.rotation.y = ry;
+    g.add(p);
+  }
   g.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) o.receiveShadow = true;
   });

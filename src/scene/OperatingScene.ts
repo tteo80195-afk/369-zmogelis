@@ -9,7 +9,8 @@ import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { tissue, TISSUE, setWetness } from './textures';
 import { freshnessStep, soakLevel, wetTarget } from './blood';
 import { breath, heartbeat } from './motion';
-import { buildRoom } from './room';
+import { SKIN_TONES, type Patient } from '../game/patient';
+import { buildRoom, ROOM_STYLE, type RoomVariant } from './room';
 import { buildInstrument, setGloveBlood } from './instruments';
 import { STEEL } from './materials';
 import { buildBalfour, buildGauzeFix, buildKnife, buildSternal, spongeGeometry, spongeMaterial } from './props';
@@ -124,10 +125,13 @@ export class OperatingScene {
     const fill = new THREE.DirectionalLight(0xbcd4ff, 0.4);
     fill.position.set(-2, 3, 2);
     s.add(fill);
+    this.lamp = lamp;
+    this.fill = fill;
 
     // Operacinė: grindys, sienos, įranga
     const steel = STEEL; // T27: bendras šlifuoto plieno rinkinys
-    s.add(mergeStatic(buildRoom(steel)));
+    this.room = mergeStatic(buildRoom(steel));
+    s.add(this.room);
     const tableTop = (this.tableTop = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 2.1), new THREE.MeshStandardMaterial({ color: 0x23323a, roughness: 0.7 })));
     tableTop.position.set(0, 0.84, -0.2);
     tableTop.receiveShadow = true;
@@ -444,9 +448,90 @@ export class OperatingScene {
     this.woundShapeKey = '';
   }
 
+  // T25.5: paciento išvaizda – odos spalva, seni randai, širdies dydis
+  private patientKey = '';
+  private heartScale = 1;
+  private readonly scars = new THREE.Group();
+  private scarMat: THREE.MeshStandardMaterial | null = null;
+  /** Randas: plona juostelė ant odos tarp taškų (x, z), einanti odos paviršiumi. */
+  private scarStrip(pts: [number, number][], width: number): THREE.BufferGeometry {
+    const pos: number[] = [], idx: number[] = [];
+    const N = 12;
+    const curve = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)));
+    for (let i = 0; i <= N; i++) {
+      const p = curve.getPoint(i / N), t = curve.getTangent(i / N);
+      const nx = -t.z, nz = t.x;
+      for (const sgn of [-1, 1]) {
+        const x = p.x + nx * width * sgn, z = p.z + nz * width * sgn;
+        pos.push(x, this.heightAt(x, z) + 0.0009, z);
+      }
+      if (i < N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  }
+  /** Testams (?oda=0–5): fiksuotas odos tonas, kad vaizdo sargas lygintų tą patį. */
+  forceSkin: number | null = null;
+  setPatient(p0: Patient): void {
+    const p = this.forceSkin === null ? p0 : { ...p0, skin: this.forceSkin };
+    const key = `${p.skin}|${p.scars.join('+')}|${p.organScale.heart}`;
+    if (key === this.patientKey) return;
+    this.patientKey = key;
+    // Odos tonas: tekstūros spalva padauginama santykiu su baziniu odos tonu (tiesinėje erdvėje)
+    const base = new THREE.Color(TISSUE.skin.color), tone = new THREE.Color(SKIN_TONES[p.skin] ?? TISSUE.skin.color);
+    this.torsoMat.color.setRGB(tone.r / base.r, tone.g / base.g, tone.b / base.b);
+    // Randai (paciento dešinė – −x): vidurinė laparotomija, apendektomija (McBurney), cholecistektomija (Kocher),
+    // cezario pjūvis (Pfannenstiel), kirkšnies išvarža
+    if (!this.scarMat) {
+      this.scarMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 });
+      this.scars.name = 'scars';
+      this.scene.add(this.scars);
+    }
+    this.scarMat.color.copy(tone).lerp(new THREE.Color(0xf0c8c0), 0.45);
+    for (const c of [...this.scars.children]) { this.scars.remove(c); (c as THREE.Mesh).geometry.dispose(); }
+    const S: Record<string, [number, number][]> = {
+      'vidurinė laparotomija': [[0.004, -0.33], [0.003, -0.2], [0.004, -0.07]],
+      apendektomija: [[-0.105, -0.075], [-0.085, -0.055], [-0.065, -0.035]],
+      cholecistektomija: [[-0.02, -0.375], [-0.07, -0.355], [-0.125, -0.32]],
+      'cezario pjūvis': [[-0.06, 0.035], [0, 0.042], [0.06, 0.035]],
+      išvarža: [[-0.115, 0.02], [-0.09, 0.045], [-0.065, 0.06]],
+    };
+    for (const sc of p.scars) {
+      const pts = S[sc];
+      if (pts) this.scars.add(new THREE.Mesh(this.scarStrip(pts, 0.0018), this.scarMat));
+    }
+    this.heartScale = p.organScale.heart;
+  }
+
+  // T25.4: operacinės variantas (pasirenkamas prieš išankstinį šeiderių kompiliavimą)
+  private room!: THREE.Object3D;
+  private lamp!: THREE.SpotLight;
+  private fill!: THREE.DirectionalLight;
+  private monitorCanvas: HTMLCanvasElement | null = null;
+  roomVariant: RoomVariant = 'sena';
+  setRoom(v: RoomVariant): void {
+    if (v === this.roomVariant) return;
+    this.roomVariant = v;
+    const st = ROOM_STYLE[v];
+    this.scene.remove(this.room);
+    this.room.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+    this.room = mergeStatic(buildRoom(STEEL, v));
+    this.scene.add(this.room);
+    this.lamp.color.setHex(st.lampColor);
+    this.lamp.intensity = st.lampIntensity;
+    this.fill.intensity = st.fill;
+    (this.scene.background as THREE.Color).setHex(st.bg);
+    (this.scene.fog as THREE.Fog).color.setHex(st.bg);
+    if (this.monitorCanvas) this.setMonitorCanvas(this.monitorCanvas);
+  }
+
   /** Anestezijos aparato ekrane rodoma ta pati gyva EKG drobė. */
   private monitorTex: THREE.CanvasTexture | null = null;
   setMonitorCanvas(c: HTMLCanvasElement): void {
+    this.monitorCanvas = c;
     const scr = this.scene.getObjectByName('monitorScreen') as THREE.Mesh | undefined;
     if (!scr) return;
     this.monitorTex = new THREE.CanvasTexture(c);
@@ -1696,6 +1781,9 @@ export class OperatingScene {
 
   applySnapshot(s: Snapshot | null): void {
     this.lastSnap = s;
+    if (s?.patient) this.setPatient(s.patient);
+    // Seni randai matomi iki pjūvio (vėliau dalis jų patektų į žaizdą)
+    this.scars.visible = !s?.flags.incision;
     this.showComplications(s);
     const f = s?.flags;
     const incised = !!f?.incision;
@@ -1807,7 +1895,7 @@ export class OperatingScene {
       for (const n of ['lungR', 'lungL']) this.chestParts.get(n)?.scale.set(1 + 0.035 * f, 1 + 0.06 * f, 1 + 0.03 * f);
       const C = (this.lastSnap as Snapshot & { master?: { chest?: { finger: boolean } } }).master?.chest;
       const p = heartbeat(this.t, v.hr) * (C?.finger ? 0.5 : 1);
-      this.chestParts.get('heart')?.scale.set(1 - 0.045 * p, 1 - 0.03 * p, 1 - 0.045 * p);
+      this.chestParts.get('heart')?.scale.set(1 - 0.045 * p, 1 - 0.03 * p, 1 - 0.045 * p).multiplyScalar(this.heartScale);
       const sac = this.chestParts.get('pericardium');
       if (sac?.visible && sac.userData.base) sac.scale.copy(sac.userData.base as THREE.Vector3).multiplyScalar(1 - 0.02 * p);
     }

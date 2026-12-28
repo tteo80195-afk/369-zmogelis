@@ -7,7 +7,7 @@ import startup from '../src/perf/startup-limits.json';
  * Šis testas užfiksuoja pačias ribas: jei kas nors jas padidina, testą reikia sąmoningai pakeisti.
  */
 const PINNED = {
-  pilvas: { low: [100, 120000, 45, 4, 1], medium: [175, 230000, 45, 12, 40], high: [190, 230000, 45, 44, 78] },
+  pilvas: { low: [100, 135000, 45, 4, 1], medium: [175, 230000, 45, 12, 40], high: [190, 230000, 45, 44, 78] },
   krutine: { low: [50, 65000, 45, 4, 1], medium: [95, 127000, 45, 12, 40], high: [110, 127000, 45, 44, 78] },
 } as const;
 

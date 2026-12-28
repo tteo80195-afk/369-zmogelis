@@ -76,7 +76,7 @@ for (const q of qualities) {
     const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(String(e)));
-    await page.goto(`${url}?mode=chirurgams&${view === 'pilvas' ? 'case=liver&seed=7' : 'case=chest&seed=1'}&q=${q}&autores=0&speed=6${process.env.EXTRA ? `&${process.env.EXTRA}` : ''}`);
+    await page.goto(`${url}?mode=chirurgams&${view === 'pilvas' ? 'case=liver&seed=7' : 'case=chest&seed=1'}&q=${q}&operacine=sena&oda=2&autores=0&speed=6${process.env.EXTRA ? `&${process.env.EXTRA}` : ''}`);
     await page.waitForFunction('!!(window.__startup && window.__startup.ready)', null, { timeout: 180000 });
     await page.evaluate('window.__startup.menu && window.__startup.menu()');
     await page.waitForTimeout(500);

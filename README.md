@@ -31,6 +31,26 @@ Krūtinės scena (`public/models/chest.glb`: širdis, plaučiai, šonkauliai, kr
 
 Peilis paliekamas žaizdoje iki operacinės ir įstatomas tiksliai įdūrio vietoje, žaizdos rodomos peilio kanale. Testas `tests/stab.test.ts` sužaidžia visus 1000 dūrių: atidus chirurgas be klaidų kiekvieną kartą gauna ≥ 95 taškus; kiekvienas pažeistas organas yra žaidime; 300 atsitiktinių krūtinės partijų meistro lygyje neišlaiko nė viena; širdis + pilvas neištyrus pilvo – neišlaikyta. Dvikovoje – kepenų dūriai (tas pats abiem žaidėjams). Kiti sužalojimo mechanizmai žaidime nenaudojami.
 
+### Pacientai ir operacinės (T25.4–T25.5)
+
+Kiekviena partija – dūris (1000) ir pacientas pagal sėklą (`src/game/patient.ts`):
+- lytis, amžius (18–85), ūgis ir masė, riebalų sluoksnis;
+- 6 odos tonai;
+- seni randai (vidurinė laparotomija, apendektomija, cholecistektomija, cezario pjūvis, išvarža) ir sąaugos;
+- organų dydis ±15 %;
+- anatominiai variantai (kairiosios kepenų skilties ilgis, papildoma blužnis, iš viršutinės pasaito arterijos išeinanti dešinioji kepenų arterija – `needs_review`, dviejų šaltinių nėra);
+- kraujo grupė ir krešėjimas.
+
+Žaidimo eigai įtaka švelni:
+- masė keičia kraujo tūrį ir pradinį netekimą proporcingai (pradžios būklė ta pati);
+- krešėjimas keičia kraujavimą 0,9–1,15 karto;
+- riebalai ilgina pjūvį, sąaugos – pilvaplėvės atvėrimą;
+- taškų ribos tam pačiam pacientui pritaikomos (laiko ir netekimo ribos), kad sunkesnis pacientas nebaustų chirurgo.
+
+Vaizde matyti odos tonas, randai (iki pjūvio) ir širdies dydis. Lytis, kūno sudėjimas ir kitų organų dydis kol kas tik aprašyme (3D kūnas vienas). Derinių skaičius: vien lytis × amžius × odos tonas × kairioji skiltis × 1000 dūrių = 2,4 mln. Testas: 10 000 sėklų duoda ≥ 9 900 skirtingų derinių, ir kiekvieną atidus chirurgas laimi (gyvas, uždaryta, ≥ 90 taškų). Visi 1000 dūrių vis dar ≥ 95.
+
+Operacinės (`src/scene/room.ts`, parenkama pagal sėklą prieš šeiderių kompiliavimą, `?operacine=` – testams): nauja (šviesios sienos, LED lempos), sena (žalios plytelės), lauko ligoninės palapinė (brezentas, kabanti lempa, šiltesnė ir silpnesnė šviesa), rajono ligoninė (melsvos plytelės). Aplink stalą – komanda (anesteziologas, instrumentuojanti slaugytoja, asistentas), paprastos formos. Nuotraukos `docs/screens/t25-4-*.png`, `t25-5-pacientas-*.png`.
+
 ## Testai
 
 | Komanda | Ką tikrina |
@@ -90,6 +110,33 @@ Matavimas 2026-12-21 2:30 (commit 5cad3b9), 1920×1080, atvertas pilvas, automat
 10 partijų iš eilės (vidutinė kokybė): 10 iš 10 baigtos (97,8–98,7 taško), klaidų konsolėje 0, JS atminties pokytis po 1-os ir 10-os partijos +2,5 % (biudžetas iki 5 %).
 
 Privalomi dalykai: automatinis raiškos mažinimas (`src/perf/Quality.ts`, iki 50 %, kai FPS < 50), trys kokybės lygiai (pradžios ekrane arba `?q=low|medium|high`), LOD organams (arti pilnas tinklelis, toliau ~25 % trikampių), modeliai ir instrumentai kuriami tik vieną kartą (talpykla), ne žaidimo cikle.
+
+### Grafika (T25) – kadro biudžetas ir kas naršyklėje neįmanoma
+
+Kokybės lygiai:
+- žema – be vaizdo apdorojimo, be šešėlių;
+- vidutinė – HDR taikinys, savas gylio AO pusine raiška, SMAA, PCF šešėliai;
+- aukšta – AO pilna raiška, švelnus švytėjimas tik ant ryškiausių atspindžių, minkšti šešėliai 2048.
+
+Visur yra šviesos sklaida po audiniu, drėgnumas, krešantis kraujas, kvėpavimas ir širdies plakimas. Matuojama `npx tsx scripts/t25-shots.ts` (SwiftShader, 1366×768; ribos `src/perf/budget-limits.json`, nuotraukos `docs/screens/t25-6-*.png`):
+
+| Vaizdas, kokybė | Piešimo komandos | Trikampiai | Tekstūros (MB) | Atvaizdavimo taikiniai (MB) | FPS (SwiftShader, be GPU) |
+| --- | --- | --- | --- | --- | --- |
+| pilvas, žema | 83–99 | 117–126 tūkst. | 3,7 | 0 | 6,4 |
+| pilvas, aukšta | 153–159 | 211–218 tūkst. | 41 | 67 | 1,9 |
+| krūtinė, žema | 35–39 | 60–64 tūkst. | 3,7 | 0 | 4,6 |
+| krūtinė, aukšta | 89–95 | 119–133 tūkst. | 41 | 67 | 1,5 |
+
+Skaičiai svyruoja priklausomai nuo partijos akimirkos (servetėlės, spaustukas, rankos). Tikras FPS vaizdo plokštėje (tikslas: aukšta 60 vidutinėje plokštėje, vidutinė 60 integruotoje, žema 30 senoje) **nepamatuotas**, nes šioje mašinoje plokštės nėra.
+
+**Ko naršyklėje (WebGL2, three.js) iki GTA lygio padaryti neįmanoma arba nepadaryta:**
+- spindulių sekimo (ray tracing) apšvietimas, atspindžiai ir šešėliai – WebGL2 neturi aparatinio spindulių sekimo;
+- tikra po audiniu sklindanti šviesa (ekrano erdvės SSS keliais praėjimais) – naudojamas pigus „wrap lighting“;
+- nuskenuoti didelės raiškos modeliai ir 4K tekstūros – atsisiuntimo dydis ir atmintis (dabar visi modeliai ~2,2 MB ir HDR aplinka 1,3 MB);
+- tikras audinių pjovimas ir minkštųjų kūnų fizika kino kokybe – tik paruošta pjūvio linija ir paprastas kepenų įlinkis;
+- judesio fiksavimu animuota komanda, plaukai, audinių (chalatų) simuliacija – komanda yra nejudantys siluetai;
+- DLSS ar FSR raiškos didinimas – naršyklėje nėra; yra tik automatinis raiškos mažinimas;
+- tikri instrumentų modeliai iš CC0 ar CC BY šaltinių nerasti (Poly Haven neturi chirurginių instrumentų) – visi instrumentai savi procedūriniai.
 
 ### Paleidimas be strigimo (T26)
 

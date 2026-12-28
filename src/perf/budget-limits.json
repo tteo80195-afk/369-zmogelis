@@ -1,13 +1,49 @@
 {
-  "_apie": "Kadro biudžeto ribos (T25), išmatuota swiftshader 1366×768 (scripts/t25-shots.ts) + ~15 % atsargos. Trikampiai vidutinėje ir aukštoje kokybėje apima šešėlių piešimą. Keičiant ribas, keisti ir tests/budget.test.ts.",
+  "_apie": "Kadro biudžeto ribos (T25), išmatuota swiftshader 1366×768 (scripts/t25-shots.ts) + ~15 % atsargos. Trikampiai vidutinėje ir aukštoje kokybėje apima šešėlių piešimą. Keičiant ribas, keisti ir tests/budget.test.ts. 2026-12-28 (T25.4): pilvas low trikampių riba 120 000 → 135 000 sąmoningai – T27 daiktai (+11 tūkst.) ir komanda, o matavimas priklauso nuo partijos akimirkos (servetėlės, spaustukas, rankos).",
   "pilvas": {
-    "low": { "calls": 100, "triangles": 120000, "textures": 45, "textureMB": 4, "targetsMB": 1 },
-    "medium": { "calls": 175, "triangles": 230000, "textures": 45, "textureMB": 12, "targetsMB": 40 },
-    "high": { "calls": 190, "triangles": 230000, "textures": 45, "textureMB": 44, "targetsMB": 78 }
+    "low": {
+      "calls": 100,
+      "triangles": 135000,
+      "textures": 45,
+      "textureMB": 4,
+      "targetsMB": 1
+    },
+    "medium": {
+      "calls": 175,
+      "triangles": 230000,
+      "textures": 45,
+      "textureMB": 12,
+      "targetsMB": 40
+    },
+    "high": {
+      "calls": 190,
+      "triangles": 230000,
+      "textures": 45,
+      "textureMB": 44,
+      "targetsMB": 78
+    }
   },
   "krutine": {
-    "low": { "calls": 50, "triangles": 65000, "textures": 45, "textureMB": 4, "targetsMB": 1 },
-    "medium": { "calls": 95, "triangles": 127000, "textures": 45, "textureMB": 12, "targetsMB": 40 },
-    "high": { "calls": 110, "triangles": 127000, "textures": 45, "textureMB": 44, "targetsMB": 78 }
+    "low": {
+      "calls": 50,
+      "triangles": 65000,
+      "textures": 45,
+      "textureMB": 4,
+      "targetsMB": 1
+    },
+    "medium": {
+      "calls": 95,
+      "triangles": 127000,
+      "textures": 45,
+      "textureMB": 12,
+      "targetsMB": 40
+    },
+    "high": {
+      "calls": 110,
+      "triangles": 127000,
+      "textures": 45,
+      "textureMB": 44,
+      "targetsMB": 78
+    }
   }
 }
