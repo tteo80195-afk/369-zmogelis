@@ -8,6 +8,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { tissue, TISSUE, setWetness } from './textures';
 import { freshnessStep, soakLevel, wetTarget } from './blood';
+import { breath, heartbeat } from './motion';
 import { buildRoom } from './room';
 import { buildInstrument, setGloveBlood } from './instruments';
 import { STEEL } from './materials';
@@ -1054,7 +1055,8 @@ export class OperatingScene {
     const knifeOut = !!s?.flags.knifeOut;
     const hr = s?.vitals.hr ?? 80;
     const arterial = !!s?.arterial;
-    const beat = Math.max(0, Math.sin(this.t * Math.PI * 2 * (hr / 60)));
+    // Tas pats sistolės ritmas kaip plakančios širdies (staigus pliūpsnis, ilgesnė pauzė)
+    const beat = heartbeat(this.t, hr);
     // Lygis ertmėje
     if (s && s.suctionAt !== this.lastSuctionSeen) {
       if (this.lastSuctionSeen >= 0 || s.suctionAt > 0) this.poolMl = Math.min(this.poolMl, 40);
@@ -1371,6 +1373,13 @@ export class OperatingScene {
       rig.add(mesh);
       if (info.id) this.addTarget(mesh, info.id, false);
       this.chestParts.set(name, mesh);
+      // T25.3: širdis ir plaučiai juda apie savo centrą (geometrija sucentruojama, padėtis – centre)
+      if (name === 'heart' || name === 'lungR' || name === 'lungL') {
+        mesh.geometry.computeBoundingBox();
+        const c = mesh.geometry.boundingBox!.getCenter(new THREE.Vector3());
+        mesh.geometry.translate(-c.x, -c.y, -c.z);
+        mesh.position.copy(c);
+      }
     }
     // Širdiplėvė: permatomas maišelis aplink širdį
     const heart = this.chestParts.get('heart');
@@ -1381,6 +1390,7 @@ export class OperatingScene {
       sac.scale.set(sz.x * 1.12, sz.y * 1.12, sz.z * 1.12);
       sac.position.copy(c);
       sac.name = 'pericardium';
+      sac.userData.base = sac.scale.clone();
       rig.add(sac);
       this.addTarget(sac, 'pericardium', false);
       this.chestParts.set('pericardium', sac);
@@ -1776,8 +1786,8 @@ export class OperatingScene {
     // Kvėpavimas: aparatas pučia ~14 k./min.; diafragma stumia kepenis ir skrandį link kojų
     if (this.cavity.visible && this.lastSnap && !this.lastSnap.vitals.dead) {
       const rr = this.lastSnap.phase === 'op' ? 14 : this.lastSnap.vitals.rr;
-      const br = Math.sin(this.t * Math.PI * 2 * (rr / 60));
-      const beat = Math.sin(this.t * Math.PI * 2 * (this.lastSnap.vitals.hr / 60));
+      const br = breath(this.t, rr) * 2 - 1;
+      const beat = heartbeat(this.t, this.lastSnap.vitals.hr);
       for (const l of this.living) {
         if (l.kind === 'liver' || l.kind === 'gallbladder' || l.kind === 'stomach' || l.kind === 'diaphragm') {
           l.o.position.set(l.base.x, l.base.y + br * 0.0012, l.base.z + br * 0.004);
@@ -1789,6 +1799,17 @@ export class OperatingScene {
           l.o.scale.setScalar(1 + Math.max(0, beat) * 0.02);
         }
       }
+    }
+    // T25.3: krūtinėje plaučiai pučiasi pagal ventiliatorių, širdis plaka pagal pulsą
+    if (this.chestRig?.visible && this.lastSnap && !this.lastSnap.vitals.dead) {
+      const v = this.lastSnap.vitals;
+      const f = breath(this.t, this.lastSnap.phase === 'op' ? 14 : v.rr);
+      for (const n of ['lungR', 'lungL']) this.chestParts.get(n)?.scale.set(1 + 0.035 * f, 1 + 0.06 * f, 1 + 0.03 * f);
+      const C = (this.lastSnap as Snapshot & { master?: { chest?: { finger: boolean } } }).master?.chest;
+      const p = heartbeat(this.t, v.hr) * (C?.finger ? 0.5 : 1);
+      this.chestParts.get('heart')?.scale.set(1 - 0.045 * p, 1 - 0.03 * p, 1 - 0.045 * p);
+      const sac = this.chestParts.get('pericardium');
+      if (sac?.visible && sac.userData.base) sac.scale.copy(sac.userData.base as THREE.Vector3).multiplyScalar(1 - 0.02 * p);
     }
     this.liverSoft?.update(dt);
     if (this.monitorTex && this.camGoal === CAM_WIDE && ++this.monitorTick % 4 === 0) this.monitorTex.needsUpdate = true;
