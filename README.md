@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | Vaikams („Pagalbininkai“, 7–12 m.) | `?mode=vaikams` | Pirmoji pagalba ir **ko nedaryti**: piešti personažai, be tikroviško kraujo, dideli mygtukai planšetei, 🔊 įgarsinimas, galima dviese. Nekelia 3D ir organų modelių. Kelias į kitas versijas – tik per suaugusiojo klausimą. |
 | Suaugusiems („Pirmas šalia“) | `?mode=suaugusiems` | Ta pati „Stop“ mechanika be užuominų, bėgantis laikas, praeiviai su žalingais patarimais, 112 garsiakalbiu gyvybei pavojingais atvejais. |
-| Chirurgams | `?mode=chirurgams` | 3D operacija: vienas iš 1000 dūrių – pilvo arba krūtinės žaizda, sužalojimus lemia anatomija (kepenys, blužnis, skrandis, žarnos, inkstai, kasa, diafragma, aorta, tuščioji vena, širdis, plaučiai, didžiosios krūtinės kraujagyslės arba tik siena); dvikova, rankos pratimas (siūlė, įvertis 0–10), **meistro lygis** (`?mode=chirurgams&master=1` arba mygtukas „Meistro lygis“), 26 savaičių programa. |
+| Chirurgams | `?mode=chirurgams` | 3D operacija: vienas iš 1240 dūrių – pilvo, krūtinės arba šlaunies žaizda (`?case=thigh`), sužalojimus lemia anatomija (kepenys, blužnis, skrandis, žarnos, inkstai, kasa, diafragma, aorta, tuščioji vena, širdis, plaučiai, didžiosios krūtinės kraujagyslės arba tik siena); dvikova, rankos pratimas (siūlė, įvertis 0–10), **meistro lygis** (`?mode=chirurgams&master=1` arba mygtukas „Meistro lygis“), 26 savaičių programa. |
 
 ### 1000 durtinių žaizdų (tik peilis)
 
@@ -30,6 +30,14 @@ Dūriai be organų sužalojimo (280 iš 1000) parenkami ne dažniau kaip 1 iš 1
 Krūtinės scena (`public/models/chest.glb`: širdis, plaučiai, šonkauliai, krūtinės aorta, plautinis kamienas, viršutinė tuščioji vena, vidinė krūties arterija): krūtinkaulio pjūklas (S), dvi krūtinkaulio pusės ir skėtiklis, perikardas, drenų vietos abiejose pusėse (5 tarpšonkaulis), mygtukai „Dreno kiekis“, „Atverti krūtinę“ / „Stebėti“. Viskas pasiekiama pele (`scripts/e2e-stab.ts` prieš kiekvieną veiksmą tikrina, kad pelė pataiko į taikinį).
 
 Peilis paliekamas žaizdoje iki operacinės ir įstatomas tiksliai įdūrio vietoje, žaizdos rodomos peilio kanale. Testas `tests/stab.test.ts` sužaidžia visus 1000 dūrių: atidus chirurgas be klaidų kiekvieną kartą gauna ≥ 95 taškus; kiekvienas pažeistas organas yra žaidime; 300 atsitiktinių krūtinės partijų meistro lygyje neišlaiko nė viena; širdis + pilvas neištyrus pilvo – neišlaikyta. Dvikovoje – kepenų dūriai (tas pats abiem žaidėjams). Kiti sužalojimo mechanizmai žaidime nenaudojami.
+
+### Šlaunies dūriai (T34)
+
+`scripts/build-thigh-points.ts` prideda 240 šlaunies dūrių (indeksai 1000–1239), apskaičiuotų per `public/models/thigh.glb` (BodyParts3D): bendroji šlaunies arterija (virš giliosios šlaunies arterijos atsišakojimo), paviršinė šlaunies arterija, gilioji šlaunies arterija ir šlaunies vena; šlaunikaulis peilį sustabdo. Šlaunies venos rinkinyje nėra – ji modeliuojama išilgai arterijos (šlaunies trikampyje medialiai, žemiau – už jos). Iš 240: 131 su kraujagyslių sužalojimu (arterija 82, vien vena 49), 109 – tik raumuo.
+
+Atvejis: įvykio vietoje uždėtas turniketas (40–300 min. pagal sėklą), peilis ištrauktas. Eiga (šaltiniai – JTS CPG ID46 „Vascular Injury“ 2025 ir Feliciano 2017, PMC5877918; skaičiai – žaidimo parametrai, `needs_review`): turniketo laikas → saugos patikra → abi kojos ir pilvas paruošti → pjūvis kirkšnyje ne per hematomą → proksimalinė kontrolė → žaizdos atvėrimas ir distalinė kontrolė → turniketo atlaisvinimas → krešulių šalinimas Fogarty kateteriu → laikinas šuntas (šąlančiam ar rūgštėjančiam pacientui) arba pakaitalas iš sveikos kojos didžiosios poodinės venos → vena po arterijos → pulsas ir Doplerio signalas pėdoje → fasciotomija, jei išemija ≥ 3 val. (JTS: ischeminė riba ~3 val.; Feliciano: 4–6 val.) → skaičiavimas → uždarymas. Turniketą atlaisvinus be proksimalinės kontrolės – staigus kraujavimas (~700 ml arterijai) ir kritinė klaida.
+
+Testas `tests/thigh.test.ts`: atidus chirurgas laimi visus 240 šlaunies dūrių (visi 100 taškų, riba ≥ 90); su laikinu šuntu vietoj pakaitalo – taip pat ≥ 90; 300 atsitiktinių partijų nelaimi nė viena (geriausia 20,4); per anksti atlaisvinus turniketą netenkama ≥ 400 ml daugiau, rezultatas ≥ 10 taškų mažesnis (pvz., 100 → 78,6); praleista fasciotomija po ilgos išemijos ir neatkurta arterijos kraujotaka – kritinės klaidos. Naršyklėje (`scripts/e2e-stab.ts … thigh`) sužaidžiamos 3 šlaunies partijos (arterija, arterija + vena, tik raumuo) vien pele: visos 100 taškų, kiekviena šlaunies struktūra parenkama ten, kur rodo žymė. Nuotraukos `docs/screens/t34-*.png`.
 
 ### Pacientai ir operacinės (T25.4–T25.5)
 
@@ -55,7 +63,7 @@ Operacinės (`src/scene/room.ts`, parenkama pagal sėklą prieš šeiderių komp
 
 | Komanda | Ką tikrina |
 | --- | --- |
-| `npm test` | 150 testų (logika ir serverio tvirtumas): ATLS klasės, partijos eiga, taškai, eilės tvarka, trukmės, instrumentai, 1000 dūrių |
+| `npm test` | 189 testai (logika ir serverio tvirtumas): ATLS klasės, partijos eiga, taškai, eilės tvarka, trukmės, instrumentai, 1000 dūrių |
 | `npx tsx scripts/e2e.ts` | Visa partija naršyklėje, ekrano nuotraukos `shots/` |
 | `npx tsx scripts/e2e-mouse.ts http://localhost:8080/ shots 7` | Visa partija **tik pele ir klaviatūra** (sėkla 7 – kepenų variantas, 1 – tulžies pūslės, 2 – dvylikapirštės) |
 | `npx tsx scripts/pick-test.ts` | Kiekviena struktūra pasiekiama pele |

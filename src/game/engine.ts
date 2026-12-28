@@ -5,7 +5,7 @@ import type { CaseData, CaseVariant } from './caseTypes';
 import { CHEST_ORGANS, chestSide, describeEntry, type StabPoint } from './stab';
 import { INSPECT, QUADRANTS, TARGET_BY_ID, TOOLS, TOOL_BY_ID, type TargetId, type ToolId } from './data';
 
-export type PrepId = 'fixKnife' | 'checklist' | 'orderBlood' | 'antibiotic' | 'warming' | 'prepWide' | 'prepNarrow';
+export type PrepId = 'fixKnife' | 'checklist' | 'orderBlood' | 'antibiotic' | 'warming' | 'prepWide' | 'prepNarrow' | 'tqCheck';
 
 export type Action =
   | { t: 'prep'; id: PrepId }
@@ -24,7 +24,9 @@ export type Action =
   | { t: 'drainCheck' }
   | { t: 'chestDecide'; choice: 'open' | 'observe' }
   /** Krūtinė: pratęsti pjūvį į pilvą (sužeisti ir pilvo organai). */
-  | { t: 'extendAbdomen' };
+  | { t: 'extendAbdomen' }
+  /** Šlaunis (T34): fasciotomijos nereikia (fasciotomija – skalpelis ant blauzdos). */
+  | { t: 'noFasciotomy' };
 
 export type Phase = 'prep' | 'op' | 'ended';
 export type Category = 'steps' | 'bleeding' | 'technique' | 'instruments' | 'safety' | 'time' | 'penalty';
@@ -143,7 +145,7 @@ export interface Snapshot {
   /** Atvejo failo id (kepenys, blužnis, kiti organai). */
   caseId: string;
   /** Kuri kūno sritis atverta (scenai). */
-  region: 'abdomen' | 'chest';
+  region: 'abdomen' | 'chest' | 'thigh';
   stepsDone: number;
   hintLevel: number;
   hintStep: number;
@@ -170,8 +172,8 @@ export function isValidAction(a: unknown): a is Action {
   const o = a as Record<string, unknown>;
   switch (o.t) {
     case 'prep':
-      return ['fixKnife', 'checklist', 'orderBlood', 'antibiotic', 'warming', 'prepWide', 'prepNarrow'].includes(String(o.id));
-    case 'begin': case 'pause': case 'count': case 'drain': case 'tempClose': case 'hint': case 'drainCheck': case 'extendAbdomen':
+      return ['fixKnife', 'checklist', 'orderBlood', 'antibiotic', 'warming', 'prepWide', 'prepNarrow', 'tqCheck'].includes(String(o.id));
+    case 'begin': case 'pause': case 'count': case 'drain': case 'tempClose': case 'hint': case 'drainCheck': case 'extendAbdomen': case 'noFasciotomy':
       return true;
     case 'chestDecide':
       return o.choice === 'open' || o.choice === 'observe';
@@ -442,7 +444,7 @@ export class Game {
   }
 
   /** Kur vyksta operacija (krūtinės atvejis perrašo). */
-  region(): 'abdomen' | 'chest' {
+  region(): 'abdomen' | 'chest' | 'thigh' {
     return 'abdomen';
   }
 
@@ -524,6 +526,8 @@ export class Game {
         if (f.warming) return this.no('Šildymas jau įjungtas.');
         f.warming = true;
         return this.yes('Įjungta šildymo antklodė ir kraujo šildytuvas.');
+      case 'tqCheck':
+        return this.no('Turniketo šiame atvejyje nėra.');
       case 'prepWide':
       case 'prepNarrow':
         if (f.incision) return this.no('Laukas jau paruoštas, pjūvis padarytas.');

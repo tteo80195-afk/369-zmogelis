@@ -1,4 +1,5 @@
 import points from '../cases/stab-points.json';
+import thighPoints from '../cases/stab-thigh.json';
 import { mulberry32 } from '../sim/rng';
 import type { TargetId } from './data';
 
@@ -17,8 +18,11 @@ export interface StabPoint {
   len: number;
   /** Pažeisti organai (žaidimo taikiniai) ir gylis nuo odos (mm), eilės tvarka. */
   hits: [TargetId, number][];
-  /** Kūno sritis: pilvas arba krūtinė. */
-  region: 'abdomen' | 'chest';
+  /** Kūno sritis: pilvas, krūtinė arba šlaunis (T34). */
+  region: 'abdomen' | 'chest' | 'thigh';
+  /** Šlaunis: kuri koja ir kuri arterija pažeista (bendroji, paviršinė ar gilioji šlaunies). */
+  leg?: 'R' | 'L';
+  artery?: 'cfa' | 'sfa' | 'pfa';
 }
 
 /** Modelio pavadinimas → žaidimo taikinys. */
@@ -36,13 +40,32 @@ export const STAB_POINTS: StabPoint[] = (points as { e: number[]; d: number[]; l
   return { i, e: p.e as StabPoint['e'], d: p.d as StabPoint['d'], len: p.len, hits, region: p.region === 'chest' ? 'chest' : 'abdomen' };
 });
 
-export type StabClass = 'vessel' | 'liver' | 'spleen' | 'organ' | 'wall' | 'heart' | 'lung' | 'chestwall';
+/**
+ * T34: 240 šlaunies dūrių (scripts/build-thigh-points.ts), indeksai nuo 1000. Arterija (bendroji, paviršinė ar gilioji
+ * šlaunies) žaidime – vienas taikinys „femart“; kuri tai arterija – lauke `artery`.
+ */
+export const THIGH_POINTS: StabPoint[] = (thighPoints as unknown as { e: number[]; d: number[]; len: number; hits: [string, number][]; leg: 'R' | 'L' }[]).map((p, k) => {
+  const hits: [TargetId, number][] = [];
+  let artery: StabPoint['artery'];
+  for (const [n, mm] of p.hits) {
+    const id = (n === 'cfa' || n === 'sfa' || n === 'pfa' ? 'femart' : n) as TargetId;
+    if (id === 'femart') artery ??= n as StabPoint['artery'];
+    if (!hits.some((h) => h[0] === id)) hits.push([id, mm]);
+  }
+  const sp: StabPoint = { i: 1000 + k, e: p.e as StabPoint['e'], d: p.d as StabPoint['d'], len: p.len, hits, region: 'thigh', leg: p.leg };
+  if (artery) sp.artery = artery;
+  return sp;
+});
+export const ALL_POINTS: StabPoint[] = [...STAB_POINTS, ...THIGH_POINTS];
+
+export type StabClass = 'vessel' | 'liver' | 'spleen' | 'organ' | 'wall' | 'heart' | 'lung' | 'chestwall' | 'thigh';
 
 /**
  * Kuris atvejis. Krūtinė: širdis ar didžiosios kraujagyslės (krūtinkaulio perpjovimas), plautis (drenas ir sprendimas),
  * tik krūtinės siena. Pilvas: didelė kraujagyslė, kepenys, blužnis, kiti organai ar tik pilvo siena.
  */
 export function classify(p: StabPoint): StabClass {
+  if (p.region === 'thigh') return 'thigh';
   const all = p.hits.map((h) => h[0] as string);
   // Širdis ar didžiosios krūtinės kraujagyslės – krūtinės atvejis (pilvo organai jame – papildomi sužalojimai)
   if (all.some((t) => ['heart', 'aortaT', 'pulmTrunk', 'svc'].includes(t))) return 'heart';
@@ -73,7 +96,7 @@ export const hasInjury = (p: StabPoint): boolean => p.hits.length > 0;
  */
 export function pickStab(seed: number, only?: StabClass[]): StabPoint {
   const rng = mulberry32((seed ^ 0x7f4a7c15) >>> 0);
-  const pool0 = only ? STAB_POINTS.filter((p) => only.includes(classify(p))) : STAB_POINTS;
+  const pool0 = only ? ALL_POINTS.filter((p) => only.includes(classify(p))) : STAB_POINTS;
   const wantEmpty = rng() < 0.1;
   const pool = pool0.filter((p) => hasInjury(p) !== wantEmpty);
   const use = pool.length ? pool : pool0;
@@ -91,6 +114,11 @@ export function hitPoint(p: StabPoint, id: TargetId): [number, number, number] |
 /** Įdūrio vieta žodžiais (pilvo sritys). */
 export function describeEntry(p: StabPoint): string {
   const [x, , z] = p.e;
+  if (p.region === 'thigh') {
+    const leg = p.leg === 'L' ? 'kairės' : 'dešinės';
+    const lvl = z < 0.02 ? 'ties kirkšnimi' : z < 0.14 ? 'viršutiniame trečdalyje' : 'viduriniame trečdalyje';
+    return `${leg} šlaunies priekiniame paviršiuje, ${lvl}`;
+  }
   const side = Math.abs(x) < 0.03 ? 'ties vidurio linija' : x > 0 ? 'kairėje' : 'dešinėje';
   const level = z < -0.55 ? 'viršutinėje krūtinės dalyje' : z < -0.39 ? 'apatinėje krūtinės dalyje' : z < -0.28 ? 'viršutinėje pilvo dalyje' : z < -0.17 ? 'ties bamba' : 'apatinėje pilvo dalyje';
   return `${level}, ${side}`;

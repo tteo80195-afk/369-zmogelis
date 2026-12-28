@@ -3,7 +3,9 @@ import spleen from '../cases/spleen-trauma.json';
 import stabCase from '../cases/stab-abdomen.json';
 import chestLung from '../cases/chest-lung.json';
 import chestHeart from '../cases/chest-heart.json';
+import thighCase from '../cases/thigh-femoral.json';
 import { ChestGame } from './chest';
+import { ThighGame } from './thigh';
 import type { CaseData } from './caseTypes';
 import { Game } from './engine';
 import { MasterGame } from './master';
@@ -17,16 +19,17 @@ export const CASES = {
   stab: stabCase as unknown as CaseData,
   chestLung: chestLung as unknown as CaseData,
   chestHeart: chestHeart as unknown as CaseData,
+  thigh: thighCase as unknown as CaseData,
 };
 
-export type CaseKind = 'liver' | 'spleen' | 'organ' | 'chest';
+export type CaseKind = 'liver' | 'spleen' | 'organ' | 'chest' | 'thigh';
 
 /**
  * Partija iš 1000 dūrių: sėkla parenka dūrį, anatomija – atvejį (kepenys, blužnis ar kiti organai / kraujagyslė / tik pilvo siena).
  * `only` – tik tam tikra atvejų klasė (pvz., tik kepenys).
  */
 /** Atsitiktinai parenkamos klasės: visos (krūtinės scena patikrinta naršyklėje, scripts/e2e-stab.ts). */
-export const RANDOM_CLASSES: ReturnType<typeof classify>[] = ['liver', 'spleen', 'organ', 'vessel', 'wall', 'heart', 'lung', 'chestwall'];
+export const RANDOM_CLASSES: ReturnType<typeof classify>[] = ['liver', 'spleen', 'organ', 'vessel', 'wall', 'heart', 'lung', 'chestwall', 'thigh'];
 
 /** Atvejo parametras (?case=) → leidžiamos dūrių klasės (tas pats darbiniame sraute ir pradžios ekrano peržiūroje). */
 export function onlyFor(caseId: string | null | undefined): ReturnType<typeof classify>[] | undefined {
@@ -34,6 +37,7 @@ export function onlyFor(caseId: string | null | undefined): ReturnType<typeof cl
   if (caseId === 'spleen') return ['spleen'];
   if (caseId === 'organ') return ['organ', 'vessel', 'wall'];
   if (caseId === 'chest') return ['heart', 'lung', 'chestwall'];
+  if (caseId === 'thigh') return ['thigh'];
   return undefined;
 }
 
@@ -44,6 +48,7 @@ export function createStabGame(seed: number, master: boolean, only?: ReturnType<
 /** Partija konkrečiam dūriui. */
 export function createForStab(stab: StabPoint, seed: number, master: boolean): { game: Game; kind: CaseKind; stab: StabPoint } {
   const cls = classify(stab);
+  if (cls === 'thigh') return { game: new ThighGame(CASES.thigh, seed, { stab }), kind: 'thigh', stab };
   if (cls === 'liver') return { game: master ? new MasterGame(CASES.liver, seed, { stab }) : new Game(CASES.liver, seed, { stab }), kind: 'liver', stab };
   if (cls === 'heart') return { game: new ChestGame(CASES.chestHeart, seed, { stab, master }), kind: 'chest', stab };
   if (cls === 'lung' || cls === 'chestwall') return { game: new ChestGame(CASES.chestLung, seed, { stab, master }), kind: 'chest', stab };

@@ -580,15 +580,21 @@ export class OperatingScene {
   static readonly skinBox = { value: new THREE.Vector4(0, 0, 0, 0) };
   private buildDrape(): THREE.BufferGeometry {
     const chest = this.region === 'chest';
+    // T34: šlaunies lauke liemens oda visa po apklotu (anga – virš šlaunies)
+    const thigh = this.region === 'thigh' && !!this.thighGrid;
+    const TH = this.thighHole;
     const HX = chest ? 0.17 : 0.135, HZ0 = chest ? -0.63 : -0.43, HZ1 = chest ? -0.405 : -0.035;
-    OperatingScene.skinBox.value.set(HX + 0.035, HZ0 - 0.035, HZ1 + 0.03, 1);
+    OperatingScene.skinBox.value.set(thigh ? 0 : HX + 0.035, HZ0 - 0.035, HZ1 + 0.03, 1);
+    const thighEdge = (x: number, z: number) => Math.hypot(Math.max(0, TH.x0 - x, x - TH.x1), Math.max(0, TH.z0 - z, z - TH.z1));
     const tableY = this.tableTop.position.y + 0.03;
     const TX = 0.31, TZ1 = 0.85; // stalo kraštai
     const st = 0.02, X0 = -0.8, X1 = 0.8, Z0 = -0.66, Z1 = 1.05;
     const NX = Math.round((X1 - X0) / st) + 1, NZ = Math.round((Z1 - Z0) / st) + 1;
     const H = new Float32Array(NX * NZ);
     const hx = (z: number) => (z < HZ0 + 0.045 ? HX - (HZ0 + 0.045 - z) * 2.4 : HX);
-    const hole = (x: number, z: number) => Math.abs(x) < hx(z) && z > HZ0 && z < HZ1 && !Number.isNaN(this.skinOrNaN(x, z));
+    const hole = thigh
+      ? (x: number, z: number) => x > TH.x0 && x < TH.x1 && z > TH.z0 && z < TH.z1 && !Number.isNaN(this.thighOrNaN(x, z))
+      : (x: number, z: number) => Math.abs(x) < hx(z) && z > HZ0 && z < HZ1 && !Number.isNaN(this.skinOrNaN(x, z));
     // 1) Aukščių laukas: oda, kojos, rankos, stalas; už stalo – nukarimas
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
       const x = X0 + i * st, z = Z0 + j * st;
@@ -597,10 +603,14 @@ export class OperatingScene {
       if (!Number.isNaN(sk)) {
         // Lakštas storesnis už tinklelio paklaidą (oda nepralenda); prie angos krašto nusileidžia iki odos
         const dX = Math.max(0, Math.abs(x) - hx(Math.max(HZ0, Math.min(HZ1, z)))), dZ = Math.max(0, HZ0 - z, z - HZ1);
-        const dEdge = Math.hypot(dX, dZ);
+        const dEdge = thigh ? 1 : Math.hypot(dX, dZ);
         y = Math.max(y, sk + 0.002 + 0.013 * Math.min(1, dEdge / 0.025));
       }
-      y = Math.max(y, this.legsY(x, z, tableY) + 0.006, this.armY(x, z, tableY) + 0.006);
+      const tk = thigh ? this.thighOrNaN(x, z) : NaN;
+      if (!Number.isNaN(tk)) y = Math.max(y, tk + 0.002 + 0.013 * Math.min(1, thighEdge(x, z) / 0.025));
+      // Kojos (analitinės) – už šlaunies modelio ir toliau nuo angos (prie angos apklotas guli ant modelio odos)
+      if (Number.isNaN(tk) || thighEdge(x, z) > 0.05) y = Math.max(y, this.legsY(x, z, tableY) + 0.006);
+      y = Math.max(y, this.armY(x, z, tableY) + 0.006);
       const outX = Math.abs(x) - TX, outZ = z - TZ1;
       const onArm = this.armY(x, z, tableY) > 0;
       if (!onArm && (outX > 0 || outZ > 0)) {
@@ -1513,7 +1523,8 @@ export class OperatingScene {
    * kraujo lygis ertmėje kyla nuo kraujavimo ir krenta išsiurbus.
    */
   private updateBlood(dt: number, s: Snapshot | null, bleed: number): void {
-    const open = !!s?.flags.peritoneumOpen;
+    // Šlaunis: kraujas matomas atvėrus kirkšnį ar žaizdą (turniketą atlaisvinus)
+    const open = this.region === 'thigh' ? !!(s?.flags.incision || (s as Snapshot & { thigh?: { explored: boolean } } | null)?.thigh?.explored) : !!s?.flags.peritoneumOpen;
     const knifeOut = !!s?.flags.knifeOut;
     const hr = s?.vitals.hr ?? 80;
     const arterial = !!s?.arterial;
@@ -1681,6 +1692,10 @@ export class OperatingScene {
     if (st === this.stab || (st && this.stab && st.i === this.stab.i)) return;
     this.stab = st;
     if (!st) return;
+    if (st.region === 'thigh') {
+      this.setThighStab(st);
+      return;
+    }
     const e = new THREE.Vector3(...st.e);
     // T32: įdūrio taškas ant pakeistos kūno formos odos (plotis ir pilvo išsipūtimas)
     if (this.bodyKey) { const y0 = e.y; e.x *= this.bodySx(e.z); e.y = this.bodyY(e.x / this.bodySx(e.z), y0, e.z); }
@@ -1716,7 +1731,7 @@ export class OperatingScene {
   }
 
   // ---------- Krūtinė (durtinė krūtinės žaizda) ----------
-  private region: 'abdomen' | 'chest' = 'abdomen';
+  private region: 'abdomen' | 'chest' | 'thigh' = 'abdomen';
   private drape!: THREE.Mesh;
   private chestRig: THREE.Group | null = null;
   private chestParts = new Map<string, THREE.Object3D>();
@@ -1728,7 +1743,7 @@ export class OperatingScene {
   private static readonly CHEST_Z1 = -0.425;
 
   /** Sritis: pilvas (vidurio laparotomija) arba krūtinė (krūtinkaulio perpjovimas). */
-  setRegion(r: 'abdomen' | 'chest'): void {
+  setRegion(r: 'abdomen' | 'chest' | 'thigh'): void {
     if (r === this.region) return;
     this.region = r;
     const chest = r === 'chest';
@@ -2034,6 +2049,407 @@ export class OperatingScene {
     if (hz && C?.finger) this.hands.children.forEach((h, i) => h.position.set(hz.x + (i === 0 ? -0.03 : 0.04), hz.y + 0.03, hz.z));
   }
 
+  // ---------- T34: šlaunis (durtinė šlaunies žaizda) ----------
+  private thighRig: THREE.Group | null = null;
+  private thighLoad: Promise<void> | null = null;
+  private thighSkinMat: THREE.MeshPhysicalMaterial | null = null;
+  private thighParts = new Map<string, THREE.Object3D>();
+  /** Šlaunų odos viršaus aukščių tinklelis (1 cm), NaN – odos nėra. */
+  private thighGrid: Float32Array | null = null;
+  private artLine: Record<'R' | 'L', { z: number; x: number; y: number }[]> = { R: [], L: [] };
+  private profTop: Record<'R' | 'L', number> = { R: -0.04, L: -0.04 };
+  /** Apkloto anga šlaunies lauke (x nuo, x iki, z nuo, z iki). */
+  private thighHole = { x0: -0.15, x1: -0.02, z0: -0.115, z1: 0.12 };
+  private thighLeg: 'R' | 'L' = 'R';
+  private thighInj = new THREE.Vector3();
+  private camThigh = { pos: new THREE.Vector3(-0.1, 1.5, 0.5), look: new THREE.Vector3(-0.08, 1.0, 0.0) };
+  /** Odos matomumo dėžė (x nuo, x iki, z nuo, z iki) ir pjūviai (x, z centras, pusilgis, puspločis; w ≤ 0 – nėra). */
+  static readonly thighBox = { value: new THREE.Vector4(0, 0, 0, 0) };
+  static readonly thighCutA = { value: new THREE.Vector4(0, 0, 0, 0) };
+  static readonly thighCutB = { value: new THREE.Vector4(0, 0, 0, 0) };
+  static readonly thighCutY = { value: new THREE.Vector2(9, 9) };
+  private static readonly TG = { x0: -0.2, nx: 41, z0: -0.13, nz: 49, d: 0.01 };
+
+  /** Šlaunų odos aukštis (viršutinis paviršius) arba NaN. */
+  thighOrNaN(x: number, z: number): number {
+    const g = this.thighGrid, T = OperatingScene.TG;
+    if (!g) return NaN;
+    const fx = (x - T.x0) / T.d, fz = (z - T.z0) / T.d;
+    const i = Math.floor(fx), j = Math.floor(fz);
+    if (i < 0 || j < 0 || i >= T.nx - 1 || j >= T.nz - 1) return NaN;
+    const a = g[j * T.nx + i]!, b = g[j * T.nx + i + 1]!, c = g[(j + 1) * T.nx + i]!, d = g[(j + 1) * T.nx + i + 1]!;
+    const u = fx - i, v = fz - j;
+    return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+  }
+
+  private artAt(leg: 'R' | 'L', z: number): { x: number; y: number; z: number } {
+    const l = this.artLine[leg];
+    let best = l[0] ?? { x: leg === 'R' ? -0.05 : 0.05, y: 0.98, z };
+    for (const c of l) if (Math.abs(c.z - z) < Math.abs(best.z - z)) best = c;
+    return best;
+  }
+  /** Šlaunies vena – tas pats išdėstymas kaip scripts/build-thigh-points.ts (medialiai, žemiau – už arterijos). */
+  private veinAt(leg: 'R' | 'L', z: number): { x: number; y: number; z: number } {
+    const c = this.artAt(leg, z);
+    const below = c.z - this.profTop[leg];
+    const medial = leg === 'R' ? 1 : -1;
+    const m = Math.max(0.004, 0.012 - Math.max(0, below) * 0.03);
+    const back = Math.min(0.012, 0.003 + Math.max(0, below) * 0.05);
+    return { x: c.x + medial * m, y: c.y - back, z: c.z };
+  }
+
+  /** Įkelia šlaunis (BodyParts3D, CC BY 4.0, žr. ASSETS.md) ir sukuria turniketą, spaustukus, šuntą, zonas. */
+  loadThigh(url: string): Promise<void> {
+    this.thighLoad ??= this.buildThigh(url).catch((e) => { console.warn('Šlaunies modelis neįkeltas', e); });
+    return this.thighLoad;
+  }
+
+  private async buildThigh(url: string): Promise<void> {
+    const gltf = await new GLTFLoader().loadAsync(url);
+    const rig = new THREE.Group();
+    rig.name = 'thighRig';
+    // Modelio trikampių kryptis nevienoda – kraujagyslės dvipusės
+    const artMat = tissue(TISSUE.artery).clone();
+    artMat.side = THREE.DoubleSide;
+    const mats = { art: artMat };
+    let skin: THREE.Mesh | null = null;
+    gltf.scene.updateMatrixWorld(true);
+    const meshes: THREE.Mesh[] = [];
+    gltf.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh && !o.name.includes('lod1')) meshes.push(o as THREE.Mesh); });
+    for (const m of meshes) {
+      const geo = m.geometry.clone().applyMatrix4(m.matrixWorld);
+      const name = m.name.replace(/_\d+$/, '');
+      // Jei normalės nukreiptos į vidų (aukščiausio taško normalė žemyn) – apverčiama trikampių kryptis ir normalės
+      {
+        if (!geo.getAttribute('normal')) geo.computeVertexNormals();
+        const p = geo.getAttribute('position') as THREE.BufferAttribute, nr = geo.getAttribute('normal') as THREE.BufferAttribute;
+        let top = 0;
+        for (let i = 1; i < p.count; i++) if (p.getY(i) > p.getY(top)) top = i;
+        if (nr.getY(top) < 0) {
+          const ix = geo.getIndex();
+          if (ix) for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i + 1); ix.setX(i + 1, ix.getX(i + 2)); ix.setX(i + 2, a); }
+          for (let i = 0; i < nr.count; i++) nr.setXYZ(i, -nr.getX(i), -nr.getY(i), -nr.getZ(i));
+        }
+      }
+      if (name.startsWith('femur')) continue; // kaulas giliai raumenyse – nematomas
+      if (name === 'skinThigh') {
+        const mat = tissue(TISSUE.skin).clone();
+        mat.side = THREE.DoubleSide;
+        mat.onBeforeCompile = (sh) => {
+          sh.uniforms.uThighBox = OperatingScene.thighBox;
+          sh.uniforms.uCutA = OperatingScene.thighCutA;
+          sh.uniforms.uCutB = OperatingScene.thighCutB;
+          sh.uniforms.uCutY = OperatingScene.thighCutY;
+          sh.vertexShader = sh.vertexShader
+            .replace('void main() {', 'varying vec3 vThW;\nvarying float vThNy;\nvoid main() {')
+            .replace('#include <project_vertex>', '#include <project_vertex>\nvThW = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvThNy = normalize(mat3(modelMatrix) * objectNormal).y;');
+          sh.fragmentShader = sh.fragmentShader
+            .replace('void main() {', `varying vec3 vThW;\nvarying float vThNy;\nuniform vec4 uThighBox;\nuniform vec4 uCutA;\nuniform vec4 uCutB;
+uniform vec2 uCutY;
+float thCut(vec4 c) { if (c.w <= 0.0) return 0.0; vec2 q = vec2((vThW.x - c.x) / c.w, (vThW.z - c.y) / c.z); return dot(q, q) < 1.0 ? 1.0 : 0.0; }
+void main() {
+  if (vThW.x < uThighBox.x || vThW.x > uThighBox.y || vThW.z < uThighBox.z || vThW.z > uThighBox.w) discard;
+  // Pjūvyje pašalinama visa oda virš žaizdos guolio dugno (odos modelis – storas apvalkalas)
+  if ((thCut(uCutA) > 0.5 && vThW.y > uCutY.x) || (thCut(uCutB) > 0.5 && vThW.y > uCutY.y)) discard;`)
+            // Vidinė odos pusė pro pjūvį – raumuo
+            .replace('#include <color_fragment>', '#include <color_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb = vec3(0.42, 0.07, 0.06);');
+        };
+        mat.customProgramCacheKey = () => 'thigh-skin';
+        this.thighSkinMat = mat;
+        skin = new THREE.Mesh(geo, mat);
+        skin.name = 'thighSkin';
+        skin.receiveShadow = true;
+        rig.add(skin);
+        continue;
+      }
+      const leg: 'R' | 'L' = name.endsWith('R') ? 'R' : 'L';
+      const v = new THREE.Mesh(geo, mats.art);
+      v.name = name;
+      rig.add(v);
+      if (name.startsWith('femArt')) {
+        // Arterijos ašis: viršūnių vidurkis kiekviename 5 mm ruože
+        const p = geo.getAttribute('position') as THREE.BufferAttribute;
+        const bins = new Map<number, [number, number, number]>();
+        for (let i = 0; i < p.count; i++) {
+          const b = Math.round(p.getZ(i) / 0.005);
+          const c = bins.get(b) ?? [0, 0, 0];
+          c[0] += p.getX(i); c[1] += p.getY(i); c[2]++;
+          bins.set(b, c);
+        }
+        this.artLine[leg] = [...bins.entries()].sort((a, b) => a[0] - b[0]).map(([b, c]) => ({ z: b * 0.005, x: c[0] / c[2], y: c[1] / c[2] }));
+      }
+      if (name.startsWith('prof')) {
+        geo.computeBoundingBox();
+        this.profTop[leg] = geo.boundingBox!.min.z;
+      }
+    }
+    if (!skin) return;
+    // Aukščių tinklelis: kiekvieno trikampio projekcija į tinklelį, imamas aukščiausias taškas
+    const T = OperatingScene.TG;
+    const grid = new Float32Array(T.nx * T.nz).fill(NaN);
+    const sg = (skin as THREE.Mesh).geometry;
+    const sp = sg.getAttribute('position') as THREE.BufferAttribute;
+    const ix = sg.getIndex();
+    const nTri = (ix ? ix.count : sp.count) / 3;
+    const vtx = (k: number) => (ix ? ix.getX(k) : k);
+    for (let t = 0; t < nTri; t++) {
+      const a = vtx(t * 3), b = vtx(t * 3 + 1), c = vtx(t * 3 + 2);
+      const ax = sp.getX(a), az = sp.getZ(a), bx = sp.getX(b), bz = sp.getZ(b), cx = sp.getX(c), cz = sp.getZ(c);
+      const det = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+      if (Math.abs(det) < 1e-12) continue;
+      const i0 = Math.max(0, Math.ceil((Math.min(ax, bx, cx) - T.x0) / T.d)), i1 = Math.min(T.nx - 1, Math.floor((Math.max(ax, bx, cx) - T.x0) / T.d));
+      const j0 = Math.max(0, Math.ceil((Math.min(az, bz, cz) - T.z0) / T.d)), j1 = Math.min(T.nz - 1, Math.floor((Math.max(az, bz, cz) - T.z0) / T.d));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const x = T.x0 + i * T.d, z = T.z0 + j * T.d;
+        const l1 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / det, l2 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / det, l3 = 1 - l1 - l2;
+        if (l1 < -1e-6 || l2 < -1e-6 || l3 < -1e-6) continue;
+        const y = l1 * sp.getY(a) + l2 * sp.getY(b) + l3 * sp.getY(c);
+        const k = j * T.nx + i;
+        if (!(grid[k]! >= y)) grid[k] = y;
+      }
+    }
+    this.thighGrid = grid;
+    // Šlaunies venos (abiem kojoms): vamzdelis išilgai modeliuotos ašies
+    const veinMat = tissue(TISSUE.vein).clone();
+    veinMat.side = THREE.DoubleSide;
+    // Žaizdos guolis po kiekvienu pjūviu: raumens įduba iki kraujagyslių (vidinė pusė matoma)
+    const bedMat = tissue(TISSUE.diaphragm).clone();
+    bedMat.side = THREE.BackSide;
+    for (const n of ['bedGroin', 'bedWound']) {
+      const bed = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), bedMat);
+      bed.name = n;
+      bed.visible = false;
+      rig.add(bed);
+      this.thighParts.set(n, bed);
+    }
+    for (const leg of ['R', 'L'] as const) {
+      const l = this.artLine[leg].filter((c) => c.z > -0.11 && c.z < 0.33);
+      if (l.length < 4) continue;
+      const pts = l.filter((_, i) => i % 2 === 0).map((c) => { const v = this.veinAt(leg, c.z); return new THREE.Vector3(v.x, v.y, v.z); });
+      const vein = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.0055, 8), veinMat);
+      vein.name = `femVein${leg}`;
+      rig.add(vein);
+    }
+    // Turniketas: juosta aplink šlaunį, suktukas ir raudona laiko žyma
+    const tq = new THREE.Group();
+    tq.name = 'tourniquet';
+    const band = new THREE.Mesh(new THREE.TorusGeometry(1, 0.16, 8, 40), new THREE.MeshStandardMaterial({ color: 0x1c2024, roughness: 0.8 }));
+    band.name = 'tqBand';
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.09, 8), new THREE.MeshStandardMaterial({ color: 0x2a2e33, roughness: 0.5 }));
+    rod.rotation.z = Math.PI / 2;
+    rod.name = 'tqRod';
+    const tag = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.002, 0.022), new THREE.MeshStandardMaterial({ color: 0xb01818, roughness: 0.6 }));
+    tag.name = 'tqTag';
+    tq.add(band, rod, tag);
+    rig.add(tq);
+    this.thighParts.set('tq', tq);
+    this.addTarget(band, 'tourniquet', false);
+    // Kraujagysliniai spaustukai, šuntas, pakaitalas, žaizdos žymės
+    for (const n of ['clampProx', 'clampDist']) {
+      const c = buildInstrument('vascular');
+      c.name = n;
+      c.visible = false;
+      rig.add(c);
+      this.thighParts.set(n, c);
+    }
+    const shunt = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.05, 10), new THREE.MeshPhysicalMaterial({ color: 0xe6f0f2, roughness: 0.1, transparent: true, opacity: 0.75 }));
+    shunt.name = 'shunt';
+    const graft = new THREE.Mesh(new THREE.CylinderGeometry(0.0048, 0.0048, 0.05, 10), new THREE.MeshStandardMaterial({ color: 0x8c5a6e, roughness: 0.35 }));
+    graft.name = 'graft';
+    const markMat = new THREE.MeshPhysicalMaterial({ color: 0x5a0808, emissive: 0x200000, roughness: 0.15, clearcoat: 1 });
+    const artWound = new THREE.Mesh(new THREE.SphereGeometry(0.006, 10, 8), markMat);
+    artWound.scale.set(1.2, 0.6, 1.6);
+    artWound.name = 'artWound';
+    const veinWound = artWound.clone();
+    veinWound.name = 'veinWound';
+    const entry = new THREE.Mesh(new THREE.SphereGeometry(0.006, 10, 8), markMat);
+    entry.scale.set(0.5, 0.35, 2.2);
+    entry.name = 'entry';
+    const closedLine = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.002, 0.075), new THREE.MeshStandardMaterial({ color: 0x6a3a3a, roughness: 0.6 }));
+    closedLine.name = 'closedLine';
+    for (const o of [shunt, graft, artWound, veinWound, entry, closedLine]) { o.visible = false; rig.add(o); this.thighParts.set(o.name, o); }
+    // Zonų grupės: oda (visada), kirkšnies pjūvis (atvėrus), žaizda (atvėrus žaizdą), turniketas (kol užveržtas)
+    for (const n of ['zSkin', 'zGroin', 'zWound', 'zTq']) { const g = new THREE.Group(); g.name = n; rig.add(g); this.thighParts.set(n, g); }
+    rig.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = o.name !== 'thighSkin'; o.receiveShadow = true; } });
+    rig.visible = false;
+    this.scene.add(rig);
+    this.thighRig = rig;
+    if (this.stab?.region === 'thigh') { const st = this.stab; this.stab = null; this.setStab(st); }
+    if (this.region === 'thigh') { this.drape.geometry.dispose(); this.drape.geometry = this.buildDrape(); }
+  }
+
+  /** Šlaunies dūris: kojos pusė, anga apklote, turniketas, zonos ir kamera. */
+  private setThighStab(st: StabPoint): void {
+    if (!this.thighRig) return;
+    const leg: 'R' | 'L' = st.leg ?? (st.e[0] < 0 ? 'R' : 'L');
+    this.thighLeg = leg;
+    const sx = leg === 'R' ? -1 : 1;
+    const e = new THREE.Vector3(...st.e);
+    const hp = hitPoint(st, 'femart') ?? hitPoint(st, 'femvein');
+    const injZ = Math.min(0.3, Math.max(-0.08, hp ? hp[2] : e.z));
+    const a0 = this.artAt(leg, injZ);
+    this.thighInj.set(hp ? hp[0] : a0.x, hp ? hp[1] : a0.y, injZ);
+    const aG = this.artAt(leg, -0.075);
+    const xs = [e.x, aG.x, a0.x];
+    // Anga – ne arčiau kaip 3 cm nuo vidurio linijos (tarpkojis) ir ne toliau modelio odos galo
+    this.thighHole = { x0: Math.min(...xs) - 0.045, x1: Math.max(...xs) + 0.045, z0: -0.105, z1: Math.min(0.3, Math.max(e.z, injZ) + 0.07) };
+    if (leg === 'L') this.thighHole.x0 = Math.max(0.03, this.thighHole.x0);
+    else this.thighHole.x1 = Math.min(-0.03, this.thighHole.x1);
+    const H = this.thighHole;
+    OperatingScene.thighBox.value.set(H.x0 - 0.015, H.x1 + 0.015, H.z0 - 0.015, H.z1 + 0.015);
+    const ySkin = (x: number, z: number) => { const y = this.thighOrNaN(x, z); return Number.isNaN(y) ? 1.0 : y; };
+    // Turniketas: virš žaizdos (proksimaliau), apjuosia šlaunį
+    const tqZ = Math.max(-0.005, e.z - 0.07);
+    const sk = (this.thighRig.getObjectByName('thighSkin') as THREE.Mesh).geometry.getAttribute('position') as THREE.BufferAttribute;
+    let mx = 0, my = 0, n = 0, rx = 0, ry0 = 9, ry1 = -9;
+    for (let i = 0; i < sk.count; i++) {
+      if (Math.abs(sk.getZ(i) - tqZ) > 0.008 || Math.sign(sk.getX(i)) !== sx || Math.abs(sk.getX(i)) < 0.015) continue;
+      mx += sk.getX(i); my += sk.getY(i); n++;
+    }
+    if (n) { mx /= n; my /= n; } else { mx = sx * 0.09; my = 0.97; }
+    for (let i = 0; i < sk.count; i++) {
+      if (Math.abs(sk.getZ(i) - tqZ) > 0.008 || Math.sign(sk.getX(i)) !== sx || Math.abs(sk.getX(i)) < 0.015) continue;
+      rx = Math.max(rx, Math.abs(sk.getX(i) - mx)); ry0 = Math.min(ry0, sk.getY(i)); ry1 = Math.max(ry1, sk.getY(i));
+    }
+    const ry = n ? (ry1 - ry0) / 2 : 0.07;
+    const cy = n ? (ry1 + ry0) / 2 : my;
+    const tq = this.thighParts.get('tq')!;
+    const band = tq.getObjectByName('tqBand')!;
+    band.scale.set((rx || 0.075) + 0.004, ry + 0.004, 0.075);
+    band.position.set(mx, cy, tqZ);
+    tq.getObjectByName('tqRod')!.position.set(mx + sx * (rx || 0.075) * 0.75, cy + ry * 0.7 + 0.01, tqZ);
+    tq.getObjectByName('tqTag')!.position.set(mx + sx * (rx || 0.075) * 0.5, cy + ry * 0.9 + 0.006, tqZ + 0.02);
+    // Spaustukai: virš ir žemiau sužalojimo; šuntas ir pakaitalas – arterijos ruože ties sužalojimu
+    const place = (o: THREE.Object3D, p: { x: number; y: number; z: number }) => {
+      o.position.set(p.x, p.y + 0.004, p.z);
+      o.rotation.set(0, 0, sx * 0.7);
+    };
+    const pProx = this.artAt(leg, -0.075);
+    const pDist = this.artAt(leg, Math.min(0.32, injZ + 0.045));
+    place(this.thighParts.get('clampProx')!, pProx);
+    place(this.thighParts.get('clampDist')!, pDist);
+    const seg = (o: THREE.Object3D) => {
+      const p0 = this.artAt(leg, injZ - 0.022), p1 = this.artAt(leg, injZ + 0.022);
+      const a = new THREE.Vector3(p0.x, p0.y, p0.z), b = new THREE.Vector3(p1.x, p1.y, p1.z);
+      o.position.copy(a).add(b).multiplyScalar(0.5);
+      o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+    };
+    seg(this.thighParts.get('shunt')!);
+    seg(this.thighParts.get('graft')!);
+    const vInj = this.veinAt(leg, injZ);
+    this.thighParts.get('artWound')!.position.set(this.thighInj.x, a0.y + 0.004, injZ);
+    this.thighParts.get('veinWound')!.position.set(vInj.x, vInj.y + 0.004, injZ);
+    this.thighParts.get('entry')!.position.set(e.x, ySkin(e.x, e.z) + 0.001, e.z);
+    this.thighParts.get('closedLine')!.position.set(aG.x, ySkin(aG.x, -0.07) + 0.002, -0.07);
+    // Zonos
+    for (const n2 of ['zSkin', 'zGroin', 'zWound', 'zTq']) {
+      const g = this.thighParts.get(n2)!;
+      for (const c of [...g.children]) {
+        g.remove(c);
+        const i = this.zones.indexOf(c as THREE.Mesh);
+        if (i >= 0) this.zones.splice(i, 1);
+        const t = this.targets.indexOf(c);
+        if (t >= 0) this.targets.splice(t, 1);
+      }
+    }
+    const zSkin = this.thighParts.get('zSkin')!, zGroin = this.thighParts.get('zGroin')!, zWound = this.thighParts.get('zWound')!, zTq = this.thighParts.get('zTq')!;
+    this.addZone('thighskin', new THREE.Vector3(aG.x, ySkin(aG.x, -0.085), -0.085), zSkin);
+    // Žaizdos zona – žaizdos krašte toliau nuo kraujagyslių; turniketo – šoninėje šlaunies pusėje (suktukas)
+    const away = Math.sign(e.x - a0.x) || sx;
+    const wx = e.x + away * (this.cutWoundHalfW(e.x, a0.x) + 0.008);
+    this.addZone('thighwound', new THREE.Vector3(wx, ySkin(wx, e.z + 0.01), e.z + 0.01), zSkin);
+    const tqx = mx + sx * (rx || 0.075) * 0.75, tqy = cy + ry * 0.7;
+    this.addZone('tourniquet', new THREE.Vector3(tqx, tqy, tqZ), zTq);
+    this.addZone('femProx', new THREE.Vector3(pProx.x, pProx.y + 0.004, pProx.z), zGroin);
+    this.addZone('femDist', new THREE.Vector3(pDist.x, pDist.y + 0.004, pDist.z), zWound);
+    this.addZone('femart', new THREE.Vector3(this.thighInj.x, a0.y + 0.004, injZ), zWound);
+    this.addZone('femvein', new THREE.Vector3(vInj.x + (leg === 'R' ? 0.004 : -0.004), vInj.y + 0.004, injZ + 0.012), zWound);
+    // Sveikos kojos didžioji poodinė vena: kirkšnies vidinėje pusėje, ant apkloto (žyma)
+    const ox = -sx * 0.07, oz = 0.03;
+    const oy = (Number.isNaN(this.thighOrNaN(ox, oz)) ? 1.03 : this.thighOrNaN(ox, oz)) + 0.017;
+    this.addZone('saphenous', new THREE.Vector3(ox, oy, oz), zSkin);
+    if (!this.thighParts.get('saphMark')) {
+      const mark = new THREE.Mesh(new THREE.RingGeometry(0.008, 0.011, 20), new THREE.MeshBasicMaterial({ color: 0x4a2a6a, side: THREE.DoubleSide }));
+      mark.rotation.x = -Math.PI / 2;
+      mark.name = 'saphMark';
+      this.thighRig.add(mark);
+      this.thighParts.set('saphMark', mark);
+    }
+    this.thighParts.get('saphMark')!.position.set(ox, oy + 0.002, oz);
+    // Pjūviai: kirkšnyje virš arterijos ir žaizdos praplėtimas išilgai kraujagyslių
+    this.cutGroin.set(this.artAt(leg, -0.06).x, -0.06, 0.034, 0.013);
+    this.cutWound.set(e.x * 0.5 + a0.x * 0.5, e.z * 0.5 + injZ * 0.5, Math.max(0.035, Math.abs(e.z - injZ) / 2 + 0.025), this.cutWoundHalfW(e.x, a0.x));
+    // Žaizdos guoliai: dubuo nuo odos iki 1 cm žemiau kraujagyslių
+    const bed = (n: string, c: THREE.Vector4) => {
+      const o = this.thighParts.get(n)!;
+      const top = ySkin(c.x, c.y);
+      const a = this.artAt(leg, c.y), v = this.veinAt(leg, c.y);
+      const depth = Math.max(0.015, top - Math.min(a.y, v.y) + 0.011);
+      o.position.set(c.x, top - 0.001, c.y);
+      o.scale.set(c.w + 0.002, depth, c.z + 0.002);
+      return top - depth;
+    };
+    OperatingScene.thighCutY.value.set(bed('bedGroin', this.cutGroin), bed('bedWound', this.cutWound));
+    const xc = (H.x0 + H.x1) / 2, zc = (H.z0 + H.z1) / 2;
+    this.camThigh = { pos: new THREE.Vector3(xc + sx * 0.05, 1.38, H.z1 + 0.24), look: new THREE.Vector3(xc, 0.99, zc + 0.01) };
+    this.bleedSpot.position.copy(this.thighInj).add(new THREE.Vector3(0, 0.006, 0));
+    if (this.region === 'thigh') { this.drape.geometry.dispose(); this.drape.geometry = this.buildDrape(); }
+  }
+  private cutWoundHalfW(ex: number, ax: number): number {
+    return Math.max(0.016, Math.abs(ex - ax) / 2 + 0.012);
+  }
+  private cutGroin = new THREE.Vector4();
+  private cutWound = new THREE.Vector4();
+
+  private showThigh(s: Snapshot | null): void {
+    const on = this.region === 'thigh';
+    if (this.thighRig) this.thighRig.visible = on;
+    if (!on) {
+      OperatingScene.thighBox.value.set(0, 0, 0, 0);
+      return;
+    }
+    // Liemens daiktai šlaunies atvejyje nerodomi
+    for (const o of [this.woundEdges, this.incisionBand, this.skinClosed, this.peritoneum, this.cavity, this.fascia, this.retractor, this.pringleClamp, this.hands, this.liverPacks, this.balloon, this.sutures, this.staples, this.npwt, this.knife, this.knifeFix, this.scars, this.secondaryMark, this.cutLine]) o.visible = false;
+    if (this.liverWound) this.liverWound.visible = false;
+    for (const m of this.injuryMarks) m.visible = false;
+    for (const [, m] of this.packs) m.visible = false;
+    if (this.chestRig) this.chestRig.visible = false;
+    const ds = this.chestParts.get('drainSites');
+    if (ds) ds.visible = false;
+    this.woundOn = false;
+    if (!this.thighRig || !this.stab) return;
+    const T = (s as (Snapshot & { thigh?: { tq: boolean; prox: boolean; dist: boolean; explored: boolean; shunt: boolean; graft: boolean; veinRepaired: boolean; artery: string | null; vein: boolean } }) | null)?.thigh;
+    const f = s?.flags;
+    const closed = !!f?.skinClosed;
+    const H = this.thighHole;
+    OperatingScene.thighBox.value.set(H.x0 - 0.015, H.x1 + 0.015, H.z0 - 0.015, H.z1 + 0.015);
+    OperatingScene.thighCutA.value.copy(this.cutGroin).setW(f?.incision && !closed ? this.cutGroin.w : 0);
+    OperatingScene.thighCutB.value.copy(this.cutWound).setW(T?.explored && !closed ? this.cutWound.w : 0);
+    if (this.thighSkinMat) this.thighSkinMat.color.copy(this.torsoMat.color);
+    const restored = !!T && (!T.artery || T.shunt || T.graft);
+    const allDone = restored && (!T?.vein || T.veinRepaired);
+    const P = this.thighParts;
+    P.get('tq')!.visible = T ? T.tq : true;
+    P.get('zTq')!.visible = T ? T.tq : true;
+    P.get('clampProx')!.visible = !!T?.prox && !allDone && !closed;
+    P.get('clampDist')!.visible = !!T?.dist && !allDone && !closed;
+    P.get('shunt')!.visible = !!T?.shunt && !closed;
+    P.get('graft')!.visible = !!T?.graft && !closed;
+    P.get('artWound')!.visible = !!T?.explored && !!T.artery && !restored && !closed;
+    P.get('veinWound')!.visible = !!T?.explored && !!T.vein && !T.veinRepaired && !closed;
+    P.get('entry')!.visible = !T?.explored;
+    P.get('closedLine')!.visible = closed;
+    P.get('zGroin')!.visible = !!f?.incision && !closed;
+    P.get('bedGroin')!.visible = !!f?.incision && !closed;
+    P.get('bedWound')!.visible = !!T?.explored && !closed;
+    P.get('zWound')!.visible = !!T?.explored && !closed;
+    P.get('zSkin')!.visible = true;
+    for (const n of ['femArtR', 'femArtL', 'profR', 'profL', 'femVeinR', 'femVeinL']) {
+      const o = this.thighRig.getObjectByName(n);
+      if (o) o.visible = n.endsWith(this.thighLeg) && !closed;
+    }
+  }
+
   // ---------- Blužnies atvejis (T22) ----------
   private caseId: 'liver' | 'spleen' = 'liver';
   private spleenRig: THREE.Group | null = null;
@@ -2215,7 +2631,7 @@ export class OperatingScene {
     const fasciaShut = !!f?.fasciaClosed && !closedDef;
     this.skinClosed.visible = !incised || closedDef || fasciaShut;
     (this.skinClosed.material as THREE.MeshStandardMaterial).color.setHex(closedDef ? 0x8a5a4a : 0x4a2a6a);
-    if (!this.debugCam) this.camGoal = s && s.phase !== 'prep' ? (this.region === 'chest' ? CAM_CLOSE_CHEST : this.caseId === 'spleen' ? CAM_CLOSE_SPLEEN : CAM_CLOSE) : CAM_WIDE;
+    if (!this.debugCam) this.camGoal = s && s.phase !== 'prep' ? (this.region === 'chest' ? CAM_CLOSE_CHEST : this.region === 'thigh' ? this.camThigh : this.caseId === 'spleen' ? CAM_CLOSE_SPLEEN : CAM_CLOSE) : CAM_WIDE;
     this.woundEdges.visible = incised && !closedDef && !f?.tempClosed;
     this.incisionBand.visible = !incised || (!!f?.fasciaClosed && !closedDef);
     if (!incised) {
@@ -2264,6 +2680,7 @@ export class OperatingScene {
     // Blužnies atvejo vaizdas taikomas pabaigoje (perrašo kepenų objektus)
     this.showSpleen(s);
     this.showChest(s);
+    this.showThigh(s);
   }
 
   update(dt: number): void {

@@ -71,6 +71,9 @@ const THIGH: typeof ABDOMEN = SET !== 'thigh' ? {} : {
   femurL: { files: filesOf('FMA24475'), tris: 1500 },
   femArtR: { files: filesOf('FMA70249'), tris: 1200 },
   femArtL: { files: filesOf('FMA70250'), tris: 1200 },
+  // T34: giliosios šlaunies arterijos (šlaunies vena ir raumenys rinkinyje nesuskaidyti)
+  profR: { files: filesOf('FMA20796'), tris: 600 },
+  profL: { files: filesOf('FMA20797'), tris: 600 },
 };
 
 const GROUPS = SET === 'chest' ? CHEST : SET === 'thigh' ? THIGH : ABDOMEN;

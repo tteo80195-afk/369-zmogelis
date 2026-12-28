@@ -1,0 +1,322 @@
+{
+ "id": "thigh-femoral",
+ "title": {
+  "lt": "Durtinė šlaunies žaizda: šlaunies kraujagyslės",
+  "en": "Stab wound to the thigh: femoral vessels"
+ },
+ "story": {
+  "lt": "Peilio dūris į šlaunį. Įvykio vietoje uždėtas turniketas, peilis ištrauktas. Kraujavimas sustabdytas turniketu.",
+  "en": "Stab wound to the thigh. A tourniquet was applied in the field, the knife was removed."
+ },
+ "patient": {
+  "weightKg": 75,
+  "initialLossMl": 1300,
+  "hr": 118,
+  "sbp": 96,
+  "dbp": 64,
+  "rr": 24,
+  "spo2": 96,
+  "temp": 36.0
+ },
+ "patientSource": "Pacientas išgalvotas; skaičiai – žaidimo parametrai (needs_review)",
+ "equipment": [
+  "Kraujagysliniai spaustukai",
+  "Balioninis (Fogarty) kateteris",
+  "Laikini šuntai",
+  "Kraujagysliniai siūlai",
+  "Doplerio zondas"
+ ],
+ "prepSeconds": 60,
+ "operationSeconds": 900,
+ "bloodUnits": 6,
+ "variants": [
+  {
+   "id": "stab",
+   "lt": "Durtinė šlaunies žaizda",
+   "secondary": null
+  }
+ ],
+ "variantSource": "240 šlaunies dūrių per modelį (scripts/build-thigh-points.ts)",
+ "bleeding": {
+  "note": "Žaidimo parametrai, needs_review (ml/min, ml, min)",
+  "needs_review": true,
+  "cfa": 350,
+  "sfa": 250,
+  "pfa": 180,
+  "vein": 90,
+  "muscle": 20,
+  "proxOnlyFactor": 0.35,
+  "veinProxOnlyFactor": 0.5,
+  "controlled": 3,
+  "repaired": 3,
+  "muscleCauterized": 1,
+  "burstArteryMl": 700,
+  "burstVeinMl": 300,
+  "tqMinFrom": 40,
+  "tqMinTo": 300,
+  "ischemiaThresholdMin": 180
+ },
+ "physiologyGame": {
+  "note": "Žaidimo parametrai, needs_review",
+  "anesthesiaSbpDrop": 12,
+  "anesthesiaDropMinutes": 3,
+  "closeMinSbp": 70,
+  "shockDeathSbp": 45,
+  "shockDeathSeconds": 60
+ },
+ "steps": [
+  {
+   "n": 1,
+   "id": "tq-check",
+   "lt": "Turniketo neatlaisvinti: patikrinti, ar jis veiksmingas, ir užrašyti uždėjimo laiką",
+   "tools": "Laikrodis, turniketo žyma",
+   "error": "Nežinomas išemijos laikas: neįmanoma pagrįstai nuspręsti dėl fasciotomijos",
+   "hint": {
+    "what": "Turniketo neatleiskite. Patikrinkite, ar jis veiksmingas, ir užsirašykite, kada uždėtas.",
+    "with": "Mygtukas „Turniketas: patikrinti ir užrašyti laiką“ pasiruošimo skydelyje.",
+    "where": [
+     "prep:tqCheck"
+    ]
+   },
+   "source": "JTS CPG ID46: Vascular Injury (2025); Feliciano 2017: Pitfalls in the management of peripheral vascular injuries (PMC5877918)",
+   "needs_review": true
+  },
+  {
+   "n": 2,
+   "id": "safety",
+   "lt": "Saugos patikra, kraujas, antibiotikas, šildymas",
+   "tools": "Patikros lapas",
+   "error": "Praleista patikra: prarandami saugos taškai",
+   "hint": {
+    "what": "Atlikite saugos patikrą, užsakykite kraują, suleiskite antibiotiką ir įjunkite šildymą.",
+    "with": "Pasiruošimo skydelio mygtukai.",
+    "where": [
+     "prep:checklist",
+     "prep:orderBlood",
+     "prep:antibiotic",
+     "prep:warming"
+    ]
+   },
+   "source": "PSO saugos patikra (ištrauka)",
+   "needs_review": true
+  },
+  {
+   "n": 3,
+   "id": "prep-wide",
+   "lt": "Paruošti abi kojas ir pilvą (sveikos kojos poodinė vena – pakaitalui)",
+   "tools": "Antiseptikas, apklotai",
+   "error": "Paruošus tik sužeistą šlaunį, nėra kur paimti venos pakaitalo ir neprieinama proksimalinė kontrolė",
+   "hint": {
+    "what": "Paruoškite plačiai: abi kojas ir apatinę pilvo dalį.",
+    "with": "Mygtukas „Paruošti lauką plačiai“.",
+    "where": [
+     "prep:prepWide"
+    ]
+   },
+   "source": "Feliciano 2017: Pitfalls in the management of peripheral vascular injuries (PMC5877918); JTS CPG ID46: Vascular Injury (2025)",
+   "needs_review": true
+  },
+  {
+   "n": 4,
+   "id": "groin",
+   "lt": "Išilginis pjūvis kirkšnyje virš bendrosios šlaunies arterijos, atokiau nuo hematomos",
+   "tools": "Skalpelis nr. 10",
+   "error": "Pjūvis tiesiai per pulsuojančią hematomą: staigus kraujavimas be kontrolės",
+   "hint": {
+    "what": "Pjūvį darykite kirkšnyje virš arterijos ties kirkšnies raiščiu, ne per žaizdą.",
+    "with": "Skalpelis (1).",
+    "where": [
+     "thighskin"
+    ]
+   },
+   "source": "JTS CPG ID46: Vascular Injury (2025): Common femoral artery; Projekto medicinos skirtukas: 3 atvejis (šlaunies arterijos žaizda)",
+   "needs_review": true
+  },
+  {
+   "n": 5,
+   "id": "prox",
+   "lt": "Proksimalinė kontrolė: kraujagyslinis spaustukas ant bendrosios šlaunies arterijos",
+   "tools": "Kraujagyslinis spaustukas",
+   "error": "Be proksimalinės kontrolės atlaisvinus turniketą ar atvėrus hematomą – staigus kraujavimas",
+   "hint": {
+    "what": "Užspauskite arteriją virš sužalojimo, ties kirkšnies raiščiu.",
+    "with": "Kraujagyslinis spaustukas (5).",
+    "where": [
+     "femProx"
+    ]
+   },
+   "source": "JTS CPG ID46: Vascular Injury (2025); Feliciano 2017: Pitfalls in the management of peripheral vascular injuries (PMC5877918)",
+   "needs_review": true
+  },
+  {
+   "n": 6,
+   "id": "tq-release",
+   "lt": "Turniketą atlaisvinti tik turint proksimalinę kontrolę",
+   "tools": "Rankos",
+   "error": "Atlaisvinus per anksti – staigus didelis kraujavimas (žaidimo taisyklė, needs_review)",
+   "hint": {
+    "what": "Kai arterija užspausta virš žaizdos, atlaisvinkite turniketą.",
+    "with": "Rankos (Q) ant turniketo.",
+    "where": [
+     "tourniquet"
+    ]
+   },
+   "source": "JTS CPG ID46: Vascular Injury (2025); žaidimo taisyklė (needs_review)",
+   "needs_review": true
+  },
+  {
+   "n": 7,
+   "id": "distal",
+   "lt": "Atverti žaizdą ir gauti distalinę kontrolę žemiau sužalojimo",
+   "tools": "Skalpelis, kraujagyslinis spaustukas",
+   "error": "Be distalinės kontrolės iš arterijos teka kraujas atgaline kryptimi",
+   "hint": {
+    "what": "Atverkite žaizdą ir užspauskite kraujagysles žemiau sužalojimo.",
+    "with": "Skalpelis (1) ant žaizdos, tada kraujagyslinis spaustukas (5).",
+    "where": [
+     "thighwound",
+     "femDist"
+    ]
+   },
+   "source": "JTS CPG ID46: Vascular Injury (2025); Feliciano 2017: Pitfalls in the management of peripheral vascular injuries (PMC5877918)",
+   "needs_review": true
+  },
+  {
+   "n": 8,
+   "id": "transfuse",
+   "lt": "Pauzė: perpilti kraują",
+   "tools": "Kraujas, šildytuvas",
+   "error": "Neperpylus kraujo spaudimas krinta",
+   "hint": {
+    "what": "Paprašykite anesteziologo perpilti kraują.",
+    "with": "Mygtukas „Pauzė: perpilti kraują“.",
+    "where": [
+     "act:pause"
+    ]
+   },
+   "source": "ATLS kraujo netekimo klasės",
+   "needs_review": true
+  },
+  {
+   "n": 9,
+   "id": "inspect",
+   "lt": "Apžiūrėti kraujagysles; pažeistai arterijai – krešulių šalinimas Fogarty kateteriu į abi puses",
+   "tools": "Pincetas, balioninis kateteris",
+   "error": "Nepašalinus krešulių šuntas ar pakaitalas užsitrombuoja",
+   "hint": {
+    "what": "Apžiūrėkite arteriją ir veną. Jei arterija pažeista, pašalinkite krešulius balioniniu kateteriu.",
+    "with": "Pincetas (3), balioninis kateteris (R).",
+    "where": [
+     "femart",
+     "femvein"
+    ]
+   },
+   "source": "JTS CPG ID46: Vascular Injury (2025): Fogarty, Temporary Vascular Shunts; Feliciano 2017: Pitfalls in the management of peripheral vascular injuries (PMC5877918)",
+   "needs_review": true
+  },
+  {
+   "n": 10,
+   "id": "flow",
+   "lt": "Atkurti kraujotaką: laikinas šuntas arba pakaitalas iš sveikos kojos didžiosios poodinės venos; vena – po arterijos",
+   "tools": "Šuntas arba adatkotis, skalpelis",
+   "error": "Neatkūrus arterijos kraujotakos – kojos išemija ir amputacija",
+   "hint": {
+    "what": "Nestabiliam pacientui – laikinas šuntas. Stabiliam – paimkite sveikos kojos poodinę veną ir įsiūkite pakaitalą. Pažeistą veną siūkite po arterijos.",
+    "with": "Šuntas (U) arba skalpelis ant sveikos kojos venos ir adatkotis (0) ant arterijos.",
+    "where": [
+     "femart",
+     "saphenous",
+     "femvein"
+    ]
+   },
+   "source": "JTS CPG ID46: Vascular Injury (2025): Harvesting & Use of Autologous Vein, Superficial femoral artery; Feliciano 2017: Pitfalls in the management of peripheral vascular injuries (PMC5877918)",
+   "needs_review": true
+  },
+  {
+   "n": 11,
+   "id": "pulse",
+   "lt": "Patikrinti pulsą ir Doplerio signalą pėdoje",
+   "tools": "Rankos, Doplerio zondas",
+   "error": "Nepatikrinus nežinoma, ar koja gauna kraujo",
+   "hint": {
+    "what": "Atkūrę kraujotaką ir atlaisvinę turniketą, patikrinkite pėdos pulsą.",
+    "with": "Mygtukas „Pulsas pėdoje“ arba rankos (Q) ant pėdos.",
+    "where": [
+     "foot"
+    ]
+   },
+   "source": "JTS CPG ID46: Vascular Injury (2025)",
+   "needs_review": true
+  },
+  {
+   "n": 12,
+   "id": "fasciotomy",
+   "lt": "Sprendimas dėl fasciotomijos pagal išemijos trukmę",
+   "tools": "Skalpelis",
+   "error": "Po ilgos išemijos be fasciotomijos – blauzdos ertmių sindromas",
+   "hint": {
+    "what": "Įvertinkite, kiek laiko koja buvo be kraujotakos. Po ilgos išemijos darykite blauzdos fasciotomiją.",
+    "with": "Mygtukai „Fasciotomija“ arba „Fasciotomijos nereikia“.",
+    "where": [
+     "calf"
+    ]
+   },
+   "source": "JTS CPG ID46: Vascular Injury (2025): ischeminė riba ~3 val.; Feliciano 2017: Pitfalls in the management of peripheral vascular injuries (PMC5877918): 4–6 val.; riba žaidime 3 val. (needs_review)",
+   "needs_review": true
+  },
+  {
+   "n": 13,
+   "id": "count",
+   "lt": "Suskaičiuoti servetėles ir instrumentus",
+   "tools": "Skaičiavimas",
+   "error": "Paliktas daiktas žaizdoje",
+   "hint": {
+    "what": "Prieš uždarydami suskaičiuokite servetėles ir instrumentus.",
+    "with": "Mygtukas „Skaičiuoti“.",
+    "where": [
+     "act:count"
+    ]
+   },
+   "source": "PSO saugos patikra",
+   "needs_review": true
+  },
+  {
+   "n": 14,
+   "id": "close",
+   "lt": "Uždaryti kirkšnies pjūvį",
+   "tools": "Odos segiklis",
+   "error": "Neuždarytas pjūvis",
+   "hint": {
+    "what": "Uždarykite kirkšnies pjūvį.",
+    "with": "Odos segiklis (E).",
+    "where": [
+     "thighskin"
+    ]
+   },
+   "source": "JTS CPG ID46: Vascular Injury (2025)",
+   "needs_review": true
+  }
+ ],
+ "sources": [
+  {
+   "id": "JTS CPG ID46",
+   "title": "Joint Trauma System Clinical Practice Guideline: Vascular Injury (ID46, 2025)",
+   "url": "https://jts.health.mil/assets/docs/cpgs/Vascular_Injury_09_Apr_2025_ID46_v1.2.pdf"
+  },
+  {
+   "id": "Feliciano 2017",
+   "title": "Feliciano DV. Pitfalls in the management of peripheral vascular injuries. Trauma Surg Acute Care Open 2017",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5877918/"
+  },
+  {
+   "id": "Medicinos skirtukas (3 atvejis)",
+   "title": "Projekto medicinos skirtukas: 3 atvejis (šautinė šlaunies arterijos žaizda)",
+   "url": "https://claude.ai/artifact/DeSdaBJ9MGFjTeQd1RoCwN"
+  },
+  {
+   "id": "ATLS",
+   "title": "ATLS kraujo netekimo klasės (lentelė)",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10241213/table/t0001"
+  }
+ ]
+}

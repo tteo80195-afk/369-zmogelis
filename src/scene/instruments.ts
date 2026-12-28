@@ -199,6 +199,13 @@ export function buildInstrument(id: ToolId): THREE.Group {
       g.add(b);
       break;
     }
+    case 'shunt': {
+      // T34: laikinas šuntas – skaidrus plastikinis vamzdelis, suimtas pincetu
+      g = new THREE.Group();
+      g.add(cyl(0.0045, 0.0045, 0.07, new THREE.MeshPhysicalMaterial({ color: 0xe6f0f2, roughness: 0.1, transparent: true, opacity: 0.75 }), 0, 0.035, 0));
+      g.add(cyl(0.0012, 0.0012, 0.09, steel, 0.006, 0.07, 0));
+      break;
+    }
     case 'hands':
     default: {
       // T30: ranka chirurginėje pirštinėje – suplotas delnas, pirštai iš dviejų dalių (sulenkti per krumplius),

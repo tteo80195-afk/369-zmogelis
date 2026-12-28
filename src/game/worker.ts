@@ -9,7 +9,7 @@ let timer: ReturnType<typeof setInterval> | null = null;
 /** Laiko pagreitis tik testams (?speed=). */
 let speed = 1;
 
-type In = { type: 'start'; seed: number; speed?: number; master?: boolean; caseId?: 'liver' | 'spleen' | 'organ' | 'chest' | 'any' } | { type: 'action'; id: number; action: Action } | { type: 'stop' };
+type In = { type: 'start'; seed: number; speed?: number; master?: boolean; caseId?: 'liver' | 'spleen' | 'organ' | 'chest' | 'thigh' | 'any' } | { type: 'action'; id: number; action: Action } | { type: 'stop' };
 
 self.onmessage = (ev: MessageEvent<In>) => {
   const m = ev.data;

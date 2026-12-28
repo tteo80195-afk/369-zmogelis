@@ -18,21 +18,31 @@ const url = process.argv[2] ?? 'http://localhost:8080/';
 mkdirSync('shots', { recursive: true });
 
 // Po vieną sėklą kiekvienai klasei
-const want = (process.argv[3] ?? 'liver,spleen,organ,vessel,wall,heart,lung,chestwall').split(',');
+const want = (process.argv[3] ?? 'liver,spleen,organ,vessel,wall,heart,lung,chestwall,thigh').split(',');
 const CH = ['heart', 'lung', 'chestwall'] as const;
-const onlyFor = (c: string) => (CH.includes(c as never) ? [...CH] : undefined);
+const onlyFor = (c: string) => (CH.includes(c as never) ? [...CH] : c === 'thigh' ? ['thigh'] : undefined);
 const seeds: [string, number][] = [];
 for (const c of want) {
   for (let s = 1; s < 5000; s++) {
     if (classify(createStabGame(s, false, onlyFor(c) as never).stab) === c) { seeds.push([c, s]); break; }
   }
 }
+// T34: šlaunis – arterija ir vena, vien raumuo
+for (let s = 1; s < 5000; s++) {
+  const st = createStabGame(s, false, ['thigh'] as never).stab;
+  if (st.artery && st.hits.some((h) => h[0] === 'femvein')) { seeds.push(['thigh-arterija+vena', s]); break; }
+}
+for (let s = 1; s < 5000; s++) {
+  const st = createStabGame(s, false, ['thigh'] as never).stab;
+  if (!st.hits.length) { seeds.push(['thigh-raumuo', s]); break; }
+}
+const big = !process.argv[3];
 // Dūris per abi ertmes: širdis ir pilvo organas, plautis ir pilvo organas
-for (let s = 1; s < 8000; s++) {
+for (let s = 1; big && s < 8000; s++) {
   const st = createStabGame(s, false, [...CH] as never).stab;
   if (classify(st) === 'heart' && st.hits.some((h) => !['heart', 'lungR', 'lungL', 'aortaT', 'pulmTrunk', 'svc', 'ita'].includes(h[0]))) { seeds.push(['heart+pilvas', s]); break; }
 }
-for (let s = 1; s < 8000; s++) {
+for (let s = 1; big && s < 8000; s++) {
   const st = createStabGame(s, false).stab;
   if (['liver', 'organ', 'spleen'].includes(classify(st)) && st.hits.some((h) => ['lungR', 'lungL'].includes(h[0]))) { seeds.push(['pilvas+plautis', s]); break; }
 }
@@ -43,14 +53,15 @@ const errors: string[] = [];
 for (const [cls, seed] of seeds) {
   // Veiksmų seka iš Node partijos
   const chestCase = cls === 'heart+pilvas' || CH.includes(cls as never);
-  const { game, kind } = createStabGame(seed, false, chestCase ? [...CH] as never : undefined);
+  const thighCase = cls.startsWith('thigh');
+  const { game, kind } = createStabGame(seed, false, chestCase ? [...CH] as never : thighCase ? ['thigh'] as never : undefined);
   const acts: Action[] = [];
   const orig = game.apply.bind(game);
   (game as unknown as { apply: (a: Action) => unknown }).apply = (a: Action) => { acts.push(a); return orig(a); };
   playAnyStab(game, kind);
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
   page.on('pageerror', (e) => errors.push(`${cls}: ${e}`));
-  await page.goto(`${url}?mode=chirurgams&speed=6&seed=${seed}${chestCase ? '&case=chest' : ''}`);
+  await page.goto(`${url}?mode=chirurgams&speed=6&seed=${seed}${chestCase ? '&case=chest' : thighCase ? '&case=thigh' : ''}`);
   await page.waitForTimeout(800);
   await page.waitForFunction('!!(window.__startup && window.__startup.ready)', null, { timeout: 180000 }); // T26: įkėlimo langas
   await page.evaluate('window.__startup.menu && window.__startup.menu()'); // T29: įkėlimo langas lieka iki „Pradėti“ – testai eina per meniu
@@ -69,7 +80,7 @@ for (const [cls, seed] of seeds) {
     if (!s || s.phase === 'ended') break;
     if (a.t === 'begin' && s.phase !== 'prep') continue;
     // Pele: prieš veiksmą kiekviena krūtinės struktūra turi būti parenkama ekrane ten, kur ją rodo žymė
-    if (a.t === 'use' && a.target && ['heart', 'lungR', 'lungL', 'pericardium', 'sternum', 'drainR', 'drainL', 'chest'].includes(a.target)) {
+    if (a.t === 'use' && a.target && ['heart', 'lungR', 'lungL', 'pericardium', 'sternum', 'drainR', 'drainL', 'chest', 'thighskin', 'thighwound', 'tourniquet', 'femProx', 'femDist', 'femart', 'femvein', 'saphenous'].includes(a.target)) {
       // Kamera turi nusistovėti (po operacijos pradžios ar srities pakeitimo ji slenka)
       await page.waitForTimeout(1500);
       let p = null;
@@ -89,6 +100,11 @@ for (const [cls, seed] of seeds) {
       await page.waitForTimeout(400);
       await page.screenshot({ path: `shots/stab-${cls}.png` });
       shot = true;
+    }
+    // Šlaunis: atlaisvinus turniketą (kontrolė virš ir žemiau) ir atkūrus kraujotaką
+    if (thighCase && a.t === 'use' && ['tourniquet', 'femart', 'femvein', 'thighwound', 'calf'].includes(a.target) && ['hands', 'needle', 'shunt', 'cautery', 'scalpel'].includes(a.tool)) {
+      await page.waitForTimeout(700);
+      await page.screenshot({ path: `shots/stab-${cls}-${a.tool}-${a.target}.png` });
     }
     if (a.t === 'use' && a.tool === 'retractor' && a.target === 'chest') {
       await page.waitForTimeout(800);

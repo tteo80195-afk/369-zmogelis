@@ -7,6 +7,7 @@ Kiekvienas išorinis failas įrašomas čia: šaltinis, licencija, pakeitimai. L
 | Failas | Šaltinis | Licencija | Pakeitimai |
 | --- | --- | --- | --- |
 | `public/models/abdomen.glb` | [BodyParts3D 4.0, part-of rinkinys](https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/) (`partof_BP3D_4.0_obj_99.zip`, atsisiųsta 2026-12-21) | CC BY 4.0 ([licencijos puslapio kopija](licenses/BodyParts3D-license.html)) | Paimti 13 grupių (žr. lentelę žemiau); viršūnės sujungtos; tinklelis supaprastintas meshoptimizer iki 53 570 trikampių; mm → m; koordinatės pasuktos gulinčiam pacientui. Skriptas: `scripts/build-organs.ts` |
+| `public/models/thigh.glb` | [BodyParts3D 4.0, part-of rinkinys](https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/) (tas pats archyvas) | CC BY 4.0 ([licencijos puslapio kopija](licenses/BodyParts3D-license.html)) | Šlaunų oda (FJ2810, z 430–860 mm, \|x\| < 190 mm), šlaunikauliai (FMA24474, FMA24475), šlaunies arterijos (FMA70249, FMA70250), T34: giliosios šlaunies arterijos (FMA20796, FMA20797); supaprastinta iki 15 599 trikampių. Skriptas: `scripts/build-organs.ts … thigh` |
 
 | `public/env/hospital_room_1k.hdr` | [Poly Haven: Hospital Room](https://polyhaven.com/a/hospital_room) (autorius Oliksiy Yakovlyev), 1k HDR, atsisiųsta 2026-12-28 | CC0 (Poly Haven: visi ištekliai CC0) | Nepakeistas. Naudojamas tik aplinkos atspindžiams ir švelniam užpildymui (vidutinė ir aukšta kokybė), žemoje – paprasta kambario aplinka |
 
@@ -40,6 +41,7 @@ Senesniuose BodyParts3D OBJ failų komentaruose gali būti nurodyta kita licenci
 | Žaizdos kraštai (oda, poodis, fascija, pilvaplėvė), pilvaplėvės ir fascijos elipsės | `src/scene/wound.ts` | Procedūrinė geometrija; pilvo sienos raumenų (tiesiojo raumens) dar nėra. Kapsulė lieka tik kaip atsarginis kūnas, jei modelis neįsikelia |
 | Peilis, rankos, skėtiklis, spaustukas, servetėlės, siūlai, segiklio kabės, balionas, tvarstis | `src/scene/OperatingScene.ts` | Modeliuoti Blender skriptais pagal bendras formas, be logotipų |
 | Operacinė: stalas, lempos, anestezijos aparatas, monitorius, stovai | `src/scene/room.ts` | Modeliuoti Blender skriptais |
+| Šlaunies vena (vamzdelis išilgai arterijos – BodyParts3D rinkinyje jos nėra), turniketas, laikinas šuntas, venos pakaitalas, žaizdos guoliai (T34) | `src/scene/OperatingScene.ts`, `scripts/build-thigh-points.ts` | Venos vieta pagal vadovėlinį išdėstymą (šlaunies trikampyje medialiai nuo arterijos, žemiau – už jos); pakeisti tikru modeliu, jei bus rastas CC BY ar CC0 |
 | Pjautuvinis raištis, kepenų ir dvylikapirštės raištis (spaudimo zona) | `src/scene/OperatingScene.ts` | Paprastos formos; tikras raištis BodyParts3D nerastas part-of rinkinyje |
 | Audinių tekstūros (spalva, normalės) | `src/scene/textures.ts` | Procedūrinės (triukšmas), sukuriamos paleidžiant; pakeisti tikromis KTX2 tekstūromis |
 | Blužnis | – | BodyParts3D part-of rinkinyje FMA7196 neturi failų; kol kas nerodoma |

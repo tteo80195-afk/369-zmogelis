@@ -15,8 +15,9 @@ import { correctPlay } from '../src/game/script';
 const C = liver as unknown as CaseData;
 
 describe('Instrumentai (T6)', () => {
-  it('12 pilvo instrumentų, 2 krūtinės (pjūklas, pleuros drenas) ir rankos', () => {
-    expect(TOOLS.filter((t) => t.id !== 'hands')).toHaveLength(14);
+  it('12 pilvo instrumentų, 2 krūtinės (pjūklas, pleuros drenas), šlaunies šuntas ir rankos', () => {
+    expect(TOOLS.filter((t) => t.id !== 'hands')).toHaveLength(15);
+    expect(TOOLS.some((t) => t.id === 'shunt')).toBe(true);
     expect(TOOLS.some((t) => t.id === 'saw') && TOOLS.some((t) => t.id === 'tube')).toBe(true);
   });
   it('kiekvienas turi paskirtį, leistinus audinius, griebimą ir klaidingo naudojimo pasekmę', () => {
@@ -41,8 +42,8 @@ describe('Instrumentai (T6)', () => {
         if (r.ok && JSON.stringify(g.f) !== before) changed.add(t.id);
       }
     }
-    // Krūtinės instrumentai tikrinami krūtinės atvejyje (tests/stab.test.ts)
-    expect([...changed].sort()).toEqual(TOOLS.map((t) => t.id).filter((id) => id !== 'saw' && id !== 'tube').sort());
+    // Krūtinės instrumentai tikrinami krūtinės atvejyje (tests/stab.test.ts), šuntas – šlaunies (tests/thigh.test.ts)
+    expect([...changed].sort()).toEqual(TOOLS.map((t) => t.id).filter((id) => id !== 'saw' && id !== 'tube' && id !== 'shunt').sort());
   });
   it('kiekviena struktūra turi LT, EN ir lotynišką pavadinimą', () => {
     for (const t of TARGETS) {
