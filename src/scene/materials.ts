@@ -92,7 +92,8 @@ const satin = canvasTex(128, 128, (g) => {
     g.fillRect(0, y, 128, 1);
   }
 }, false);
-export const STEEL_SATIN = new THREE.MeshStandardMaterial({ color: 0x80888e, metalness: 1, roughness: 1, roughnessMap: satin });
+// Prižiūrėtojo pastaba po T30: didelė mentė po lempa atrodė peršviesta – tamsesnė bazė, perpus mažesnis aplinkos atspindys
+export const STEEL_SATIN = new THREE.MeshStandardMaterial({ color: 0x5e656b, metalness: 1, roughness: 1, roughnessMap: satin, envMapIntensity: 0.5 });
 if (!satin) STEEL_SATIN.roughness = 0.5;
 
 /** Suvyniotas marlės tvarstis: audinio pynimas ir įstrižos vijų briaunos (cilindro UV: u – aplink, v – išilgai). */
