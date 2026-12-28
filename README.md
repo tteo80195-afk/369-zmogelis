@@ -49,6 +49,7 @@ Peilis paliekamas žaizdoje iki operacinės ir įstatomas tiksliai įdūrio viet
 | `npx tsx scripts/e2e-firstaid.ts` | Visos vaikų ir suaugusiųjų situacijos naršyklėje (vaikams – planšetė ir lietimas), vaikų versija be 3D |
 | `npx tsx scripts/perf.ts` | Greitis trims kokybės lygiams ir 10 partijų iš eilės |
 | `npx tsx scripts/startup.ts` | Paleidimas be strigimo (T26): laikas iki valdomo kadro, ilgiausias kadras per 60 s, šeiderių programų skaičius neauga |
+| `npx tsx scripts/visual-check.ts [url]` | Vaizdo sargas (T28): fiksuota sėkla ir kamera, pilvas ir krūtinė visais kokybės lygiais. Operacinio lauko (ir dubens) ryškumas, kontrastas, sotumas, baltų pikselių dalis, piešimo komandos, trikampiai, šeiderių programos lyginami su `tests/visual-baseline.json`. Krenta, jei sotumas ar kontrastas sumažėja > 10 % arba baltų pikselių daugėja > 2 p. p. `--update` – nauja bazinė linija |
 | `npx tsx scripts/t25-shots.ts [url] <žyma>` | T25 nuotraukos `docs/screens/t25-*.png` ir kadro biudžetas (piešimo komandos, trikampiai, tekstūrų atmintis) |
 
 Testų pagreitinimas: `?speed=8` (naršyklėje, tik operacijos metu) ir `SPEED=8` (serveriui). Žaidžiant neįjungiama.
@@ -106,6 +107,10 @@ Matuojama `npx tsx scripts/startup.ts` (ribos `src/perf/startup-limits.json`): 6
 | aukšta, krūtinė | 433 ms | 350 ms | 200 ms | 40 → 40 | 20,6 s |
 
 SwiftShader kompiliuoja ir piešia procesoriumi, todėl įkėlimo langas čia trunka apie 20 s. Prieš tai valdomas kadras buvo po 1,5–3 s, bet strigimas ateidavo žaidimo metu. Tikroje vaizdo plokštėje kompiliavimas trunka kelis kartus trumpiau. Tikslas „po įkėlimo lango nė vieno kadro > 100 ms“ tikroje plokštėje **nepamatuotas** (čia nėra plokštės). SwiftShader teste riba yra ilgiausias kadras ≤ 250 / 600 / 700 ms ir ne daugiau 3 × medianos, o šeiderių programų neturi padaugėti. Visur po pakeitimo ilgiausias kadras ≤ 2,1 × medianos.
+
+### Vaizdo sargas (T28)
+
+Bazinė linija sukurta po T27 (`tests/visual-baseline.json`). Dviejų paleidimų skirtumas: sotumas ir kontrastas ≤ 0,2 %, baltų pikselių ≤ 0,02 p. p., ribos 10 % ir 2 p. p. Patikra su dirbtinai sugadintu vaizdu (`EXTRA='env=4'`, stiprus aplinkos atspindys) krenta abiejuose vaizduose: baltų pikselių pilve 0,4 → 5,5 %, krūtinėje 0,3 → 16,3 %, sotumas −40 %. Dubens migla (T27) pagal tą patį matą: baltų pikselių dubens srityje aukštoje kokybėje 2,78 → 0,06 %, žemoje 3,03 → 0,04 %.
 
 ### Įkėlimo langas (T29)
 

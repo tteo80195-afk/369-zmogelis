@@ -1,0 +1,106 @@
+{
+ "_apie": "T28 vaizdo sargo bazinė linija (scripts/visual-check.ts --update). Krenta, jei sotumas ar kontrastas sumažėja > 10 % arba baltų pikselių daugėja > 2 p. p.",
+ "sukurta": "2026-12-28",
+ "pilvas-low": {
+  "regions": {
+   "laukas": {
+    "brightness": 0.5106,
+    "contrast": 0.2254,
+    "saturation": 0.4084,
+    "white": 0.0042
+   },
+   "dubuo": {
+    "brightness": 0.665,
+    "contrast": 0.1543,
+    "saturation": 0.2926,
+    "white": 0.0003
+   }
+  },
+  "calls": 80,
+  "triangles": 114053,
+  "programs": 25,
+  "errors": []
+ },
+ "krutine-low": {
+  "regions": {
+   "laukas": {
+    "brightness": 0.5532,
+    "contrast": 0.2209,
+    "saturation": 0.3437,
+    "white": 0.0135
+   }
+  },
+  "calls": 35,
+  "triangles": 59816,
+  "programs": 25,
+  "errors": []
+ },
+ "pilvas-medium": {
+  "regions": {
+   "laukas": {
+    "brightness": 0.3942,
+    "contrast": 0.241,
+    "saturation": 0.4918,
+    "white": 0.0033
+   },
+   "dubuo": {
+    "brightness": 0.53,
+    "contrast": 0.197,
+    "saturation": 0.3742,
+    "white": 0.0006
+   }
+  },
+  "calls": 140,
+  "triangles": 211390,
+  "programs": 33,
+  "errors": []
+ },
+ "krutine-medium": {
+  "regions": {
+   "laukas": {
+    "brightness": 0.3799,
+    "contrast": 0.2663,
+    "saturation": 0.4413,
+    "white": 0.0018
+   }
+  },
+  "calls": 76,
+  "triangles": 118700,
+  "programs": 33,
+  "errors": []
+ },
+ "pilvas-high": {
+  "regions": {
+   "laukas": {
+    "brightness": 0.3937,
+    "contrast": 0.2407,
+    "saturation": 0.488,
+    "white": 0.0037
+   },
+   "dubuo": {
+    "brightness": 0.5311,
+    "contrast": 0.1956,
+    "saturation": 0.3744,
+    "white": 0.0004
+   }
+  },
+  "calls": 153,
+  "triangles": 211403,
+  "programs": 41,
+  "errors": []
+ },
+ "krutine-high": {
+  "regions": {
+   "laukas": {
+    "brightness": 0.3815,
+    "contrast": 0.2662,
+    "saturation": 0.4356,
+    "white": 0.0025
+   }
+  },
+  "calls": 89,
+  "triangles": 118713,
+  "programs": 41,
+  "errors": []
+ }
+}
