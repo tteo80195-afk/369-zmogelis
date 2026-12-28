@@ -1,0 +1,13 @@
+{
+  "_apie": "Kadro biudžeto ribos (T25), išmatuota swiftshader 1366×768 (scripts/t25-shots.ts) + ~15 % atsargos. Trikampiai vidutinėje ir aukštoje kokybėje apima šešėlių piešimą. Keičiant ribas, keisti ir tests/budget.test.ts.",
+  "pilvas": {
+    "low": { "calls": 100, "triangles": 120000, "textures": 45, "textureMB": 4, "targetsMB": 1 },
+    "medium": { "calls": 175, "triangles": 230000, "textures": 45, "textureMB": 12, "targetsMB": 40 },
+    "high": { "calls": 190, "triangles": 230000, "textures": 45, "textureMB": 44, "targetsMB": 78 }
+  },
+  "krutine": {
+    "low": { "calls": 50, "triangles": 65000, "textures": 45, "textureMB": 4, "targetsMB": 1 },
+    "medium": { "calls": 95, "triangles": 127000, "textures": 45, "textureMB": 12, "targetsMB": 40 },
+    "high": { "calls": 110, "triangles": 127000, "textures": 45, "textureMB": 44, "targetsMB": 78 }
+  }
+}

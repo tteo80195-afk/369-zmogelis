@@ -13,7 +13,8 @@ export interface QualitySettings {
 export const QUALITY: Record<QualityLevel, QualitySettings> = {
   low: { maxPixelRatio: 0.75, shadows: false, shadowType: THREE.BasicShadowMap, textureSize: 128 },
   medium: { maxPixelRatio: 1, shadows: true, shadowType: THREE.PCFShadowMap, textureSize: 256 },
-  high: { maxPixelRatio: 2, shadows: true, shadowType: THREE.PCFSoftShadowMap, textureSize: 512 },
+  // three r18x: minkšti šešėliai – PCF su shadow.radius (PCFSoftShadowMap pašalintas)
+  high: { maxPixelRatio: 2, shadows: true, shadowType: THREE.PCFShadowMap, textureSize: 512 },
 };
 
 /**

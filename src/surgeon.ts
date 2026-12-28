@@ -1,3 +1,5 @@
+import { PostFX } from './scene/post';
+import { measureTextures, type FrameBudget } from './perf/budget';
 import * as THREE from 'three';
 import liver from './cases/liver-knife.json';
 import spleenJson from './cases/spleen-trauma.json';
@@ -40,7 +42,9 @@ const params0 = new URLSearchParams(location.search);
 let quality: QualityLevel = (params0.get('q') as QualityLevel) || (localStorage.getItem('quality') as QualityLevel) || 'medium';
 if (!QUALITY[quality]) quality = 'medium';
 setTextureSize(QUALITY[quality].textureSize);
-const renderer = new THREE.WebGLRenderer({ antialias: quality !== 'low', powerPreference: 'high-performance' });
+// Vidutinėje ir aukštoje kokybėje kraštus lygina SMAA (apdorojime), todėl MSAA nereikia
+const postWanted = quality !== 'low' && params0.get('post') !== '0';
+const renderer = new THREE.WebGLRenderer({ antialias: quality !== 'low' && !postWanted, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -49,13 +53,17 @@ renderer.shadowMap.enabled = QUALITY[quality].shadows;
 renderer.localClippingEnabled = true;
 renderer.toneMappingExposure = 0.82;
 renderer.shadowMap.type = QUALITY[quality].shadowType;
+// Skaičiuoklė nuvaloma kartą per kadrą (su vaizdo apdorojimu viename kadre būna kelios piešimo eilės)
+renderer.info.autoReset = false;
 const dynRes = new DynamicResolution(renderer, QUALITY[quality].maxPixelRatio);
 dynRes.setMax(QUALITY[quality].maxPixelRatio);
 const autoRes = new URLSearchParams(location.search).get('autores') !== '0';
 app.appendChild(renderer.domElement);
 
 const world = new OperatingScene(window.innerWidth / window.innerHeight);
-world.initEnvironment(renderer);
+world.initEnvironment(renderer, quality);
+const post = new PostFX(renderer, world.scene, world.camera, quality);
+post.setSize(window.innerWidth, window.innerHeight);
 world.setQuality(quality);
 const organsReady = world
   .loadOrgans(`${import.meta.env.BASE_URL}models/abdomen.glb`)
@@ -757,11 +765,16 @@ window.addEventListener('resize', () => {
   world.camera.aspect = window.innerWidth / window.innerHeight;
   world.camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  post.setSize(window.innerWidth, window.innerHeight);
 });
 
 // Testams ir matavimams
 (window as unknown as Record<string, unknown>).__perf = stats;
 (window as unknown as Record<string, unknown>).__world = world;
+(window as unknown as Record<string, unknown>).__budget = (): FrameBudget => {
+  const t = measureTextures(world.scene, post.targets());
+  return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, textures: t.count, textureMB: +t.textureMB.toFixed(2), targetsMB: +t.targetsMB.toFixed(2) };
+};
 (window as unknown as Record<string, unknown>).__quality = () => ({ quality, pixelRatio: dynRes.current(), info: { ...renderer.info.memory } });
 (window as unknown as Record<string, unknown>).__quiz = () => (quiz ? { want: quiz.items[quiz.i], i: quiz.i, n: quiz.items.length } : null);
 (window as unknown as Record<string, unknown>).__game = {
@@ -807,7 +820,7 @@ renderer.setAnimationLoop(() => {
     prev = now;
     return;
   }
-  if (autoRes) dynRes.frame(now - prev);
+  if (autoRes && dynRes.frame(now - prev)) post.setSize(window.innerWidth, window.innerHeight);
   processHover();
   practiceTick(!!snap && snap.phase === 'op' && document.visibilityState === 'visible');
   world.update(Math.min(0.1, (now - prev) / 1000));
@@ -816,7 +829,8 @@ renderer.setAnimationLoop(() => {
     ecg.step(Math.min(0.1, (now - prev) / 1000), snap.vitals.hr, snap.vitals.spo2, snap.vitals.sbp, !snap.vitals.dead);
   }
   prev = now;
-  renderer.render(world.scene, world.camera);
+  renderer.info.reset();
+  post.render(world.scene, world.camera);
   stats.tick(renderer, `Kokybė ${quality} · raiška ×${dynRes.current().toFixed(2)}`);
 });
 

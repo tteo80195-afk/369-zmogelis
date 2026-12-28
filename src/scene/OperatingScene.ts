@@ -4,6 +4,7 @@ import { hitPoint, type StabPoint } from '../game/stab';
 import type { TargetId } from '../game/data';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { tissue, TISSUE } from './textures';
 import { buildRoom } from './room';
 import { buildInstrument } from './instruments';
@@ -549,6 +550,9 @@ export class OperatingScene {
       if (l.isSpotLight) {
         l.castShadow = q !== 'low';
         const size = q === 'high' ? 2048 : 1024;
+        // Minkšti šešėliai: PCF su didesniu spinduliu aukštoje kokybėje
+        l.shadow.radius = q === 'high' ? 6 : 2.5;
+        l.shadow.blurSamples = q === 'high' ? 16 : 8;
         if (l.shadow.mapSize.x !== size) {
           l.shadow.mapSize.set(size, size);
           l.shadow.map?.dispose();
@@ -556,17 +560,33 @@ export class OperatingScene {
         }
       }
     });
-    this.scene.environmentIntensity = q === 'low' ? 0.25 : 0.35;
+    if (!this.hdrReady) this.scene.environmentIntensity = q === 'low' ? 0.25 : 0.35;
   }
 
   /** Nerūdijančio plieno atspindžiai iš paruošto aplinkos žemėlapio. */
-  initEnvironment(renderer: THREE.WebGLRenderer): void {
+  initEnvironment(renderer: THREE.WebGLRenderer, quality: 'low' | 'medium' | 'high' = 'medium'): void {
     const pmrem = new THREE.PMREMGenerator(renderer);
     const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environment = env;
     this.scene.environmentIntensity = 0.35;
     pmrem.dispose();
+    if (quality === 'low' || new URLSearchParams(location.search).get('hdr') === '0') return;
+    // HDR operacinės aplinka (Poly Haven „Hospital Room“, CC0); kol neįsikėlė – paprasta kambario aplinka
+    new HDRLoader().loadAsync(`${import.meta.env.BASE_URL}env/hospital_room_1k.hdr`).then((hdr) => {
+      hdr.mapping = THREE.EquirectangularReflectionMapping;
+      const g = new THREE.PMREMGenerator(renderer);
+      const t = g.fromEquirectangular(hdr).texture;
+      g.dispose();
+      hdr.dispose();
+      this.scene.environment?.dispose();
+      this.scene.environment = t;
+      this.scene.environmentIntensity = Number(new URLSearchParams(location.search).get('env')) || OperatingScene.HDR_INTENSITY;
+      this.hdrReady = true;
+    }).catch((e) => console.warn('HDR aplinka neįsikėlė, lieka paprasta', e));
   }
+  /** HDR aplinkos stiprumas (operacinės lempa – pagrindinė šviesa, aplinka – tik atspindžiai ir švelnus užpildymas). */
+  static HDR_INTENSITY = 0.22;
+  hdrReady = false;
 
   /**
    * Įkelia BodyParts3D organų modelius. Paprastos formos lieka kaip nematomos spaudimo zonos
