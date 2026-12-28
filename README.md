@@ -59,6 +59,8 @@ Kiekviena partija – dūris (1000) ir pacientas pagal sėklą (`src/game/patien
 
 Vaizde matyti odos tonas, randai (iki pjūvio) ir širdies dydis. Lytis, kūno sudėjimas ir kitų organų dydis kol kas tik aprašyme (3D kūnas vienas). Derinių skaičius: vien lytis × amžius × odos tonas × kairioji skiltis × 1000 dūrių = 2,4 mln. Testas: 10 000 sėklų duoda ≥ 9 900 skirtingų derinių, ir kiekvieną atidus chirurgas laimi (gyvas, uždaryta, ≥ 90 taškų). Visi 1000 dūrių vis dar ≥ 95.
 
+**T36:** randai matomi iš žaidimo kameros: platesnė, labiau iškilusi juostelė, šviesioje odoje tamsesnė rausva (hiperpigmentuotas randas), tamsioje – šviesesnė; matuojama `scripts/body-check.ts` (šviesumo skirtumas tarp rando ir odos šalia, 4 kūnai: 0,065–0,186, riba 0,05). Moters liemuo siauresnis, klubai platesni (klubų ir juosmens santykis 1,375, riba 1,15; vyro – 1,165); nutukusiai moteriai – apatinė pilvo raukšlė virš gaktos. Pilvo laukas baigiasi virš gaktos (z −0,045), lyties organų sritis visada po apklotu: `scripts/body-edges.ts` 6 kameros padėtyse tikrina ir 867 tos srities odos viršūnes – nematyti nė vienos. Nuotraukos `docs/screens/t36-*.png`.
+
 Operacinės (`src/scene/room.ts`, parenkama pagal sėklą prieš šeiderių kompiliavimą, `?operacine=` – testams): nauja (šviesios sienos, LED lempos), sena (žalios plytelės), lauko ligoninės palapinė (brezentas, kabanti lempa, šiltesnė ir silpnesnė šviesa), rajono ligoninė (melsvos plytelės). Aplink stalą – komanda (anesteziologas, instrumentuojanti slaugytoja, asistentas), paprastos formos. Nuotraukos `docs/screens/t25-4-*.png`, `t25-5-pacientas-*.png`.
 
 ## Testai

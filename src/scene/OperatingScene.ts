@@ -483,13 +483,20 @@ export class OperatingScene {
   /** Pločio daugiklis tame kūno lygyje (z). */
   private bodySx(z: number): number {
     let sx = 1 + 0.2 * this.bodyB;
-    if (this.bodyFem) sx *= 1 - 0.05 * OperatingScene.gauss(z, -0.24, 0.09) + 0.06 * OperatingScene.gauss(z, 0.05, 0.08);
+    // T36: moters liemuo siauresnis ties juosmeniu, klubai platesni (klubų ir juosmens santykis ≥ 1,15)
+    if (this.bodyFem) sx *= 1 - 0.07 * OperatingScene.gauss(z, -0.18, 0.08) + 0.1 * OperatingScene.gauss(z, 0.03, 0.08);
     return sx;
   }
   /** Naujas odos taško aukštis iš originalaus taško (x0, y0, z): pilvas išsipučia, moterims – krūtys. */
   private bodyY(x0: number, y0: number, z: number): number {
     const front = Math.max(0, y0 - 0.9);
     let y = y0 + front * 0.32 * this.bodyB * OperatingScene.gauss(z, -0.18, 0.17) * Math.max(0, 1 - (x0 / 0.2) ** 2);
+    // T36: nutukusiai moteriai – apatinė pilvo raukšlė (pilvo „prijuostė“ virš gaktos): išsipūtimas ir įlinkis po juo
+    if (this.bodyFem && this.bodyB > 0.3 && front > 0) {
+      const A = 0.016 * Math.min(1, (this.bodyB - 0.3) / 0.6) * Math.max(0, 1 - (x0 / 0.17) ** 2) ** 2;
+      const zc = -0.07;
+      y += A * OperatingScene.gauss(z, zc - 0.04, 0.04) - A * 0.7 * OperatingScene.gauss(z, zc + 0.008, 0.02);
+    }
     if (this.bodyFem) {
       const amp = 0.026 * (1 + 0.5 * Math.max(0, this.bodyB));
       const up = Math.max(0, Math.min(1, (y0 - 0.95) / 0.08));
@@ -582,8 +589,9 @@ export class OperatingScene {
     // T34: šlaunies lauke liemens oda visa po apklotu (anga – virš šlaunies)
     const thigh = this.region === 'thigh' && !!this.thighGrid;
     const TH = this.thighHole;
-    const HX = chest ? 0.17 : 0.135, HZ0 = chest ? -0.63 : -0.43, HZ1 = chest ? -0.405 : -0.035;
-    OperatingScene.skinBox.value.set(thigh ? 0 : HX + 0.035, HZ0 - 0.035, HZ1 + 0.03, 1);
+    // Pilvo laukas baigiasi virš gaktos (žemiau – lyties organai, visada po apklotu; odos dėžė – tik 4 mm už angos)
+    const HX = chest ? 0.17 : 0.135, HZ0 = chest ? -0.63 : -0.43, HZ1 = chest ? -0.405 : -0.045;
+    OperatingScene.skinBox.value.set(thigh ? 0 : HX + 0.035, HZ0 - 0.035, HZ1 + (chest ? 0.03 : 0.004), 1);
     const thighEdge = (x: number, z: number) => Math.hypot(Math.max(0, TH.x0 - x, x - TH.x1), Math.max(0, TH.z0 - z, z - TH.z1));
     const tableY = this.tableTop.position.y + 0.03;
     const TX = 0.31, TZ1 = 0.85; // stalo kraštai
@@ -749,6 +757,26 @@ export class OperatingScene {
     return pts.filter((_, i) => i % step === 0);
   }
 
+  /** Testams (T36): liemens plotis (m) kūno lygyje z – priekinė kūno dalis (y > 0,9). */
+  bodyWidth(z: number): number {
+    if (!this.skinMesh) return 0;
+    const a = this.skinMesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+    let m = 0;
+    for (let i = 0; i < a.count; i++) if (Math.abs(a.getZ(i) - z) < 0.006 && a.getY(i) > 0.9) m = Math.max(m, Math.abs(a.getX(i)));
+    return 2 * m;
+  }
+  /** Testams (T36): randų juostelių vidurio taškai (pasaulio koordinatės). */
+  scarPoints(): [number, number, number][] {
+    const out: [number, number, number][] = [];
+    for (const c of this.scars.children) {
+      const m = c as THREE.Mesh;
+      if (m.material !== this.scarMat) continue;
+      const a = m.geometry.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 1; i < a.count; i += 3) out.push([a.getX(i), a.getY(i), a.getZ(i)]);
+    }
+    return out;
+  }
+
   /** Testams: liemens plotis ekrane (ekrano pločio dalimis) kūno lygyje z. */
   torsoWidthPx(z: number): number {
     if (!this.skinMesh) return 0;
@@ -786,14 +814,14 @@ export class OperatingScene {
       const p = curve.getPoint(i / N), t = curve.getTangent(i / N);
       const nx = -t.z, nz = t.x;
       const taper = Math.min(1, Math.min(i, N - i) / 2 + 0.35);
-      for (const [k, lift] of [[-1, 0.0005], [0, 0.0013], [1, 0.0005]] as const) {
+      for (const [k, lift] of [[-1, 0.0006], [0, 0.0019], [1, 0.0006]] as const) {
         const x = p.x + nx * width * taper * k, z = p.z + nz * width * taper * k;
         pos.push(x, this.skinY(x, z) + lift, z);
       }
       if (i < N) for (let k = 0; k < 2; k++) { const a = i * 3 + k; idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4); }
       // Siūlių taškeliai kas ~8 mm abipus
       if (stitches && i % 2 === 1 && i < N) for (const k of [-1, 1]) {
-        const cx = p.x + nx * width * 2.6 * k, cz = p.z + nz * width * 2.6 * k, r = 0.0009, base = dpos.length / 3;
+        const cx = p.x + nx * width * 2.2 * k, cz = p.z + nz * width * 2.2 * k, r = 0.0012, base = dpos.length / 3;
         const y = this.skinY(cx, cz) + 0.0007;
         dpos.push(cx - r, y, cz - r, cx + r, y, cz - r, cx + r, y, cz + r, cx - r, y, cz + r);
         didx.push(base, base + 2, base + 1, base, base + 3, base + 2);
@@ -846,32 +874,36 @@ export class OperatingScene {
     // Randai (paciento dešinė – −x): vidurinė laparotomija, apendektomija (McBurney), cholecistektomija (Kocher),
     // cezario pjūvis (Pfannenstiel), kirkšnies išvarža
     if (!this.scarMat) {
-      this.scarMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 });
+      // Juostelės trikampių kryptis – žemyn, todėl medžiaga dvipusė (kitaip randas neatsiranda)
+      this.scarMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45, side: THREE.DoubleSide });
       this.scars.name = 'scars';
       this.scene.add(this.scars);
     }
-    // Subrendęs randas – šiek tiek šviesesnis ir rausvesnis už odą; siūlių taškeliai – tamsesni
-    this.scarMat.color.copy(tone).lerp(new THREE.Color(0xf8d8cf), 0.62);
+    // T36: randas turi matytis iš operacinio atstumo: šviesioje odoje – tamsesnis rausvas (hiperpigmentuotas),
+    // tamsioje – šviesesnis (hipopigmentuotas); siūlių taškeliai – tamsesni
+    const lum = 0.2126 * tone.r + 0.7152 * tone.g + 0.0722 * tone.b;
+    if (lum > 0.25) this.scarMat.color.copy(tone).multiplyScalar(0.42).lerp(new THREE.Color(0x7a3038), 0.45);
+    else this.scarMat.color.copy(tone).lerp(new THREE.Color(0xf2d2c4), 0.7);
     this.scarMat.roughness = 0.3; // randinis audinys lygesnis ir blizgesnis už odą
-    if (!this.dotMat) this.dotMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
-    this.dotMat.color.copy(tone).multiplyScalar(0.72);
+    if (!this.dotMat) this.dotMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, side: THREE.DoubleSide });
+    this.dotMat.color.copy(this.scarMat.color).multiplyScalar(lum > 0.25 ? 0.7 : 1.1);
     for (const c of [...this.scars.children]) { this.scars.remove(c); (c as THREE.Mesh).geometry.dispose(); }
     // Vieta pagal operaciją (paciento dešinė – −x), atstumai nuo bambos
     const u = this.umbilicusZ();
     const lap = p.heightCm % 2 === 0; // cholecistektomija: laparoskopinė arba atvira (Kocher)
     const S: Record<string, { pts: [number, number][]; w: number; st: boolean }[]> = {
       // Vidurinė laparotomija: virš ir po bamba, bambą apeina iš kairės
-      'vidurinė laparotomija': [{ pts: [[0.002, u - 0.14], [0.002, u - 0.05], [0.012, u], [0.002, u + 0.05], [0.002, u + 0.12]], w: 0.003, st: true }],
+      'vidurinė laparotomija': [{ pts: [[0.002, u - 0.14], [0.002, u - 0.05], [0.012, u], [0.002, u + 0.05], [0.002, u + 0.12]], w: 0.0085, st: true }],
       // Apendektomija: McBurney taške (2/3 nuo bambos link dešiniojo klubakaulio dyglio), įstriža
-      apendektomija: [{ pts: [[-0.1, u + 0.03], [-0.082, u + 0.052], [-0.064, u + 0.074]], w: 0.0025, st: true }],
+      apendektomija: [{ pts: [[-0.1, u + 0.03], [-0.082, u + 0.052], [-0.064, u + 0.074]], w: 0.007, st: true }],
       // Kocher: lygiagrečiai dešiniajam šonkaulių lankui, ~2 pirštai žemiau
       cholecistektomija: lap
-        ? ([[0, u - 0.004], [-0.004, u - 0.17], [-0.07, u - 0.12], [-0.11, u - 0.09]] as [number, number][]).map(([x, z]) => ({ pts: [[x - 0.005, z], [x, z + 0.001], [x + 0.005, z]] as [number, number][], w: 0.0024, st: false }))
-        : [{ pts: [[-0.015, u - 0.22], [-0.06, u - 0.2], [-0.105, u - 0.165], [-0.135, u - 0.12]], w: 0.0028, st: true }],
+        ? ([[0, u - 0.004], [-0.004, u - 0.17], [-0.07, u - 0.12], [-0.11, u - 0.09]] as [number, number][]).map(([x, z]) => ({ pts: [[x - 0.005, z], [x, z + 0.001], [x + 0.005, z]] as [number, number][], w: 0.006, st: false }))
+        : [{ pts: [[-0.015, u - 0.22], [-0.06, u - 0.2], [-0.105, u - 0.165], [-0.135, u - 0.12]], w: 0.0075, st: true }],
       // Cezario pjūvis (Pfannenstiel): skersas, ~2 cm virš gaktos
-      'cezario pjūvis': [{ pts: [[-0.065, u + 0.135], [0, u + 0.145], [0.065, u + 0.135]], w: 0.0025, st: false }],
+      'cezario pjūvis': [{ pts: [[-0.065, u + 0.135], [0, u + 0.145], [0.065, u + 0.135]], w: 0.007, st: false }],
       // Kirkšnies išvarža (dešinė): įstrižai virš kirkšnies raiščio
-      išvarža: [{ pts: [[-0.125, u + 0.1], [-0.1, u + 0.125], [-0.075, u + 0.145]], w: 0.0025, st: true }],
+      išvarža: [{ pts: [[-0.125, u + 0.1], [-0.1, u + 0.125], [-0.075, u + 0.145]], w: 0.007, st: true }],
     };
     for (const sc of p.scars) for (const part of S[sc] ?? []) {
       const g = this.scarGeo(part.pts, part.w, part.st);

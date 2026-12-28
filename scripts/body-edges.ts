@@ -32,6 +32,7 @@ await page.evaluate("document.getElementById('solo').click()");
 await page.waitForTimeout(2000);
 await page.evaluate("document.getElementById('coachSkip')?.click()");
 const out: Record<string, number> = {};
+const bumpOut: Record<string, number> = {};
 for (const [name, pos, look] of VIEWS) {
   await page.evaluate(`window.__world.debugCamera(${JSON.stringify(pos)}, ${JSON.stringify(look)})`);
   await page.mouse.move(1360, 760);
@@ -39,9 +40,13 @@ for (const [name, pos, look] of VIEWS) {
   const r = await page.evaluate(`(() => {
     const w = window.__world, cam = w.camera, rc = new w.ray.constructor();
     const pts = w.skinBoundary(600);
+    // T36: lyties organų gumbas (vidurio linija žemiau gaktos, z −0,04…0,07) – odos viršūnės
+    const sa = w.skinMesh.geometry.getAttribute('position'); const bump = [];
+    for (let i = 0; i < sa.count; i++) if (Math.abs(sa.getX(i)) < 0.05 && sa.getZ(i) > -0.04 && sa.getZ(i) < 0.07 && sa.getY(i) > 0.99) bump.push([sa.getX(i), sa.getY(i), sa.getZ(i)]);
     const objs = []; w.scene.traverseVisible((o) => { if (o.isMesh) objs.push(o); });
-    let seen = 0, tested = 0; const samples = [];
-    for (const p of pts) {
+    let seen = 0, tested = 0, bumpSeen = 0; const samples = [];
+    for (const [k, p] of [...pts, ...bump].entries()) {
+      const isBump = k >= pts.length;
       // Oda už operacinio lauko dėžės nepiešiama (po apklotu) – tokie kraštai nematomi
       const B = w.constructor.skinBox.value;
       if (B.w > 0.5 && (Math.abs(p[0]) > B.x || p[2] < B.y || p[2] > B.z)) continue;
@@ -54,17 +59,18 @@ for (const [name, pos, look] of VIEWS) {
       const dir = P.clone().sub(cam.position); const d = dir.length(); dir.normalize();
       rc.set(cam.position, dir); rc.far = d + 0.01;
       const h = rc.intersectObjects(objs, false).find((i) => i.object.material && i.object.material.visible !== false);
-      if (!h || h.distance >= d - 0.006) { seen++; if (samples.length < 5) samples.push([+px.toFixed(0), +py.toFixed(0), h ? (h.object.name || h.object.type) : '-']); }
+      if (!h || h.distance >= d - 0.006) { if (isBump) { bumpSeen++; continue; } seen++; if (samples.length < 5) samples.push([+px.toFixed(0), +py.toFixed(0), h ? (h.object.name || h.object.type) : '-']); }
     }
-    return { seen, tested, samples };
-  })()`) as { seen: number; tested: number; samples: unknown[] };
+    return { seen, tested, samples, bump: bump.length, bumpSeen };
+  })()`) as { seen: number; tested: number; samples: unknown[]; bump: number; bumpSeen: number };
   out[name] = r.seen;
+  bumpOut[name] = r.bumpSeen;
   await page.screenshot({ path: `docs/screens/${tag}-${name}.png` });
   console.log(name, JSON.stringify(r));
 }
 const calls = await page.evaluate('window.__budget().calls');
 await browser.close();
-const total = Object.values(out).reduce((a, b) => a + b, 0);
-console.log(JSON.stringify({ matomiKrastai: out, piesimoKomandos: calls, errors }));
-console.log(total === 0 && !errors.length ? 'Kūno kraštai: OK (niekur nematyti)' : `Kūno kraštai: matyti ${total} taškų`);
+const total = Object.values(out).reduce((a, b) => a + b, 0) + Object.values(bumpOut).reduce((a, b) => a + b, 0);
+console.log(JSON.stringify({ matomiKrastai: out, matomasGumbas: bumpOut, piesimoKomandos: calls, errors }));
+console.log(total === 0 && !errors.length ? 'Kūno kraštai ir gumbas: OK (niekur nematyti)' : `Kūno kraštai ar gumbas: matyti ${total} taškų`);
 process.exit(total === 0 && !errors.length ? 0 : 1);
