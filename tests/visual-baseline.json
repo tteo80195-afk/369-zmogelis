@@ -1,106 +1,120 @@
 {
- "_apie": "T28 vaizdo sargo bazinė linija (scripts/visual-check.ts --update). Krenta, jei sotumas ar kontrastas sumažėja > 10 % arba baltų pikselių daugėja > 2 p. p.",
+ "_apie": "T28 vaizdo sargo bazinė linija (scripts/visual-check.ts --update, REASON=„priežastis“). Krenta, jei sotumas ar kontrastas sumažėja > 10 % arba baltų pikselių daugėja > 2 p. p.",
  "sukurta": "2026-12-28",
  "pilvas-low": {
   "regions": {
    "laukas": {
-    "brightness": 0.5106,
-    "contrast": 0.2254,
-    "saturation": 0.4084,
-    "white": 0.0042
+    "brightness": 0.5121,
+    "contrast": 0.2238,
+    "saturation": 0.4061,
+    "white": 0.0011
    },
    "dubuo": {
-    "brightness": 0.665,
-    "contrast": 0.1543,
-    "saturation": 0.2926,
+    "brightness": 0.6653,
+    "contrast": 0.1545,
+    "saturation": 0.2916,
     "white": 0.0003
    }
   },
-  "calls": 80,
-  "triangles": 114053,
-  "programs": 25,
+  "calls": 71,
+  "triangles": 118939,
+  "programs": 26,
   "errors": []
  },
  "krutine-low": {
   "regions": {
    "laukas": {
-    "brightness": 0.5532,
-    "contrast": 0.2209,
-    "saturation": 0.3437,
-    "white": 0.0135
+    "brightness": 0.5521,
+    "contrast": 0.22,
+    "saturation": 0.3477,
+    "white": 0.0189
    }
   },
-  "calls": 35,
-  "triangles": 59816,
-  "programs": 25,
+  "calls": 42,
+  "triangles": 60786,
+  "programs": 26,
   "errors": []
  },
  "pilvas-medium": {
   "regions": {
    "laukas": {
-    "brightness": 0.3942,
-    "contrast": 0.241,
-    "saturation": 0.4918,
-    "white": 0.0033
+    "brightness": 0.3967,
+    "contrast": 0.2395,
+    "saturation": 0.4887,
+    "white": 0.0013
    },
    "dubuo": {
     "brightness": 0.53,
     "contrast": 0.197,
-    "saturation": 0.3742,
+    "saturation": 0.3743,
     "white": 0.0006
    }
   },
-  "calls": 140,
-  "triangles": 211390,
-  "programs": 33,
+  "calls": 121,
+  "triangles": 221250,
+  "programs": 34,
   "errors": []
  },
  "krutine-medium": {
   "regions": {
    "laukas": {
-    "brightness": 0.3799,
-    "contrast": 0.2663,
-    "saturation": 0.4413,
+    "brightness": 0.3822,
+    "contrast": 0.2639,
+    "saturation": 0.4453,
     "white": 0.0018
    }
   },
-  "calls": 76,
-  "triangles": 118700,
-  "programs": 33,
+  "calls": 81,
+  "triangles": 117504,
+  "programs": 34,
   "errors": []
  },
  "pilvas-high": {
   "regions": {
    "laukas": {
-    "brightness": 0.3937,
-    "contrast": 0.2407,
-    "saturation": 0.488,
-    "white": 0.0037
+    "brightness": 0.3941,
+    "contrast": 0.2402,
+    "saturation": 0.4897,
+    "white": 0.0013
    },
    "dubuo": {
-    "brightness": 0.5311,
-    "contrast": 0.1956,
-    "saturation": 0.3744,
-    "white": 0.0004
+    "brightness": 0.5323,
+    "contrast": 0.1955,
+    "saturation": 0.3727,
+    "white": 0.0005
    }
   },
-  "calls": 153,
-  "triangles": 211403,
-  "programs": 41,
+  "calls": 134,
+  "triangles": 221263,
+  "programs": 42,
   "errors": []
  },
  "krutine-high": {
   "regions": {
    "laukas": {
-    "brightness": 0.3815,
-    "contrast": 0.2662,
-    "saturation": 0.4356,
-    "white": 0.0025
+    "brightness": 0.3839,
+    "contrast": 0.2636,
+    "saturation": 0.4391,
+    "white": 0.0024
    }
   },
-  "calls": 89,
-  "triangles": 118713,
-  "programs": 41,
+  "calls": 94,
+  "triangles": 117517,
+  "programs": 42,
   "errors": []
- }
+ },
+ "atnaujinta": [
+  {
+   "data": "2026-12-28",
+   "kas": [
+    "pilvas-low",
+    "krutine-low",
+    "pilvas-medium",
+    "krutine-medium",
+    "pilvas-high",
+    "krutine-high"
+   ],
+   "priezastis": "T31: širdis – iškilasis apvalkalas, vainikinės, stipresnis plakimas, plona atverta širdiplėvė, blyškus plautinis kamienas (krūtinės vaizdas pasikeitė sąmoningai)"
+  }
+ ]
 }
