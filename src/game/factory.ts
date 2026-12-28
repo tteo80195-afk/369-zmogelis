@@ -48,7 +48,7 @@ export function createStabGame(seed: number, master: boolean, only?: ReturnType<
 /** Partija konkrečiam dūriui. */
 export function createForStab(stab: StabPoint, seed: number, master: boolean): { game: Game; kind: CaseKind; stab: StabPoint } {
   const cls = classify(stab);
-  if (cls === 'thigh') return { game: new ThighGame(CASES.thigh, seed, { stab }), kind: 'thigh', stab };
+  if (cls === 'thigh') return { game: new ThighGame(CASES.thigh, seed, { stab, master }), kind: 'thigh', stab };
   if (cls === 'liver') return { game: master ? new MasterGame(CASES.liver, seed, { stab }) : new Game(CASES.liver, seed, { stab }), kind: 'liver', stab };
   if (cls === 'heart') return { game: new ChestGame(CASES.chestHeart, seed, { stab, master }), kind: 'chest', stab };
   if (cls === 'lung' || cls === 'chestwall') return { game: new ChestGame(CASES.chestLung, seed, { stab, master }), kind: 'chest', stab };

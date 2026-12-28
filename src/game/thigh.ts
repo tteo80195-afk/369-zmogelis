@@ -2,7 +2,52 @@ import { mulberry32 } from '../sim/rng';
 import type { CaseData } from './caseTypes';
 import { TARGET_BY_ID, TOOL_BY_ID, type TargetId, type ToolId } from './data';
 import { DURATION, Game, type Action, type ActionResult, type Outcome, type PrepId, type Snapshot } from './engine';
+import type { MasterInfo, MasterScore, TriageId, WhyQuestion } from './master';
 import { describeEntry, type StabPoint } from './stab';
+
+/** Meistro lygio klausimai „kodėl“ (atsakomi po operacijos, kiekvienas neteisingas −4). */
+export const THIGH_WHY: WhyQuestion[] = [
+  {
+    q: 'Kodėl turniketas atlaisvinamas tik užspaudus arteriją virš sužalojimo?',
+    options: [
+      'Kad koja greičiau sušiltų',
+      'Atlaisvinus be kontrolės pažeista arterija iškart ima stipriai kraujuoti',
+      'Turniketą galima atlaisvinti bet kada – jis nieko nekeičia',
+    ],
+    correct: 1,
+    source: 'JTS CPG ID46 (2025); Feliciano 2017',
+  },
+  {
+    q: 'Kodėl paruošiamos abi kojos, ne tik sužeistoji?',
+    options: [
+      'Kad būtų galima paimti sveikos kojos didžiąją poodinę veną arterijos pakaitalui',
+      'Kad pacientas mažiau šaltų',
+      'Taip paprasčiau uždėti apklotus',
+    ],
+    correct: 0,
+    source: 'Feliciano 2017 (PMC5877918); JTS CPG ID46 (2025)',
+  },
+  {
+    q: 'Kada vietoj pakaitalo dedamas laikinas šuntas?',
+    options: [
+      'Visada, nes šuntas – galutinis gydymas',
+      'Niekada – šuntai šlaunyje nenaudojami',
+      'Kai pacientas šąla, rūgštėja ar nestabilus: kraujotaka atkuriama greitai, ilga rekonstrukcija atidedama',
+    ],
+    correct: 2,
+    source: 'JTS CPG ID46 (2025): žalos kontrolė, laikini šuntai',
+  },
+  {
+    q: 'Kodėl po ilgos išemijos daroma blauzdos fasciotomija?',
+    options: [
+      'Atkūrus kraujotaką raumenys tinsta – be fasciotomijos spaudimas blauzdos ertmėse pažeidžia raumenis ir nervus',
+      'Kad būtų lengviau čiuopti pulsą',
+      'Fasciotomija daroma visada, kai yra šlaunies žaizda',
+    ],
+    correct: 0,
+    source: 'JTS CPG ID46 (2025); Feliciano 2017',
+  },
+];
 
 /**
  * T34: durtinė šlaunies žaizda. Įvykio vietoje uždėtas turniketas, peilis ištrauktas.
@@ -70,7 +115,7 @@ export class ThighGame extends Game {
   readonly artery: ThighInfo['artery'];
   readonly vein: boolean;
   /** Kiek minučių turniketas buvo uždėtas iki operacinės (pagal sėklą). */
-  readonly tqMin: number;
+  tqMin: number;
   tq = true;
   tqChecked = false;
   tqEarly = false;
@@ -89,9 +134,19 @@ export class ThighGame extends Game {
   fasc: 'done' | 'no' | null = null;
   /** Kada (žaidimo s) atkurta kojos kraujotaka. */
   flowAt: number | null = null;
+  // Meistro lygis: priėmimo sprendimas, be patarimų, klausimai „kodėl“
+  readonly master: boolean;
+  triage: MasterInfo['triage'] = { look: false, fast: false, decided: null };
+  findings: string[] = [];
+  decisions = 0;
+  why: (number | null)[] = THIGH_WHY.map(() => null);
+  private mDed: { points: number; reason: string; source?: string }[] = [];
+  private inexact = 0;
 
-  constructor(c: CaseData, seed: number, opts: { stab: StabPoint }) {
+  constructor(c: CaseData, seed: number, opts: { stab: StabPoint; master?: boolean }) {
     super(c, seed, { stab: opts.stab });
+    this.master = !!opts.master;
+    if (!this.master) this.triage.decided = 'operate';
     const st = opts.stab;
     this.leg = st.leg ?? (st.e[0] < 0 ? 'R' : 'L');
     this.artery = st.artery ?? null;
@@ -109,6 +164,15 @@ export class ThighGame extends Game {
     this.events.length = 0;
     this.log('info', `Atvejis: durtinė ${describeEntry(st)}. Įvykio vietoje uždėtas turniketas (prieš ${this.tqMin} min.), peilis ištrauktas.`);
     void mulberry32;
+  }
+
+  protected override stepOnce(): void {
+    const wasPrep = this.phase === 'prep';
+    super.stepOnce();
+    if (wasPrep && this.phase === 'op' && this.triage.decided !== 'operate') {
+      this.triage.decided = 'operate';
+      if (this.master) this.mDed.push({ points: 8, reason: 'Delsta spręsti: laikas baigėsi, sprendimą priėmė kiti' });
+    }
   }
 
   private B(): B {
@@ -159,7 +223,60 @@ export class ThighGame extends Game {
     return v.temp < 35 || v.ph < 7.2 || v.coag > 1.5;
   }
 
-  override apply(a: Action): ActionResult {
+  override apply(a0: Action | { t: 'triage'; id: TriageId } | { t: 'why'; i: number; choice: number }): ActionResult {
+    if (a0.t === 'triage') return this.count1(this.doTriage(a0.id));
+    if (a0.t === 'why') {
+      if (this.phase !== 'ended') return this.no('Klausimai – po operacijos.');
+      if (a0.i < 0 || a0.i >= THIGH_WHY.length || this.why[a0.i] !== null) return this.no('Jau atsakyta.');
+      this.why[a0.i] = a0.choice;
+      return this.yes('Atsakymas įrašytas.');
+    }
+    const a = a0 as Action;
+    if (this.master && a.t === 'hint') return this.no('Meistro lygyje patarimų nėra.');
+    if (a.t === 'begin' && this.triage.decided !== 'operate') return this.no('Pirma įvertinkite pacientą ir nuspręskite.');
+    return this.count1(this.apply1(a));
+  }
+
+  private count1(r: ActionResult): ActionResult {
+    if (r.ok) this.decisions++;
+    return r;
+  }
+
+  private doTriage(id: TriageId): ActionResult {
+    if (this.phase !== 'prep') return this.no('Sprendimas jau priimtas.');
+    const t = this.triage;
+    if (t.decided) return this.no('Sprendimas jau priimtas.');
+    const v = this.physio.v;
+    const leg = this.leg === 'R' ? 'dešinės' : 'kairės';
+    if (id === 'look') {
+      if (t.look) return this.waste('Jau apžiūrėta.');
+      t.look = true;
+      this.findings.push(`Apžiūra: ${leg} šlaunyje durtinė žaizda, virš jos – turniketas (uždėtas prieš ${this.tqMin} min.). Pėda blyški, pulso nėra. Pulsas ${v.hr.toFixed(0)}, AKS ${v.sbp.toFixed(0)}/${v.dbp.toFixed(0)}.`);
+      return this.yes('Apžiūrėta.');
+    }
+    if (id === 'fast') {
+      if (t.fast) return this.waste('Ultragarsas jau atliktas.');
+      t.fast = true;
+      this.findings.push('Ultragarsas: skysčio pilve, pleuroje ir širdiplėvėje nėra.');
+      return this.yes('Ultragarsas atliktas.');
+    }
+    t.decided = id;
+    if (!t.look) this.mDed.push({ points: 4, reason: 'Nuspręsta neapžiūrėjus paciento' });
+    if (!t.fast) this.mDed.push({ points: 3, reason: 'Nuspręsta be ultragarso' });
+    if (id === 'operate') return this.yes('Pacientas vežamas į operacinę.');
+    if (id === 'ct') {
+      // Turniketas ir aiškūs kraujagyslės sužalojimo požymiai – į operacinę; tyrimas tik prailgina išemiją (žaidimo parametras)
+      this.critical.push('Pacientas su turniketu ir aiškiais kraujagyslės sužalojimo požymiais vežtas į kompiuterinę tomografiją');
+      this.tqMin += 45;
+      t.decided = 'operate';
+      return this.err('Kompiuterinė tomografija: 45 min. ilgesnė išemija. Pacientas vežamas į operacinę.', 0);
+    }
+    this.critical.push('Pacientas su turniketu paliktas stebėti');
+    this.finish({ survived: true, closed: false, reason: 'Turniketas paliktas neoperuojant: kojos išemija, koja prarasta.' });
+    return this.err('Sprendimas priimtas.', 0);
+  }
+
+  private apply1(a: Action): ActionResult {
     if (a.t === 'noFasciotomy') {
       if (this.phase !== 'op') return this.no('Operacija dar neprasidėjo.');
       if (this.busy) return this.no(`Palaukite, kol baigsis: ${this.busy.label}.`);
@@ -222,6 +339,11 @@ export class ThighGame extends Game {
     if (!THIGH_TARGETS.includes(target)) return this.waste(`${T.lt}: šiame atvejyje operuojama šlaunis.`);
     if (!tl.allowed.includes(target)) {
       // Netinkamas instrumentas: kraujagyslių ir audinių sužalojimas
+      if (this.master && !this.dry && this.inexact < 30) {
+        const pp = Math.min(4, 30 - this.inexact);
+        this.inexact += pp;
+        this.mDed.push({ points: pp, reason: `Netikslus judesys: ${tl.lt} ant „${T.lt}“` });
+      }
       this.wrongUses++;
       if (T.damage > 0) {
         this.deduct('penalty', T.damage, `${tl.lt} ant „${T.lt}“: sužalota`);
@@ -418,7 +540,31 @@ export class ThighGame extends Game {
   }
 
   protected override finish(o: Outcome): void {
+    if (this.phase === 'ended') return;
+    if (!o.survived && !this.critical.length) this.critical.push(/kraujav|šokas/i.test(o.reason) ? 'Nesustabdytas kraujavimas' : 'Pacientas mirė');
     super.finish(o);
+  }
+
+  masterScore(): MasterScore {
+    const base = this.score();
+    const md = [...this.mDed];
+    if (this.why.some((x) => x !== null)) {
+      THIGH_WHY.forEach((w, i) => {
+        if (this.why[i] !== w.correct) md.push({ points: 4, reason: `Neteisingas pagrindimas: ${w.q}`, source: w.source });
+      });
+    }
+    let total = Math.max(0, base.total - md.reduce((s, d) => s + d.points, 0));
+    const critical = [...new Set(this.critical)];
+    if (critical.length) total = Math.min(total, 30);
+    const survived = this.outcome ? this.outcome.survived : base.survived;
+    return { ...base, total: Math.round(total * 10) / 10, survived, passed: critical.length === 0 && survived && !!this.outcome?.closed && total >= 60, critical, masterDeductions: md };
+  }
+
+  info(): MasterInfo {
+    return {
+      triage: { ...this.triage }, findings: [...this.findings], pringleS: 0, pringleOverS: 0, critical: [...new Set(this.critical)],
+      decisions: this.decisions, why: [...this.why], complications: [], bileVisible: false, newBleedAt: null, caseId: 'thigh', questions: THIGH_WHY,
+    };
   }
 
   thighInfo(): ThighInfo {
@@ -431,9 +577,10 @@ export class ThighGame extends Game {
     };
   }
 
-  override snapshot(eventsTail = 40): Snapshot & { thigh: ThighInfo } {
+  override snapshot(eventsTail = 40): Snapshot & { thigh: ThighInfo; master?: MasterInfo; masterScore?: MasterScore | null } {
     const s = super.snapshot(eventsTail);
     const R = this.artery && !this.artRestored() && !this.tq && !(this.prox && this.dist);
-    return { ...s, arterial: !!R, thigh: this.thighInfo() };
+    const base = { ...s, arterial: !!R, thigh: this.thighInfo() };
+    return this.master ? { ...base, master: this.info(), masterScore: this.phase === 'ended' ? this.masterScore() : null } : base;
   }
 }

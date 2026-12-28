@@ -1,7 +1,8 @@
 import { mulberry32 } from '../sim/rng';
 import { TARGETS, TOOLS } from './data';
 import type { Action } from './engine';
-import type { ThighGame } from './thigh';
+import { THIGH_WHY, type ThighGame } from './thigh';
+import type { TriageId } from './master';
 
 function wait(g: ThighGame, s: number) {
   while (g.busy && g.phase !== 'ended') g.tick(0.25);
@@ -13,7 +14,7 @@ function wait(g: ThighGame, s: number) {
  * šuntas nestabiliam pacientui, pakaitalas iš sveikos kojos – stabiliam, vena po arterijos, pulsas, fasciotomija pagal išemiją.
  * `earlyRelease` – testui: turniketas atlaisvinamas iškart po pjūvio, be kontrolės.
  */
-export function playThigh(g: ThighGame, opts: { earlyRelease?: boolean; shunt?: boolean } = {}) {
+export function playThigh(g: ThighGame, opts: { earlyRelease?: boolean; shunt?: boolean; answerWhy?: boolean } = {}) {
   const doIt = (a: Action) => {
     if (g.phase === 'ended') return;
     g.apply(a);
@@ -23,6 +24,7 @@ export function playThigh(g: ThighGame, opts: { earlyRelease?: boolean; shunt?: 
     { t: 'prep', id: 'tqCheck' }, { t: 'prep', id: 'checklist' }, { t: 'prep', id: 'orderBlood' }, { t: 'prep', id: 'antibiotic' },
     { t: 'prep', id: 'warming' }, { t: 'prep', id: 'prepWide' }, { t: 'table', tool: 'set', on: true }, { t: 'begin' },
   ];
+  if (g.master) for (const id of ['look', 'fast', 'operate'] as const) g.apply({ t: 'triage', id });
   for (const a of prep) doIt(a);
   doIt({ t: 'use', tool: 'scalpel', target: 'thighskin' });
   if (opts.earlyRelease) doIt({ t: 'use', tool: 'hands', target: 'tourniquet' });
@@ -48,6 +50,7 @@ export function playThigh(g: ThighGame, opts: { earlyRelease?: boolean; shunt?: 
   doIt({ t: 'count' });
   doIt({ t: 'use', tool: 'stapler', target: 'thighskin' });
   for (let i = 0; i < 40 && g.phase !== 'ended'; i++) g.tick(30);
+  if (g.master && opts.answerWhy !== false) THIGH_WHY.forEach((w, k) => g.apply({ t: 'why', i: k, choice: w.correct }));
 }
 
 /** Atsitiktinis „chirurgas“: renkasi veiksmus aklai (patikrai, kad atsitiktinumas nelaimi). */
@@ -57,7 +60,8 @@ export function playThighRandom(g: ThighGame, seed: number, n = 160) {
   for (let i = 0; i < n && g.phase !== 'ended'; i++) {
     const r = rng();
     let a: Action;
-    if (r < 0.04) a = { t: 'begin' };
+    if (r < 0.03 && g.master) { g.apply({ t: 'triage', id: pick(['look', 'fast', 'operate', 'operate', 'ct', 'observe'] as TriageId[]) }); continue; }
+    if (r < 0.06) a = { t: 'begin' };
     else if (r < 0.1) a = { t: 'prep', id: pick(['tqCheck', 'checklist', 'orderBlood', 'antibiotic', 'warming', 'prepWide', 'prepNarrow'] as const) };
     else if (r < 0.15) a = pick<Action>([{ t: 'pause' }, { t: 'count' }, { t: 'noFasciotomy' }]);
     else if (r < 0.17) a = { t: 'table', tool: 'set', on: true };

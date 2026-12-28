@@ -15,6 +15,8 @@ const require = createRequire(import.meta.url);
 let pw: typeof import('playwright');
 try { pw = require('playwright'); } catch { pw = require(execSync('npm root -g').toString().trim() + '/playwright'); }
 const url = process.argv[2] ?? 'http://localhost:8080/';
+// MASTER=1 – meistro lygis (be patarimų, priėmimo sprendimas, klausimai „kodėl“)
+const MASTER = process.env.MASTER === '1';
 mkdirSync('shots', { recursive: true });
 
 // Po vieną sėklą kiekvienai klasei
@@ -54,18 +56,18 @@ for (const [cls, seed] of seeds) {
   // Veiksmų seka iš Node partijos
   const chestCase = cls === 'heart+pilvas' || CH.includes(cls as never);
   const thighCase = cls.startsWith('thigh');
-  const { game, kind } = createStabGame(seed, false, chestCase ? [...CH] as never : thighCase ? ['thigh'] as never : undefined);
+  const { game, kind } = createStabGame(seed, MASTER, chestCase ? [...CH] as never : thighCase ? ['thigh'] as never : undefined);
   const acts: Action[] = [];
   const orig = game.apply.bind(game);
   (game as unknown as { apply: (a: Action) => unknown }).apply = (a: Action) => { acts.push(a); return orig(a); };
   playAnyStab(game, kind);
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
   page.on('pageerror', (e) => errors.push(`${cls}: ${e}`));
-  await page.goto(`${url}?mode=chirurgams&speed=6&seed=${seed}${chestCase ? '&case=chest' : thighCase ? '&case=thigh' : ''}`);
+  await page.goto(`${url}?mode=chirurgams&speed=6&seed=${seed}${chestCase ? '&case=chest' : thighCase ? '&case=thigh' : ''}${MASTER ? '&master=1' : ''}`);
   await page.waitForTimeout(800);
   await page.waitForFunction('!!(window.__startup && window.__startup.ready)', null, { timeout: 180000 }); // T26: įkėlimo langas
   await page.evaluate('window.__startup.menu && window.__startup.menu()'); // T29: įkėlimo langas lieka iki „Pradėti“ – testai eina per meniu
-  await page.click('#solo');
+  await page.click(MASTER ? '#masterBtn' : '#solo');
   await page.waitForTimeout(1500);
   const waitIdle = async () => {
     for (let k = 0; k < 900; k++) {
@@ -77,7 +79,7 @@ for (const [cls, seed] of seeds) {
   let shot = false;
   for (const a of acts) {
     const s = await page.evaluate(() => (window as any).__game.snap());
-    if (!s || s.phase === 'ended') break;
+    if (!s || (s.phase === 'ended' && (a as { t: string }).t !== 'why')) break;
     if (a.t === 'begin' && s.phase !== 'prep') continue;
     // Pele: prieš veiksmą kiekviena krūtinės struktūra turi būti parenkama ekrane ten, kur ją rodo žymė
     if (a.t === 'use' && a.target && ['heart', 'lungR', 'lungL', 'pericardium', 'sternum', 'drainR', 'drainL', 'chest', 'thighskin', 'thighwound', 'tourniquet', 'femProx', 'femDist', 'femart', 'femvein', 'saphenous'].includes(a.target)) {
@@ -117,9 +119,9 @@ for (const [cls, seed] of seeds) {
     await page.waitForTimeout(200);
   }
   const s = await page.evaluate(() => (window as any).__game.snap());
-  out.push({ cls, seed, stab: s.stab?.i, hits: s.stab?.hits.map((h: [string, number]) => h[0]).join('+'), caseId: s.caseId, survived: s.outcome?.survived, total: s.score?.total, node: game.score().total });
+  out.push({ cls, seed, stab: s.stab?.i, hits: s.stab?.hits.map((h: [string, number]) => h[0]).join('+'), caseId: s.caseId, survived: s.outcome?.survived, total: s.score?.total, node: game.score().total, ...(MASTER ? { masterPassed: s.masterScore?.passed ?? null, masterTotal: s.masterScore?.total ?? null, critical: s.masterScore?.critical ?? null, masterCase: s.master?.caseId ?? null, triage: s.master?.triage ?? null } : {}) });
   await page.close();
 }
 console.log(JSON.stringify({ out, mouseMiss, errors }, null, 1));
 await browser.close();
-process.exit(errors.length || out.some((o: any) => !o.survived) ? 1 : 0);
+process.exit(errors.length || out.some((o: any) => !o.survived || (MASTER && o.masterPassed === false)) ? 1 : 0);

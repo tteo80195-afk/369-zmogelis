@@ -3,7 +3,7 @@ import thighCase from '../src/cases/thigh-femoral.json';
 import { validateCase } from '../src/game/caseTypes';
 import { createForStab, createStabGame } from '../src/game/factory';
 import { THIGH_POINTS, classify } from '../src/game/stab';
-import { ThighGame } from '../src/game/thigh';
+import { THIGH_WHY, ThighGame } from '../src/game/thigh';
 import { playThigh, playThighRandom } from '../src/game/thighBot';
 import { isValidAction } from '../src/game/engine';
 
@@ -97,5 +97,47 @@ describe('T34: šlaunies partija', () => {
     playThigh(g);
     expect(g.critical).toContain('Arterijos kraujotaka neatkurta');
     expect(g.score().total).toBeLessThan(60);
+  });
+});
+
+describe('T37: šlaunis meistro lygyje', () => {
+  it('atidus chirurgas (apžiūra, ultragarsas, operacinė, teisingi pagrindimai) išlaiko 60 šlaunies dūrių', () => {
+    for (const p of THIGH_POINTS.slice(0, 60)) {
+      const { game } = createForStab(p, p.i + 1, true);
+      const g = game as ThighGame;
+      expect(g.master).toBe(true);
+      expect(g.apply({ t: 'hint' }).ok).toBe(false);
+      playThigh(g);
+      const m = g.masterScore();
+      expect(m.passed, `dūris ${p.i}: ${m.critical.join('; ')} ${m.total}`).toBe(true);
+      expect(g.snapshot().master?.caseId).toBe('thigh');
+    }
+  }, 60_000);
+  it('300 atsitiktinių meistro partijų – neišlaiko nė viena', () => {
+    for (let s = 1; s <= 300; s++) {
+      const p = THIGH_POINTS[(s * 7919) % THIGH_POINTS.length]!;
+      const { game } = createForStab(p, s, true);
+      playThighRandom(game as ThighGame, s * 104729);
+      expect((game as ThighGame).masterScore().passed, `sėkla ${s}`).toBe(false);
+    }
+  }, 120_000);
+  it('kompiuterinė tomografija vietoj operacinės ir stebėjimas – kritinės klaidos; neteisingi pagrindimai −4', () => {
+    const p = THIGH_POINTS.find((q) => q.artery)!;
+    const ct = createForStab(p, 3, true).game as ThighGame;
+    ct.apply({ t: 'triage', id: 'look' });
+    const min0 = ct.tqMin;
+    ct.apply({ t: 'triage', id: 'ct' });
+    expect(ct.tqMin).toBe(min0 + 45);
+    playThigh(ct);
+    expect(ct.masterScore().passed).toBe(false);
+    const obs = createForStab(p, 3, true).game as ThighGame;
+    obs.apply({ t: 'triage', id: 'observe' });
+    expect(obs.phase).toBe('ended');
+    expect(obs.masterScore().critical).toContain('Pacientas su turniketu paliktas stebėti');
+    const wrong = createForStab(p, 5, true).game as ThighGame;
+    playThigh(wrong, { answerWhy: false });
+    const ok = wrong.masterScore().total;
+    THIGH_WHY.forEach((w, i) => wrong.apply({ t: 'why', i, choice: (w.correct + 1) % w.options.length }));
+    expect(wrong.masterScore().total).toBeCloseTo(Math.max(0, ok - 4 * THIGH_WHY.length), 5);
   });
 });

@@ -41,6 +41,8 @@ Atvejis: įvykio vietoje uždėtas turniketas (40–300 min. pagal sėklą), pei
 
 Testas `tests/thigh.test.ts`: atidus chirurgas laimi visus 240 šlaunies dūrių (visi 100 taškų, riba ≥ 90); su laikinu šuntu vietoj pakaitalo – taip pat ≥ 90; 300 atsitiktinių partijų nelaimi nė viena (geriausia 20,4); per anksti atlaisvinus turniketą netenkama ≥ 400 ml daugiau, rezultatas ≥ 10 taškų mažesnis (pvz., 100 → 78,6); praleista fasciotomija po ilgos išemijos ir neatkurta arterijos kraujotaka – kritinės klaidos. Naršyklėje (`scripts/e2e-stab.ts … thigh`) sužaidžiamos 3 šlaunies partijos (arterija, arterija + vena, tik raumuo) vien pele: visos 100 taškų, kiekviena šlaunies struktūra parenkama ten, kur rodo žymė. Nuotraukos `docs/screens/t34-*.png`.
 
+**Šlaunis meistro lygyje:** priėmimo skyriuje – apžiūra (turniketas, laikas, pėdos pulsas), ultragarsas ir sprendimas; kompiuterinė tomografija vietoj operacinės – kritinė klaida ir +45 min. išemijos, stebėjimas – koja prarasta. Patarimų nėra, netikslūs judesiai baudžiami, po operacijos – 4 klausimai „kodėl“ (turniketas, abi kojos, šuntas, fasciotomija; JTS CPG ID46, Feliciano 2017). Testai: atidus chirurgas išlaiko 60 dūrių, 300 atsitiktinių neišlaiko nė viena; naršyklėje (`MASTER=1 npx tsx scripts/e2e-stab.ts … thigh`) 3 partijos išlaikytos (100).
+
 ### Pacientai ir operacinės (T25.4–T25.5)
 
 Kiekviena partija – dūris (1000) ir pacientas pagal sėklą (`src/game/patient.ts`):
@@ -67,7 +69,7 @@ Operacinės (`src/scene/room.ts`, parenkama pagal sėklą prieš šeiderių komp
 
 | Komanda | Ką tikrina |
 | --- | --- |
-| `npm test` | 192 testai (logika ir serverio tvirtumas): ATLS klasės, partijos eiga, taškai, eilės tvarka, trukmės, instrumentai, 1000 dūrių |
+| `npm test` | 195 testai (logika ir serverio tvirtumas): ATLS klasės, partijos eiga, taškai, eilės tvarka, trukmės, instrumentai, 1000 dūrių |
 | `npx tsx scripts/e2e.ts` | Visa partija naršyklėje, ekrano nuotraukos `shots/` |
 | `npx tsx scripts/e2e-mouse.ts http://localhost:8080/ shots 7` | Visa partija **tik pele ir klaviatūra** (sėkla 7 – kepenų variantas, 1 – tulžies pūslės, 2 – dvylikapirštės) |
 | `npx tsx scripts/pick-test.ts` | Kiekviena struktūra pasiekiama pele |
