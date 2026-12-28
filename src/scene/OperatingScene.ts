@@ -2792,8 +2792,9 @@ void main() {
         // T31: skilveliai susitraukia (~12 %), pasisuka apie ilgąją ašį, viršūnė pakyla
         if (!hm.userData.base) hm.userData.base = hm.position.clone();
         const pp = this.forceBeat ?? p;
-        hm.scale.set(1 - 0.12 * pp, 1 - 0.08 * pp, 1 - 0.1 * pp).multiplyScalar(this.heartScale);
-        hm.rotation.set(0, 0.14 * pp, 0.05 * pp);
+        // T35: tamsesnė matinė širdis – susitraukimas 18 % (skilvelio skersmuo sistolėje sutrumpėja ~30 %), sukimasis didesnis
+        hm.scale.set(1 - 0.18 * pp, 1 - 0.11 * pp, 1 - 0.15 * pp).multiplyScalar(this.heartScale);
+        hm.rotation.set(0, 0.2 * pp, 0.07 * pp);
         hm.position.copy(hm.userData.base as THREE.Vector3).add(new THREE.Vector3(-0.002 * pp, 0.003 * pp, -0.004 * pp));
       }
       const sac = this.chestParts.get('pericardium');
