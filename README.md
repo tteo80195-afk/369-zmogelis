@@ -29,6 +29,8 @@ Dūriai be organų sužalojimo (280 iš 1000) parenkami ne dažniau kaip 1 iš 1
 
 Krūtinės scena (`public/models/chest.glb`: širdis, plaučiai, šonkauliai, krūtinės aorta, plautinis kamienas, viršutinė tuščioji vena, vidinė krūties arterija): krūtinkaulio pjūklas (S), dvi krūtinkaulio pusės ir skėtiklis, perikardas, drenų vietos abiejose pusėse (5 tarpšonkaulis), mygtukai „Dreno kiekis“, „Atverti krūtinę“ / „Stebėti“. Viskas pasiekiama pele (`scripts/e2e-stab.ts` prieš kiekvieną veiksmą tikrina, kad pelė pataiko į taikinį).
 
+**Širdis (T35):** forma iš BodyParts3D (`scripts/build-heart.ts`). Rinkinyje miokardo sienelės nėra, todėl paviršius statomas iš skilvelių ertmių, prieširdžių su auselėmis ir vainikinių kraujagyslių: sienelių storiai parinkti pagal tai, kiek modelyje vainikinės nutolusios nuo ertmių (mediana: kairysis skilvelis 8,5 mm, dešinysis 3 mm). Gelsvi epikardo riebalai – vainikinėje ir tarpskilvelinėse vagose aplink kamienus, juose matomos modelio vainikinės arterijos ir venos. Medžiaga matinė ir drėgna (clearcoat 0,22, šiurkštus; sheen – šviesos sklaida). Širdies žaizda – tamsi skylė peilio kanale su pulsuojančia srove, kol neužspausta pirštu; susiuvus – siūlės. Testas `tests/heart.test.ts`: riebalų ir miokardo spalvos, vainikinės atskirai, tūris < 92 % iškilojo apvalkalo (vagos). Nuotraukos `docs/screens/t35-*.png` (prieš: `t35-pries-zaizda.png`).
+
 Peilis paliekamas žaizdoje iki operacinės ir įstatomas tiksliai įdūrio vietoje, žaizdos rodomos peilio kanale. Testas `tests/stab.test.ts` sužaidžia visus 1000 dūrių: atidus chirurgas be klaidų kiekvieną kartą gauna ≥ 95 taškus; kiekvienas pažeistas organas yra žaidime; 300 atsitiktinių krūtinės partijų meistro lygyje neišlaiko nė viena; širdis + pilvas neištyrus pilvo – neišlaikyta. Dvikovoje – kepenų dūriai (tas pats abiem žaidėjams). Kiti sužalojimo mechanizmai žaidime nenaudojami.
 
 ### Šlaunies dūriai (T34)
@@ -63,7 +65,7 @@ Operacinės (`src/scene/room.ts`, parenkama pagal sėklą prieš šeiderių komp
 
 | Komanda | Ką tikrina |
 | --- | --- |
-| `npm test` | 189 testai (logika ir serverio tvirtumas): ATLS klasės, partijos eiga, taškai, eilės tvarka, trukmės, instrumentai, 1000 dūrių |
+| `npm test` | 192 testai (logika ir serverio tvirtumas): ATLS klasės, partijos eiga, taškai, eilės tvarka, trukmės, instrumentai, 1000 dūrių |
 | `npx tsx scripts/e2e.ts` | Visa partija naršyklėje, ekrano nuotraukos `shots/` |
 | `npx tsx scripts/e2e-mouse.ts http://localhost:8080/ shots 7` | Visa partija **tik pele ir klaviatūra** (sėkla 7 – kepenų variantas, 1 – tulžies pūslės, 2 – dvylikapirštės) |
 | `npx tsx scripts/pick-test.ts` | Kiekviena struktūra pasiekiama pele |

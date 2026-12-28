@@ -4,7 +4,6 @@ import { hitPoint, type StabPoint } from '../game/stab';
 import type { TargetId } from '../game/data';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { tissue, TISSUE, setWetness } from './textures';
@@ -1548,13 +1547,18 @@ export class OperatingScene {
     this.bloodPool.scale.y = 1 + level * 30;
     this.bloodPool.position.y = 0.94 + level * 0.06;
     this.bloodMat.opacity = this.gentle ? 0.45 : 0.6 + level * 0.3;
+    // T35: širdies žaizda – pulsuojanti srovė iš skylės, kol neužspausta pirštu
+    const hw = this.chestParts.get('heartWound');
+    const heartSpurt = this.region === 'chest' && arterial && !!hw && isVisible(hw);
+    if (heartSpurt) hw.getWorldPosition(this.bleedSpot.position);
+    const flowing = heartSpurt || (open && knifeOut);
     // Taškas žaizdoje
-    this.bleedSpot.visible = open && knifeOut && bleed > 15;
+    this.bleedSpot.visible = flowing && (bleed > 15 || heartSpurt);
     this.bleedSpot.scale.set(1.6, 0.5, 1.2).multiplyScalar(Math.min(1.8, 0.7 + bleed / 400) * (1 + (arterial ? 0.35 * beat : 0)));
     if (this.falciBleed?.visible) this.falciBleed.scale.set(1.6, 0.5, 1.2).multiplyScalar(1 + 0.4 * beat);
     (this.bleedSpot.material as THREE.MeshStandardMaterial).color.setHex(arterial ? 0xb81010 : 0x5a0606);
     // Lašai
-    const rate = open && knifeOut ? Math.min(160, bleed * (this.gentle ? 0.15 : 0.45)) * (arterial ? 0.3 + 1.4 * beat : 1) : 0;
+    const rate = flowing ? Math.min(160, bleed * (this.gentle ? 0.15 : 0.45)) * (arterial ? 0.3 + 1.4 * beat : 1) : 0;
     this.emitAcc += rate * dt;
     const origin = this.bleedSpot.position;
     while (this.emitAcc >= 1) {
@@ -1838,14 +1842,6 @@ export class OperatingScene {
       if (!info) continue;
       // Plaučiai – iškilasis apvalkalas be bendrų viršūnių: sujungus viršūnes normalės glotnios (be briaunų)
       let geo = m.geometry;
-      if (name === 'heart') {
-        // T31: širdies modelį sudaro 70 atskirų dalių (sienelės, vožtuvai, kraujagyslės) – tarp jų matėsi juodi „įtrūkimai“.
-        // Rodomas glotnus visų dalių iškilasis apvalkalas, ant jo – iškilios vainikinės kraujagyslės.
-        const pa = geo.getAttribute('position') as THREE.BufferAttribute;
-        const pts: THREE.Vector3[] = [];
-        for (let i = 0; i < pa.count; i += 2) pts.push(new THREE.Vector3().fromBufferAttribute(pa, i));
-        geo = new ConvexGeometry(pts);
-      }
       if (name === 'lungR' || name === 'lungL' || name === 'heart') {
         geo.deleteAttribute('normal'); // kitaip skirtingos normalės neleistų sujungti viršūnių
         geo.deleteAttribute('uv');
@@ -1853,7 +1849,11 @@ export class OperatingScene {
       }
       geo.computeVertexNormals();
       m.geometry = geo;
-      const mat = new THREE.MeshPhysicalMaterial({ color: info.color, roughness: info.rough, clearcoat: 0.6, transparent: info.opacity !== undefined, opacity: info.opacity ?? 1 });
+      // T35: širdis – BodyParts3D forma (scripts/build-heart.ts) su riebalais vagose (viršūnių spalvos);
+      // matinė ir drėgna: mažas, išsklaidytas clearcoat, švelnus sheen kaip šviesos sklaida audinyje
+      const mat = name === 'heart'
+        ? new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.5, clearcoat: 0.22, clearcoatRoughness: 0.35, sheen: 0.6, sheenColor: new THREE.Color(0xc05040), sheenRoughness: 0.55 })
+        : new THREE.MeshPhysicalMaterial({ color: info.color, roughness: info.rough, clearcoat: 0.6, transparent: info.opacity !== undefined, opacity: info.opacity ?? 1 });
       if (info.cut) addWoundCut(mat);
       const mesh = new THREE.Mesh(m.geometry, mat);
       mesh.name = name;
@@ -1890,28 +1890,38 @@ export class OperatingScene {
       open.visible = false;
       rig.add(open);
       this.chestParts.set('pericardiumOpen', open);
-      // T31: vainikinės arterijos – iškilios kraujagyslės riebalų juostose (priekinė tarpskilvelinė ir dešinioji vainikinė)
-      heart.updateMatrixWorld(true);
-      const surf = (x: number, z: number): THREE.Vector3 | null => {
-        this.ray.set(new THREE.Vector3(x, 2, z), new THREE.Vector3(0, -1, 0));
-        const h = this.ray.intersectObject(heart, false)[0];
-        return h ? heart.worldToLocal(h.point.clone()) : null;
-      };
-      const vessel = (pts2: [number, number][], r: number, fatR: number) => {
-        const pts = pts2.map(([x, z]) => surf(x, z)).filter((v): v is THREE.Vector3 => !!v);
-        if (pts.length < 3) return;
-        const curve = new THREE.CatmullRomCurve3(pts);
-        // Riebalų juosta – ta pati medžiaga kaip kasos (gelsva, jau įkelta: be naujų tekstūrų)
-        const fat = new THREE.Mesh(new THREE.TubeGeometry(curve, 20, fatR, 6), tissue(TISSUE.pancreas));
-        fat.scale.set(1, 0.45, 1); // plokščia riebalų juosta griovelyje
-        const art = new THREE.Mesh(new THREE.TubeGeometry(curve, 20, r, 5), tissue(TISSUE.artery));
-        art.position.y = fatR * 0.15;
-        heart.add(fat, art);
-      };
-      vessel([[0.012, -0.516], [0.028, -0.497], [0.044, -0.473], [0.058, -0.452], [0.066, -0.436]], 0.0017, 0.0048);
-      vessel([[-0.006, -0.512], [-0.02, -0.497], [-0.03, -0.476], [-0.031, -0.456], [-0.024, -0.438]], 0.0018, 0.005);
-      // Įstrižinė šaka nuo priekinės tarpskilvelinės
-      vessel([[0.03, -0.494], [0.04, -0.487], [0.052, -0.478], [0.062, -0.47]], 0.0011, 0.0032);
+      // T35: vainikinės arterijos ir širdies venos – BodyParts3D modeliai (riebalų vagose), plaka kartu su širdimi
+      for (const m of meshes) {
+        const nm = (m.name || m.parent?.name || '').replace(/_\d+$/, '');
+        if (nm !== 'coronaries' && nm !== 'cardiacVeins') continue;
+        const g = m.geometry.clone();
+        g.deleteAttribute('normal');
+        const gm = mergeVertices(g, 1e-5);
+        gm.computeVertexNormals();
+        gm.translate(-heart.position.x, -heart.position.y, -heart.position.z);
+        const v = new THREE.Mesh(gm, nm === 'coronaries' ? tissue(TISSUE.artery) : tissue(TISSUE.vein));
+        v.name = nm;
+        heart.add(v);
+      }
+      // Širdies žaizda: tamsi skylė su paburkusiu kraštu (peilio kanalo vietoje), siūlės – susiuvus
+      const holeG = new THREE.Group();
+      holeG.name = 'heartWound';
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(0.0042, 20), new THREE.MeshStandardMaterial({ color: 0x1a0202, roughness: 0.25 }));
+      hole.scale.set(1, 0.45, 1);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0046, 0.0012, 6, 24), new THREE.MeshPhysicalMaterial({ color: 0x5a0a08, roughness: 0.3, clearcoat: 0.5 }));
+      rim.scale.set(1, 0.5, 1);
+      holeG.add(hole, rim);
+      const stitches = new THREE.Group();
+      stitches.name = 'heartStitches';
+      for (let i = -1; i <= 1; i++) {
+        const st = new THREE.Mesh(new THREE.TorusGeometry(0.0022, 0.0004, 4, 10, Math.PI), new THREE.MeshStandardMaterial({ color: 0x20304a, roughness: 0.4 }));
+        st.position.x = i * 0.003;
+        stitches.add(st);
+      }
+      holeG.visible = stitches.visible = false;
+      heart.add(holeG, stitches);
+      this.chestParts.set('heartWound', holeG);
+      this.chestParts.set('heartStitches', stitches);
       rig.add(sac);
       this.addTarget(sac, 'pericardium', false);
       this.chestParts.set('pericardium', sac);
@@ -1991,6 +2001,39 @@ export class OperatingScene {
     drainParent.visible = this.region === 'chest';
   }
 
+  private heartWoundKey = '-';
+  private heartWoundOn = false;
+  /** Širdies žaizdos vieta: dūrio spindulio ir širdies paviršiaus susikirtimas (ramybės būsenoje), širdies koordinatėse. */
+  private placeHeartWound(): void {
+    const key = this.stab ? `${this.stab.i}` : '';
+    if (key === this.heartWoundKey) return;
+    const heart = this.chestParts.get('heart') as THREE.Mesh | undefined;
+    const hw = this.chestParts.get('heartWound'), hs = this.chestParts.get('heartStitches');
+    if (!heart || !hw || !hs) return;
+    this.heartWoundKey = key;
+    this.heartWoundOn = false;
+    if (!this.stab || !this.stab.hits.some((h) => h[0] === 'heart')) return;
+    const savedS = heart.scale.clone(), savedR = heart.rotation.clone(), savedP = heart.position.clone();
+    if (heart.userData.base) heart.position.copy(heart.userData.base as THREE.Vector3);
+    heart.scale.setScalar(this.heartScale);
+    heart.rotation.set(0, 0, 0);
+    heart.updateMatrixWorld(true);
+    const o = new THREE.Vector3(...this.stab.e), d = new THREE.Vector3(...this.stab.d).normalize();
+    this.ray.set(o, d);
+    const h = this.ray.intersectObject(heart, false)[0];
+    if (h) {
+      const lp = heart.worldToLocal(h.point.clone());
+      const n = (h.face?.normal ?? new THREE.Vector3(0, 1, 0)).clone().normalize();
+      for (const g of [hw, hs]) {
+        g.position.copy(lp).addScaledVector(n, 0.0006);
+        g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+      }
+      this.heartWoundOn = true;
+    }
+    heart.scale.copy(savedS); heart.rotation.copy(savedR); heart.position.copy(savedP);
+    heart.updateMatrixWorld(true);
+  }
+
   private showChest(s: Snapshot | null): void {
     const chest = this.region === 'chest';
     const drainSites = this.chestParts.get('drainSites');
@@ -2030,6 +2073,15 @@ export class OperatingScene {
     }
     const sac = this.chestParts.get('pericardium');
     if (sac) sac.visible = open && !closed && !C?.pericardOpen;
+    // T35: širdies žaizda peilio kanale (skylė, susiuvus – siūlės)
+    const hw = this.chestParts.get('heartWound'), hs = this.chestParts.get('heartStitches');
+    if (hw && hs) {
+      this.placeHeartWound();
+      const injured = !!s?.variant.secondaries?.includes('heart') && this.heartWoundOn;
+      const repaired = !!f?.secRepaired.includes('heart');
+      hw.visible = injured && open && !closed && !!C?.pericardOpen && !repaired;
+      hs.visible = injured && open && !closed && repaired;
+    }
     const sacOpen = this.chestParts.get('pericardiumOpen');
     if (sacOpen) sacOpen.visible = open && !closed && !!C?.pericardOpen;
     // Krūtinkaulis: perpjovus ir įstačius skėtiklį – pusės išskečiamos
