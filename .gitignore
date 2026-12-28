@@ -4,3 +4,5 @@ dist
 .DS_Store
 shots/*
 !shots/.gitkeep
+# Vietiniai bandomieji skriptai (nekeliami)
+scripts/_*.ts
