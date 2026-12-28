@@ -113,7 +113,10 @@ for (const q of qualities) {
 await browser.close();
 
 if (update || !existsSync(BASE)) {
-  writeFileSync(BASE, JSON.stringify({ _apie: 'T28 vaizdo sargo bazinė linija (scripts/visual-check.ts --update). Krenta, jei sotumas ar kontrastas sumažėja > 10 % arba baltų pikselių daugėja > 2 p. p.', sukurta: new Date().toISOString().slice(0, 10), ...out }, null, 1) + '\n');
+  // Atnaujinami tik išmatuoti įrašai (galima atnaujinti, pvz., tik low), kiti lieka; priežastis – REASON
+  const prev = existsSync(BASE) ? JSON.parse(readFileSync(BASE, 'utf8')) : {};
+  const history = [...(prev.atnaujinta ?? []), ...(update ? [{ data: new Date().toISOString().slice(0, 10), kas: Object.keys(out), priezastis: process.env.REASON ?? '' }] : [])];
+  writeFileSync(BASE, JSON.stringify({ ...prev, _apie: 'T28 vaizdo sargo bazinė linija (scripts/visual-check.ts --update, REASON=„priežastis“). Krenta, jei sotumas ar kontrastas sumažėja > 10 % arba baltų pikselių daugėja > 2 p. p.', atnaujinta: history, ...out }, null, 1) + '\n');
   console.log(`Bazinė linija įrašyta: ${BASE}`);
   process.exit(0);
 }

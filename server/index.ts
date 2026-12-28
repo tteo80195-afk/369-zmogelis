@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { handleConnection, roomCount, startTicker } from './rooms';
 
-const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '..', 'dist');
+// DIST – kitas surinkimo aplankas (pvz., foninėms patikroms jau įkeltam commit, kol kuriama toliau)
+const ROOT = process.env.DIST ? resolve(process.env.DIST) : resolve(fileURLToPath(new URL('.', import.meta.url)), '..', 'dist');
 const PORT = Number(process.env.PORT ?? 8080);
 
 const TYPES: Record<string, string> = {

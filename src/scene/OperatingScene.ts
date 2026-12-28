@@ -4,6 +4,7 @@ import { hitPoint, type StabPoint } from '../game/stab';
 import type { TargetId } from '../game/data';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { tissue, TISSUE, setWetness } from './textures';
@@ -447,6 +448,9 @@ export class OperatingScene {
     this.knifeFix.position.set(-0.095, yk + 0.006, -0.33);
     this.woundShapeKey = '';
   }
+
+  /** Testams: fiksuota širdies susitraukimo fazė (0 – diastolė, 1 – sistolė), null – pagal pulsą. */
+  forceBeat: number | null = null;
 
   // T25.5: paciento išvaizda – odos spalva, seni randai, širdies dydis
   private patientKey = '';
@@ -1428,8 +1432,9 @@ export class OperatingScene {
       lungL: { id: 'lungL', color: 0xc76f6c, rough: 0.6 },
       ribs: { id: null, color: 0xe6dcc6, rough: 0.6, cut: true },
       aortaT: { id: 'aortaT', color: 0xd88a80, rough: 0.35 },
-      pulmTrunk: { id: 'pulmTrunk', color: 0x6a4a8a, rough: 0.35 },
-      svc: { id: 'svc', color: 0x4a2a5a, rough: 0.35 },
+      // T31: didžiųjų kraujagyslių sienelė blyškiai rausva (ne violetinis gumulas), tuščioji vena – melsva
+      pulmTrunk: { id: 'pulmTrunk', color: 0xc9a29a, rough: 0.4 },
+      svc: { id: 'svc', color: 0x6a5a86, rough: 0.35 },
       ita: { id: 'ita', color: 0xd88a80, rough: 0.35 },
     };
     const meshes: THREE.Mesh[] = [];
@@ -1443,7 +1448,15 @@ export class OperatingScene {
       if (!info) continue;
       // Plaučiai – iškilasis apvalkalas be bendrų viršūnių: sujungus viršūnes normalės glotnios (be briaunų)
       let geo = m.geometry;
-      if (name === 'lungR' || name === 'lungL') {
+      if (name === 'heart') {
+        // T31: širdies modelį sudaro 70 atskirų dalių (sienelės, vožtuvai, kraujagyslės) – tarp jų matėsi juodi „įtrūkimai“.
+        // Rodomas glotnus visų dalių iškilasis apvalkalas, ant jo – iškilios vainikinės kraujagyslės.
+        const pa = geo.getAttribute('position') as THREE.BufferAttribute;
+        const pts: THREE.Vector3[] = [];
+        for (let i = 0; i < pa.count; i += 2) pts.push(new THREE.Vector3().fromBufferAttribute(pa, i));
+        geo = new ConvexGeometry(pts);
+      }
+      if (name === 'lungR' || name === 'lungL' || name === 'heart') {
         geo.deleteAttribute('normal'); // kitaip skirtingos normalės neleistų sujungti viršūnių
         geo.deleteAttribute('uv');
         geo = mergeVertices(geo, 1e-4);
@@ -1476,6 +1489,39 @@ export class OperatingScene {
       sac.position.copy(c);
       sac.name = 'pericardium';
       sac.userData.base = sac.scale.clone();
+      // T31: atverta širdiplėvė – plonas maišelis, prakirptas iš priekio (anga į viršų), kraštai atlenkti į šonus
+      const open = new THREE.Mesh(
+        new THREE.SphereGeometry(0.5, 28, 18, Math.PI * 0.62, Math.PI * 1.76, 0, Math.PI),
+        new THREE.MeshPhysicalMaterial({ color: 0xeadbc4, roughness: 0.35, transparent: true, opacity: 0.4, clearcoat: 1, side: THREE.DoubleSide }),
+      );
+      open.rotation.x = -Math.PI / 2; // anga – į viršų (į kamerą)
+      open.scale.set(sz.x * 1.25, sz.z * 1.18, sz.y * 1.02);
+      open.position.copy(c).add(new THREE.Vector3(0, -sz.y * 0.12, 0));
+      open.visible = false;
+      rig.add(open);
+      this.chestParts.set('pericardiumOpen', open);
+      // T31: vainikinės arterijos – iškilios kraujagyslės riebalų juostose (priekinė tarpskilvelinė ir dešinioji vainikinė)
+      heart.updateMatrixWorld(true);
+      const surf = (x: number, z: number): THREE.Vector3 | null => {
+        this.ray.set(new THREE.Vector3(x, 2, z), new THREE.Vector3(0, -1, 0));
+        const h = this.ray.intersectObject(heart, false)[0];
+        return h ? heart.worldToLocal(h.point.clone()) : null;
+      };
+      const vessel = (pts2: [number, number][], r: number, fatR: number) => {
+        const pts = pts2.map(([x, z]) => surf(x, z)).filter((v): v is THREE.Vector3 => !!v);
+        if (pts.length < 3) return;
+        const curve = new THREE.CatmullRomCurve3(pts);
+        // Riebalų juosta – ta pati medžiaga kaip kasos (gelsva, jau įkelta: be naujų tekstūrų)
+        const fat = new THREE.Mesh(new THREE.TubeGeometry(curve, 20, fatR, 6), tissue(TISSUE.pancreas));
+        fat.scale.set(1, 0.45, 1); // plokščia riebalų juosta griovelyje
+        const art = new THREE.Mesh(new THREE.TubeGeometry(curve, 20, r, 5), tissue(TISSUE.artery));
+        art.position.y = fatR * 0.15;
+        heart.add(fat, art);
+      };
+      vessel([[0.012, -0.516], [0.028, -0.497], [0.044, -0.473], [0.058, -0.452], [0.066, -0.436]], 0.0017, 0.0048);
+      vessel([[-0.006, -0.512], [-0.02, -0.497], [-0.03, -0.476], [-0.031, -0.456], [-0.024, -0.438]], 0.0018, 0.005);
+      // Įstrižinė šaka nuo priekinės tarpskilvelinės
+      vessel([[0.03, -0.494], [0.04, -0.487], [0.052, -0.478], [0.062, -0.47]], 0.0011, 0.0032);
       rig.add(sac);
       this.addTarget(sac, 'pericardium', false);
       this.chestParts.set('pericardium', sac);
@@ -1594,6 +1640,8 @@ export class OperatingScene {
     }
     const sac = this.chestParts.get('pericardium');
     if (sac) sac.visible = open && !closed && !C?.pericardOpen;
+    const sacOpen = this.chestParts.get('pericardiumOpen');
+    if (sacOpen) sacOpen.visible = open && !closed && !!C?.pericardOpen;
     // Krūtinkaulis: perpjovus ir įstačius skėtiklį – pusės išskečiamos
     for (const h of this.sternumHalves) {
       h.visible = !!f?.incision && !(f?.skinClosed);
@@ -1895,7 +1943,15 @@ export class OperatingScene {
       for (const n of ['lungR', 'lungL']) this.chestParts.get(n)?.scale.set(1 + 0.035 * f, 1 + 0.06 * f, 1 + 0.03 * f);
       const C = (this.lastSnap as Snapshot & { master?: { chest?: { finger: boolean } } }).master?.chest;
       const p = heartbeat(this.t, v.hr) * (C?.finger ? 0.5 : 1);
-      this.chestParts.get('heart')?.scale.set(1 - 0.045 * p, 1 - 0.03 * p, 1 - 0.045 * p).multiplyScalar(this.heartScale);
+      const hm = this.chestParts.get('heart');
+      if (hm) {
+        // T31: skilveliai susitraukia (~12 %), pasisuka apie ilgąją ašį, viršūnė pakyla
+        if (!hm.userData.base) hm.userData.base = hm.position.clone();
+        const pp = this.forceBeat ?? p;
+        hm.scale.set(1 - 0.12 * pp, 1 - 0.08 * pp, 1 - 0.1 * pp).multiplyScalar(this.heartScale);
+        hm.rotation.set(0, 0.14 * pp, 0.05 * pp);
+        hm.position.copy(hm.userData.base as THREE.Vector3).add(new THREE.Vector3(-0.002 * pp, 0.003 * pp, -0.004 * pp));
+      }
       const sac = this.chestParts.get('pericardium');
       if (sac?.visible && sac.userData.base) sac.scale.copy(sac.userData.base as THREE.Vector3).multiplyScalar(1 - 0.02 * p);
     }

@@ -47,15 +47,46 @@ const range = (a: number[]) => Math.max(...a) - Math.min(...a);
 // Pagal scenos laiką (w.t): kreivės dažnis turi sutapti su pulsu ir ventiliatoriumi
 const dur = r.out[r.out.length - 1]![3] - r.out[0]![3];
 console.log(JSON.stringify({ samples: r.out.length, sceneSeconds: +dur.toFixed(2), hr: Math.round(r.hr), rr: r.rr, heartScaleRange: +range(hs).toFixed(4), lungScaleRange: +range(ls).toFixed(4) }));
-// Nuotraukos: širdis sistolėje (mažiausia) ir diastolėje (didžiausia)
-for (const [name, want] of [['sistole', 'min'], ['diastole', 'max']] as const) {
-  for (let k = 0; k < 80; k++) {
-    const sc = await page.evaluate("window.__world.chestParts.get('heart').scale.x") as number;
-    if ((want === 'min' && sc < 0.965) || (want === 'max' && sc > 0.999)) { await page.screenshot({ path: `docs/screens/t25-3-${name}.png`, clip: { x: 480, y: 220, width: 420, height: 330 } }); break; }
-    await page.waitForTimeout(20);
+// T31: nuotraukos sistolėje (mažiausia širdis) ir diastolėje (didžiausia) ir pikselių skirtumas širdies srityje
+const prefix = process.env.PREFIX ?? 't31';
+// Širdies sritis ekrane: širdies ribų stačiakampis (diastolėje, didžiausias), projektuotas į ekraną
+const box = await page.evaluate(`(() => {
+  const w = window.__world, h = w.chestParts.get('heart'), cam = w.camera;
+  const s = h.scale.clone(); h.scale.setScalar(1); h.updateMatrixWorld(true);
+  const b = new h.geometry.boundingBox.constructor().setFromObject(h); h.scale.copy(s);
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) {
+    const v = new b.min.constructor(x, y, z).project(cam);
+    const px = (v.x + 1) / 2 * innerWidth, py = (1 - v.y) / 2 * innerHeight;
+    x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
   }
+  return { x: Math.max(0, Math.round(x0)), y: Math.max(0, Math.round(y0)), width: Math.round(x1 - x0), height: Math.round(y1 - y0) };
+})()`) as { x: number; y: number; width: number; height: number };
+console.log('širdies sritis ekrane', JSON.stringify(box));
+const clip = box.width > 20 && box.height > 20 ? box : { x: 480, y: 220, width: 420, height: 330 };
+const shots: Record<string, Buffer> = {};
+const minS = Math.min(...hs), maxS = Math.max(...hs);
+// Fazė užfiksuojama (SwiftShader kadras lėtas – kitaip nuotrauka padaroma jau kitoje fazėje)
+for (const [name, phase] of [['sistole', 1], ['diastole', 0]] as const) {
+  await page.evaluate(`window.__world.forceBeat = ${phase}`);
+  await page.waitForTimeout(1200);
+  shots[name] = await page.screenshot({ path: `docs/screens/${prefix}-${name}.png`, clip });
+}
+await page.evaluate('window.__world.forceBeat = null');
+void minS; void maxS;
+let diff = 0;
+if (shots.sistole && shots.diastole) {
+  // Kaip tekstas: tsx funkcijoms prideda __name, kurio naršyklėje nėra
+  diff = await page.evaluate(`(async () => {
+    const load = async (b64) => { const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height).data; };
+    const A = await load('${shots.sistole.toString('base64')}'), B = await load('${shots.diastole.toString('base64')}');
+    let n = 0, ch = 0;
+    for (let i = 0; i < A.length; i += 4) { n++; if (Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2])) > 24) ch++; }
+    return ch / n;
+  })()`) as number;
 }
 await browser.close();
-const ok = range(hs) > 0.02 && range(ls) > 0.02;
-console.log(ok ? 'Judesys: OK' : 'Judesys: NĖRA');
+console.log(JSON.stringify({ heartPixelDiff: +(diff * 100).toFixed(1) }));
+const ok = range(hs) > 0.02 && range(ls) > 0.02 && diff >= 0.08;
+console.log(ok ? 'Judesys: OK (širdies srities pikselių skirtumas ≥ 8 %)' : 'Judesys: per mažas');
 process.exit(ok ? 0 : 1);
