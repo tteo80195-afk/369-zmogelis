@@ -51,7 +51,7 @@ export function buildRoom(steel: THREE.Material): THREE.Group {
   // Infuzijų stovas
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.9, 8), steel);
   pole.position.set(0.6, 0.95, -1.3);
-  const bag = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.16, 0.03), new THREE.MeshPhysicalMaterial({ color: 0x880000, roughness: 0.2, transmission: 0.3, transparent: true, opacity: 0.85 }));
+  const bag = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.16, 0.03), new THREE.MeshPhysicalMaterial({ color: 0x880000, roughness: 0.2, transparent: true, opacity: 0.85 }));
   bag.position.set(0.66, 1.75, -1.3);
   g.add(pole, bag);
 
@@ -70,7 +70,7 @@ export function buildRoom(steel: THREE.Material): THREE.Group {
     g.add(m);
   });
   // Siurbimo talpa
-  const canister = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.25, 16), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: 0.8, roughness: 0.05, transparent: true, opacity: 0.5 }));
+  const canister = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.25, 16), new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, transparent: true, opacity: 0.5 }));
   canister.position.set(-0.6, 0.6, 0.6);
   g.add(canister);
   g.traverse((o) => {

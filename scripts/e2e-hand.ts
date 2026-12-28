@@ -11,6 +11,7 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 const throttle = Number(process.argv[3] ?? '1');
 await page.goto(`${url}?mode=chirurgams`);
 await page.waitForTimeout(1500);
+await page.waitForFunction('!!(window.__startup && window.__startup.ready)', null, { timeout: 180000 }); // T26: įkėlimo langas
 await page.click('#handBtn');
 await page.waitForSelector('#exc');
 const res: Record<string, unknown> = {};

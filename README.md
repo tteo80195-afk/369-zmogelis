@@ -48,6 +48,8 @@ Peilis paliekamas žaizdoje iki operacinės ir įstatomas tiksliai įdūrio viet
 | `npx tsx scripts/e2e-program.ts` | Programos blokai naršyklėje: „Krizės“ 5 iš 5 ir „Anatomija be užrašų“ (20 spustelėjimų 3D scenoje) |
 | `npx tsx scripts/e2e-firstaid.ts` | Visos vaikų ir suaugusiųjų situacijos naršyklėje (vaikams – planšetė ir lietimas), vaikų versija be 3D |
 | `npx tsx scripts/perf.ts` | Greitis trims kokybės lygiams ir 10 partijų iš eilės |
+| `npx tsx scripts/startup.ts` | Paleidimas be strigimo (T26): laikas iki valdomo kadro, ilgiausias kadras per 60 s, šeiderių programų skaičius neauga |
+| `npx tsx scripts/t25-shots.ts [url] <žyma>` | T25 nuotraukos `docs/screens/t25-*.png` ir kadro biudžetas (piešimo komandos, trikampiai, tekstūrų atmintis) |
 
 Testų pagreitinimas: `?speed=8` (naršyklėje, tik operacijos metu) ir `SPEED=8` (serveriui). Žaidžiant neįjungiama.
 
@@ -87,6 +89,23 @@ Matavimas 2026-12-21 2:30 (commit 5cad3b9), 1920×1080, atvertas pilvas, automat
 10 partijų iš eilės (vidutinė kokybė): 10 iš 10 baigtos (97,8–98,7 taško), klaidų konsolėje 0, JS atminties pokytis po 1-os ir 10-os partijos +2,5 % (biudžetas iki 5 %).
 
 Privalomi dalykai: automatinis raiškos mažinimas (`src/perf/Quality.ts`, iki 50 %, kai FPS < 50), trys kokybės lygiai (pradžios ekrane arba `?q=low|medium|high`), LOD organams (arti pilnas tinklelis, toliau ~25 % trikampių), modeliai ir instrumentai kuriami tik vieną kartą (talpykla), ne žaidimo cikle.
+
+### Paleidimas be strigimo (T26)
+
+Anksčiau šeideriai buvo kompiliuojami tada, kai daiktas pirmą kartą pasirodydavo (pjūvis, kraujas, instrumentas, krūtinės ar blužnies modelis). Tai strigdavo žaidimo metu. Dabar visi modeliai įkeliami iš karto, o visų medžiagų šeideriai sukompiliuojami už įkėlimo lango su eigos juosta (`renderer.compileAsync`, `KHR_parallel_shader_compile`, kai yra). Kompiliuojama prieš tą patį taikinį, į kurį piešiama (vaizdo apdorojimo HDR taikinį). Po to nupiešiamas vienas kadras su viskuo matomu (šešėlių gylio ir apdorojimo šeideriai). Iš stiklo medžiagų pašalintas `transmission`: jis papildomai perpiešdavo sceną ir žemoje kokybėje pridėdavo 12 programų žaidimo metu. Šeiderių programų skaičius rodomas ekrano statistikoje.
+
+Matuojama `npx tsx scripts/startup.ts` (ribos `src/perf/startup-limits.json`): 640×360, SwiftShader (be vaizdo plokštės), 60 s tikro žaidimo po įkėlimo lango (pjūvis, kraujavimas, visi instrumentai), kepenų (pilvas) ir širdies (krūtinė) atvejai.
+
+| Kokybė, atvejis | Ilgiausias kadras prieš | Ilgiausias kadras po | Kadro mediana po | Šeiderių programos po įkėlimo → po 60 s | Iki valdomo kadro po |
+| --- | --- | --- | --- | --- | --- |
+| žema, pilvas | 633 ms | 117 ms | 67 ms | 24 → 24 | 17,9 s |
+| žema, krūtinė | 333 ms | 100 ms | 50 ms | 24 → 24 | 18,5 s |
+| vidutinė, pilvas | 767 ms | 267 ms | 183 ms | 32 → 32 | 22,2 s |
+| vidutinė, krūtinė | 483 ms | 350 ms | 167 ms | 32 → 32 | 20,2 s |
+| aukšta, pilvas | **19 983 ms** | 400 ms | 233 ms | 40 → 40 | 20,8 s |
+| aukšta, krūtinė | 433 ms | 350 ms | 200 ms | 40 → 40 | 20,6 s |
+
+SwiftShader kompiliuoja ir piešia procesoriumi, todėl įkėlimo langas čia trunka apie 20 s. Prieš tai valdomas kadras buvo po 1,5–3 s, bet strigimas ateidavo žaidimo metu. Tikroje vaizdo plokštėje kompiliavimas trunka kelis kartus trumpiau. Tikslas „po įkėlimo lango nė vieno kadro > 100 ms“ tikroje plokštėje **nepamatuotas** (čia nėra plokštės). SwiftShader teste riba yra ilgiausias kadras ≤ 250 / 600 / 700 ms ir ne daugiau 3 × medianos, o šeiderių programų neturi padaugėti. Visur po pakeitimo ilgiausias kadras ≤ 2,1 × medianos.
 
 ## Struktūra
 

@@ -13,6 +13,7 @@ import { mergeStatic } from './merge';
 import { SoftDeformer } from './deform';
 import { addWoundCut, setWound, WoundEdges, type WoundShape } from './wound';
 import type { ToolId } from '../game/data';
+import { TOOLS } from '../game/data';
 
 /**
  * Operacinė iš paprastų formų (laikini modeliai, žr. ASSETS.md).
@@ -544,6 +545,36 @@ export class OperatingScene {
   }
   private cutFitted = false;
 
+  /**
+   * T26: iš anksto sukompiliuoja visų scenos medžiagų šeiderius (ir vėliau atsirandančių: krūtinės, blužnies,
+   * visų instrumentų, kraujo), kad žaidžiant nebūtų strigimo. Laikinai parodo viską, kompiliuoja dalimis
+   * (KHR_parallel_shader_compile, kai yra) prieš tą patį taikinį, į kurį piešiama (apdorojimo HDR taikinys).
+   * Grąžina funkciją, kuri atkuria matomumą (prieš tai kviečiantysis turi nupiešti vieną kadrą – šešėlių
+   * gylio ir apdorojimo šeideriams).
+   */
+  async prewarm(renderer: THREE.WebGLRenderer, target: THREE.RenderTarget | null, onProgress: (f: number) => void): Promise<() => void> {
+    // Visi instrumentai (ir rankoje, ir pas asistentą – tos pačios medžiagos)
+    const warm = new THREE.Group();
+    warm.name = 'prewarm';
+    for (const t of TOOLS) warm.add(this.instrument(t.id).clone());
+    for (let i = 0; i < 6; i++) this.highlight([]); // žiedai sukuriami iš anksto
+    this.scene.add(warm);
+    const hidden: THREE.Object3D[] = [];
+    this.scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+    const prev = renderer.getRenderTarget();
+    const parts = [...this.scene.children];
+    for (let i = 0; i < parts.length; i++) {
+      renderer.setRenderTarget(target as THREE.WebGLRenderTarget | null);
+      await renderer.compileAsync(parts[i]!, this.camera, this.scene);
+      onProgress((i + 1) / parts.length);
+    }
+    renderer.setRenderTarget(prev);
+    return () => {
+      for (const o of hidden) o.visible = false;
+      this.scene.remove(warm);
+    };
+  }
+
   /** Kokybės lygis: šešėliai ir aplinkos atspindžiai. */
   setQuality(q: 'low' | 'medium' | 'high'): void {
     this.scene.traverse((o) => {
@@ -565,15 +596,15 @@ export class OperatingScene {
   }
 
   /** Nerūdijančio plieno atspindžiai iš paruošto aplinkos žemėlapio. */
-  initEnvironment(renderer: THREE.WebGLRenderer, quality: 'low' | 'medium' | 'high' = 'medium'): void {
+  initEnvironment(renderer: THREE.WebGLRenderer, quality: 'low' | 'medium' | 'high' = 'medium'): Promise<void> {
     const pmrem = new THREE.PMREMGenerator(renderer);
     const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environment = env;
     this.scene.environmentIntensity = 0.35;
     pmrem.dispose();
-    if (quality === 'low' || new URLSearchParams(location.search).get('hdr') === '0') return;
+    if (quality === 'low' || new URLSearchParams(location.search).get('hdr') === '0') return Promise.resolve();
     // HDR operacinės aplinka (Poly Haven „Hospital Room“, CC0); kol neįsikėlė – paprasta kambario aplinka
-    new HDRLoader().loadAsync(`${import.meta.env.BASE_URL}env/hospital_room_1k.hdr`).then((hdr) => {
+    return new HDRLoader().loadAsync(`${import.meta.env.BASE_URL}env/hospital_room_1k.hdr`).then((hdr) => {
       hdr.mapping = THREE.EquirectangularReflectionMapping;
       const g = new THREE.PMREMGenerator(renderer);
       const t = g.fromEquirectangular(hdr).texture;
@@ -699,6 +730,7 @@ export class OperatingScene {
    * imamas taškas virš jos. Ten dedama nematoma paspaudimo zona. Skaičiuojama vieną kartą įkėlus.
    */
   placeMarkers(): void {
+    this.scene.updateMatrixWorld(true); // T26: kol rodomas įkėlimo langas, scena nepiešiama – matricos neatnaujintos
     const ids: TargetId[] = ['liver', 'gallbladder', 'stomach', 'duodenum', 'bowel', 'kidney', 'diaphragm', 'hepatoduodenal', 'bileduct', 'pancreas', 'kidneyL', 'aorta', 'ivc'];
     const fixed: [TargetId, number, number][] = [
       ['quad_RUQ', -0.095, -0.27], ['quad_LUQ', 0.095, -0.29], ['quad_RLQ', -0.08, -0.14], ['quad_LLQ', 0.08, -0.14], ['pelvis', 0, -0.09], ['abdomen', 0.06, -0.2],
@@ -857,8 +889,14 @@ export class OperatingScene {
     this.knife.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
   }
 
-  private addZone(id: TargetId, p: THREE.Vector3, parent?: THREE.Object3D): void {
-    this.markers.set(id, p);
+  /** Blužnies atvejo žymės (atskirai, kad bendros struktūros – inkstas, kasa – kituose atvejuose liktų savo vietoje). */
+  private readonly spleenMarkers = new Map<TargetId, THREE.Vector3>();
+  private marker(id: TargetId): THREE.Vector3 | undefined {
+    return (this.caseId === 'spleen' ? this.spleenMarkers.get(id) : undefined) ?? this.markers.get(id) ?? this.spleenMarkers.get(id);
+  }
+
+  private addZone(id: TargetId, p: THREE.Vector3, parent?: THREE.Object3D, store?: Map<TargetId, THREE.Vector3>): void {
+    (store ?? this.markers).set(id, p);
     const zone = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
     zone.position.copy(p);
     zone.position.y += 0.004;
@@ -880,7 +918,7 @@ export class OperatingScene {
       const v = new THREE.Vector3(0, this.heightAt(0, zc) + 0.003, zc).project(this.camera);
       return { x: v.x, y: v.y };
     }
-    const m = this.markers.get(id);
+    const m = this.marker(id);
     if (!m) return null;
     const v = m.clone();
     v.y += 0.004;
@@ -1183,7 +1221,7 @@ export class OperatingScene {
     }
     this.rings.forEach((r) => (r.visible = false));
     ids.slice(0, 6).forEach((id, i) => {
-      let m = this.markers.get(id as TargetId);
+      let m = this.marker(id as TargetId);
       if (!m && id === 'skin') m = new THREE.Vector3(0, 1.08, -0.22);
       if (!m && id === 'knife') m = this.knife.position.clone();
       if (!m && (id === 'falciform' || id === 'fascia' || id === 'peritoneum')) {
@@ -1599,10 +1637,14 @@ export class OperatingScene {
     this.hilumClamp.visible = false;
     rig.add(this.hilumClamp);
     // Paspaudimo zonos: matomos vietos žaizdoje (blužnis giliai po šonkaulių lanku)
+    this.scene.updateMatrixWorld(true);
+    const zones = new THREE.Group();
+    zones.name = 'spleenZones';
+    rig.add(zones);
     const zoneAt = (id: TargetId, x: number, z: number) => {
       this.ray.set(new THREE.Vector3(x, 2, z), new THREE.Vector3(0, -1, 0));
       const h = this.ray.intersectObject(this.cavity, true).find((q) => (q.object as THREE.Mesh).isMesh && q.object.visible);
-      this.addZone(id, h ? h.point.clone() : new THREE.Vector3(x, 1.0, z));
+      this.addZone(id, h ? h.point.clone() : new THREE.Vector3(x, 1.0, z), zones, this.spleenMarkers);
     };
     zoneAt('spleen', 0.07, -0.335);
     zoneAt('splenichilum', 0.05, -0.322);
@@ -1635,7 +1677,7 @@ export class OperatingScene {
     this.spleenParts.get('splenocolic')!.visible = !sp.scDivided;
     this.spleenParts.get('splenophrenic')!.visible = !sp.spDivided;
     this.spleenParts.get('shortgastric')!.visible = !sp.removed;
-    const hz = this.markers.get('splenichilum');
+    const hz = this.marker('splenichilum');
     if (this.hilumClamp && hz) {
       this.hilumClamp.visible = !!sp.hilumClamped;
       this.hilumClamp.position.set(hz.x, hz.y + 0.01, hz.z);
@@ -1648,7 +1690,7 @@ export class OperatingScene {
     this.liverPacks.visible = false;
     // Rankos laiko blužnį
     this.hands.visible = !!sp.compressed && this.cavity.visible;
-    const sz = this.markers.get('spleen');
+    const sz = this.marker('spleen');
     if (sz) {
       this.hands.children.forEach((h, i) => h.position.set(sz.x + (i === 0 ? -0.03 : 0.04), sz.y + 0.025, sz.z + 0.01));
       // Kraujavimo vieta: blužnies vartai, pašalinus – guolis

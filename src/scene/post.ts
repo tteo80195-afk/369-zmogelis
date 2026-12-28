@@ -196,6 +196,11 @@ export class PostFX {
     else this.renderer.render(scene, camera);
   }
 
+  /** Taikinys, į kurį piešiama scena (šeiderių išankstiniam kompiliavimui), arba null – tiesiai į ekraną. */
+  warmTarget(): THREE.WebGLRenderTarget | null {
+    return this.composer ? this.composer.renderTarget1 : null;
+  }
+
   /** Apdorojimo taikiniai (atminties įverčiui). */
   targets(): THREE.RenderTarget[] {
     if (!this.composer) return [];

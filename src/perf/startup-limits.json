@@ -1,0 +1,6 @@
+{
+  "_apie": "T26 paleidimo ribos swiftshader naršyklėje (be vaizdo plokštės), 640×360, 60 s žaidimo po įkėlimo lango (scripts/startup.ts). Tikroje plokštėje tikslas – nė vieno kadro > 100 ms; swiftshader įprastas kadras jau 50–250 ms, todėl čia riba – absoliuti ir ne daugiau 3 × medianos (šeiderių kompiliavimo strigimas – sekundės). Šeiderių programų skaičius po įkėlimo neturi augti. Keičiant ribas, keisti ir tests/budget.test.ts.",
+  "low": { "maxFrameMs": 250, "maxOverMedian": 3, "readyMs": 45000 },
+  "medium": { "maxFrameMs": 600, "maxOverMedian": 3, "readyMs": 45000 },
+  "high": { "maxFrameMs": 700, "maxOverMedian": 3, "readyMs": 45000 }
+}

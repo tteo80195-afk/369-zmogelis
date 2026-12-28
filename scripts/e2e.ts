@@ -30,6 +30,7 @@ page.on('console', (m) => {
 await page.goto(url + '?speed=8&case=liver');
 await page.waitForTimeout(800);
 await page.screenshot({ path: `${out}/1-pradzia.png` });
+await page.waitForFunction('!!(window.__startup && window.__startup.ready)', null, { timeout: 180000 }); // T26: įkėlimo langas
 await page.click('#solo');
 await page.waitForTimeout(1500);
 await page.screenshot({ path: `${out}/2-pasiruosimas.png` });

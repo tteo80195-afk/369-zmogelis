@@ -31,6 +31,7 @@ page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 await page.goto(`${url}?mode=chirurgams&speed=6&seed=${seed}&case=${caseId}`);
 await page.waitForTimeout(800);
+await page.waitForFunction('!!(window.__startup && window.__startup.ready)', null, { timeout: 180000 }); // T26: įkėlimo langas
 await page.click('#masterBtn');
 await page.waitForTimeout(1200);
 const snap = () => page.evaluate(() => (window as any).__game.snap());

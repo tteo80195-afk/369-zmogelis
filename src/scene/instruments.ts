@@ -143,8 +143,8 @@ export function buildInstrument(id: ToolId): THREE.Group {
       break;
     case 'suction': {
       g = new THREE.Group();
-      g.add(cyl(0.003, 0.004, 0.06, new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: 0.7, roughness: 0.1, transparent: true, opacity: 0.6 }), 0, 0.03, 0));
-      g.add(cyl(0.006, 0.006, 0.12, new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: 0.7, roughness: 0.1, transparent: true, opacity: 0.6 }), 0.02, 0.11, 0, 0, 0, -0.35));
+      g.add(cyl(0.003, 0.004, 0.06, new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.1, transparent: true, opacity: 0.6 }), 0, 0.03, 0));
+      g.add(cyl(0.006, 0.006, 0.12, new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.1, transparent: true, opacity: 0.6 }), 0.02, 0.11, 0, 0, 0, -0.35));
       break;
     }
     case 'sponges': {
@@ -165,7 +165,7 @@ export function buildInstrument(id: ToolId): THREE.Group {
     case 'balloon': {
       g = new THREE.Group();
       g.add(cyl(0.002, 0.002, 0.15, new THREE.MeshStandardMaterial({ color: 0xd8c070, roughness: 0.4 }), 0, 0.075, 0));
-      const b = new THREE.Mesh(new THREE.SphereGeometry(0.008, 12, 8), new THREE.MeshPhysicalMaterial({ color: 0xf0e090, transmission: 0.4, roughness: 0.2, transparent: true, opacity: 0.8 }));
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.008, 12, 8), new THREE.MeshPhysicalMaterial({ color: 0xf0e090, roughness: 0.2, transparent: true, opacity: 0.8 }));
       b.scale.set(1, 2, 1);
       b.position.y = 0.012;
       g.add(b);

@@ -9,6 +9,7 @@ const [vw, vh] = (process.argv[3] ?? '1600x900').split('x').map(Number) as [numb
 const page = await browser.newPage({ viewport: { width: vw, height: vh } });
 await page.goto((process.argv[2] ?? 'http://localhost:8080/') + '?autores=0&speed=8');
 await page.waitForTimeout(1500);
+await page.waitForFunction('!!(window.__startup && window.__startup.ready)', null, { timeout: 180000 }); // T26: įkėlimo langas
 await page.click('#solo');
 const A = (a: any) => page.evaluate((a: any) => (window as any).__game.act(a), a);
 for (const a of [{ t: 'table', tool: 'set', on: true }, { t: 'begin' }, { t: 'use', tool: 'scalpel', target: 'skin' }, { t: 'use', tool: 'scissors', target: 'peritoneum' }, { t: 'use', tool: 'suction', target: 'abdomen' }]) {

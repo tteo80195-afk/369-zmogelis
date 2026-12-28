@@ -45,6 +45,7 @@ async function openGame(q: string, w = 1920, h = 1080) {
       return d ? String(c!.getParameter(d.UNMASKED_RENDERER_WEBGL)) : 'nežinoma';
     });
   }
+  await page.waitForFunction('!!(window.__startup && window.__startup.ready)', null, { timeout: 180000 }); // T26: įkėlimo langas
   await page.click('#solo');
   await page.waitForTimeout(800);
   return { page, errors };

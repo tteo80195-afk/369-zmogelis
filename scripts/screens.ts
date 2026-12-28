@@ -19,6 +19,7 @@ const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 await page.goto(`${url}?case=liver&q=high&autores=0&speed=6&seed=7`);
 await page.waitForTimeout(2500);
 await page.screenshot({ path: `${out}/1-pradzia.png` });
+await page.waitForFunction('!!(window.__startup && window.__startup.ready)', null, { timeout: 180000 }); // T26: įkėlimo langas
 await page.click('#solo');
 await page.waitForTimeout(1500);
 const act = async (a: unknown) => {

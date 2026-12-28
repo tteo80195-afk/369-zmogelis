@@ -61,7 +61,7 @@ const autoRes = new URLSearchParams(location.search).get('autores') !== '0';
 app.appendChild(renderer.domElement);
 
 const world = new OperatingScene(window.innerWidth / window.innerHeight);
-world.initEnvironment(renderer, quality);
+const envReady = world.initEnvironment(renderer, quality);
 const post = new PostFX(renderer, world.scene, world.camera, quality);
 post.setSize(window.innerWidth, window.innerHeight);
 world.setQuality(quality);
@@ -77,6 +77,51 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => {
   toast('Vaizdo plokštė nutraukė piešimą. Perkraukite puslapį arba pasirinkite žemesnę kokybę.', true);
 });
 const stats = new HudStats(document.body);
+
+// ---------- T26: įkėlimo langas ir išankstinis šeiderių kompiliavimas ----------
+const startup = { ready: false, readyMs: 0, programs: 0 };
+(window as unknown as Record<string, unknown>).__startup = startup;
+let warming = true;
+const loadingEl = document.createElement('div');
+loadingEl.id = 'loading';
+loadingEl.innerHTML = '<div class="load-card"><b>Ruošiama operacinė…</b><div class="loadbar"><i id="loadBar"></i></div><span id="loadTxt" class="small dim">Įkeliami modeliai</span></div>';
+document.body.appendChild(loadingEl);
+const setLoad = (f: number, txt: string) => {
+  (document.getElementById('loadBar') as HTMLElement).style.width = `${Math.round(f * 100)}%`;
+  (document.getElementById('loadTxt') as HTMLElement).textContent = `${txt} · ${Math.round(f * 100)} %`;
+};
+async function warmup(): Promise<void> {
+  const base = import.meta.env.BASE_URL;
+  setLoad(0.05, 'Įkeliami organų modeliai');
+  await organsReady;
+  setLoad(0.2, 'Įkeliama krūtinė, blužnis ir operacinės šviesa');
+  // Visi vėliau reikalingi modeliai iš karto (krūtinė, blužnis), kad pirmas jų pasirodymas nestrigdytų
+  await Promise.allSettled([world.loadChest(`${base}models/chest.glb`), world.loadSpleen(`${base}models/spleen.glb`), envReady]);
+  world.update(0);
+  setLoad(0.35, 'Ruošiamos medžiagos ir šešėliai');
+  const restore = await world.prewarm(renderer, post.warmTarget(), (f) => setLoad(0.35 + 0.55 * f, 'Ruošiamos medžiagos ir šešėliai'));
+  // Vienas kadras su viskuo matomu: šešėlių gylio ir apdorojimo šeideriai
+  renderer.info.reset();
+  post.render(world.scene, world.camera);
+  restore();
+  if (snap) world.applySnapshot(snap);
+  world.update(0);
+  post.render(world.scene, world.camera);
+  setLoad(1, 'Pasiruošta');
+  loadingEl.classList.add('done');
+  setTimeout(() => loadingEl.remove(), 400);
+  warming = false;
+  startup.ready = true;
+  startup.readyMs = Math.round(performance.now());
+  startup.programs = renderer.info.programs?.length ?? 0;
+  console.info(`Paruošta per ${startup.readyMs} ms, šeiderių programų: ${startup.programs}`);
+}
+void warmup().catch((e) => {
+  console.warn('Išankstinis paruošimas nepavyko, žaidžiama be jo', e);
+  warming = false;
+  startup.ready = true;
+  loadingEl.remove();
+});
 const sound = new Sound();
 const ecg = new EcgStrip();
 world.setMonitorCanvas(ecg.canvas);
@@ -777,7 +822,15 @@ window.addEventListener('resize', () => {
 };
 (window as unknown as Record<string, unknown>).__quality = () => ({ quality, pixelRatio: dynRes.current(), info: { ...renderer.info.memory } });
 (window as unknown as Record<string, unknown>).__quiz = () => (quiz ? { want: quiz.items[quiz.i], i: quiz.i, n: quiz.items.length } : null);
+(window as unknown as Record<string, unknown>).__programs = () => renderer.info.programs?.length ?? -1;
+(window as unknown as Record<string, unknown>).__rendererInfo = () => {
+  const c: Record<string, number> = {};
+  for (const p of renderer.info.programs ?? []) { const k = (p as unknown as { cacheKey: string }).cacheKey; c[k] = (c[k] ?? 0) + 1; }
+  return c;
+};
 (window as unknown as Record<string, unknown>).__game = {
+  /** Paima instrumentą į ranką (kaip paspaudus instrumentų sąraše; testams). */
+  hold: (id: ToolId) => { tool = id; renderTools(); },
   act: (a: Action) => client?.send(a),
   snap: () => snap,
   startSolo,
@@ -820,6 +873,11 @@ renderer.setAnimationLoop(() => {
     prev = now;
     return;
   }
+  // Kol ruošiama (įkėlimo langas), scena nepiešiama: kompiliavimas vyksta lygiagrečiai, langas neužšąla
+  if (warming) {
+    prev = now;
+    return;
+  }
   if (autoRes && dynRes.frame(now - prev)) post.setSize(window.innerWidth, window.innerHeight);
   processHover();
   practiceTick(!!snap && snap.phase === 'op' && document.visibilityState === 'visible');
@@ -831,7 +889,7 @@ renderer.setAnimationLoop(() => {
   prev = now;
   renderer.info.reset();
   post.render(world.scene, world.camera);
-  stats.tick(renderer, `Kokybė ${quality} · raiška ×${dynRes.current().toFixed(2)}`);
+  stats.tick(renderer, `Kokybė ${quality} · raiška ×${dynRes.current().toFixed(2)} · šeiderių programų ${renderer.info.programs?.length ?? 0}`);
 });
 
 renderStart();
