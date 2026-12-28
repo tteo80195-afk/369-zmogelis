@@ -21,6 +21,59 @@ const white = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.95 
 const glove = new THREE.MeshPhysicalMaterial({ color: 0xdcc59a, roughness: 0.4, clearcoat: 0.5, clearcoatRoughness: 0.3, sheen: 0.4, sheenColor: new THREE.Color(0xfff0d0) });
 const gold = new THREE.MeshStandardMaterial({ color: 0xd6b25a, metalness: 1, roughness: 0.25 });
 
+/**
+ * Kraujas ant pirštinių (T25.2): dėmės ir lašeliai daugėja, kai rankos būna žaizdoje.
+ * Tekstūra perpiešiama tik pasikeitus lygiui (5 laipteliai), ne kas kadrą.
+ */
+let gloveStep = -1;
+let gloveCanvas: HTMLCanvasElement | null = null;
+export function setGloveBlood(level: number): void {
+  const step = Math.max(0, Math.min(4, Math.round(level * 4)));
+  if (step === gloveStep || typeof document === 'undefined') return;
+  gloveStep = step;
+  if (!gloveCanvas) {
+    gloveCanvas = document.createElement('canvas');
+    gloveCanvas.width = gloveCanvas.height = 128;
+  }
+  const g = gloveCanvas.getContext('2d')!;
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, 128, 128);
+  let sd = 12345;
+  const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  // Dėmės: netaisyklingos (kelios persidengiančios elipsės ir nutekėjimas), tamsiai raudonos; pirštų galai – pirmiausia
+  for (let i = 0; i < step * 6; i++) {
+    const cx = rnd() * 128, cy = rnd() < 0.6 ? rnd() * 50 : rnd() * 128;
+    const R = 2 + rnd() * (3 + step * 1.5);
+    const red = 70 + Math.round(rnd() * 50);
+    for (let k = 0; k < 5; k++) {
+      g.fillStyle = `rgba(${red},${Math.round(rnd() * 6)},${Math.round(rnd() * 6)},${0.5 + rnd() * 0.4})`;
+      g.beginPath();
+      g.ellipse(cx + (rnd() - 0.5) * R * 1.6, cy + (rnd() - 0.5) * R, R * (0.3 + rnd() * 0.6), R * (0.2 + rnd() * 0.4), rnd() * 3, 0, Math.PI * 2);
+      g.fill();
+    }
+    // Nutekėjimas žemyn (UV v kryptimi)
+    g.strokeStyle = `rgba(${red},0,0,0.6)`;
+    g.lineWidth = 0.8 + rnd() * 1.5;
+    g.beginPath();
+    g.moveTo(cx, cy);
+    g.quadraticCurveTo(cx + (rnd() - 0.5) * 6, cy + R * 2, cx + (rnd() - 0.5) * 4, cy + R * (2 + rnd() * 3));
+    g.stroke();
+  }
+  // Smulkūs lašeliai
+  for (let i = 0; i < step * 20; i++) {
+    g.fillStyle = `rgba(${80 + Math.round(rnd() * 40)},0,0,${0.5 + rnd() * 0.4})`;
+    g.beginPath();
+    g.arc(rnd() * 128, rnd() * 128, 0.6 + rnd() * 1.2, 0, Math.PI * 2);
+    g.fill();
+  }
+  if (!glove.map) {
+    const t = new THREE.CanvasTexture(gloveCanvas);
+    t.colorSpace = THREE.SRGBColorSpace;
+    glove.map = t;
+    glove.needsUpdate = true;
+  } else glove.map.needsUpdate = true;
+}
+
 function box(w: number, h: number, d: number, m: THREE.Material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
   const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
   o.position.set(x, y, z);

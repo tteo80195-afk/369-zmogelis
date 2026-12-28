@@ -5,9 +5,10 @@ import type { TargetId } from '../game/data';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { tissue, TISSUE } from './textures';
+import { tissue, TISSUE, setWetness } from './textures';
+import { freshnessStep, soakLevel, wetTarget } from './blood';
 import { buildRoom } from './room';
-import { buildInstrument } from './instruments';
+import { buildInstrument, setGloveBlood } from './instruments';
 import { mergeStatic } from './merge';
 import { SoftDeformer } from './deform';
 import { addWoundCut, setWound, WoundEdges, type WoundShape } from './wound';
@@ -291,7 +292,7 @@ export class OperatingScene {
       zone.rotation.x = -Math.PI / 2;
       zone.position.set(x, 1.055, z);
       this.cavityTarget(zone, id);
-      const pack = new THREE.Mesh(packGeo, packMat);
+      const pack = new THREE.Mesh(packGeo, packMat.clone());
       pack.position.set(x, 1.04, z);
       pack.visible = false;
       this.cavity.add(pack);
@@ -300,7 +301,7 @@ export class OperatingScene {
 
     this.liverPacks = new THREE.Group();
     for (let i = 0; i < 3; i++) {
-      const p = new THREE.Mesh(packGeo, packMat);
+      const p = new THREE.Mesh(packGeo, packMat.clone());
       p.position.set(-0.1 + i * 0.04, 1.06, -0.35);
       p.rotation.y = i * 0.3;
       this.liverPacks.add(p);
@@ -1016,6 +1017,53 @@ export class OperatingScene {
     }
   }
 
+  // T25.2: kraujo krešėjimas, audinių drėgnumas, kraujas ant servetėlių ir pirštinių
+  private freshness = 1;
+  private wet = 1;
+  private wetSet = -1;
+  private gloveBlood = 0;
+  private readonly packShown = new Map<THREE.Mesh, number>();
+  private static readonly FRESH = new THREE.Color(0x6a0000);
+  private static readonly CLOT = new THREE.Color(0x200303);
+  private updateClotAndWet(dt: number, s: Snapshot | null, bleed: number, level: number, near: number): void {
+    const open = !!s?.flags.peritoneumOpen;
+    // Šviežias kraujas (kraujavimas, išsiurbus lieka šviežias sluoksnis) – ryškus ir blizgus; stovintis krešėja per ~3 min.
+    this.freshness = freshnessStep(this.freshness, bleed, this.poolMl, dt);
+    if (!this.gentle) {
+      const c = 1 - this.freshness;
+      this.bloodMat.color.copy(OperatingScene.FRESH).lerp(OperatingScene.CLOT, c);
+      const bm = this.bloodMat as THREE.MeshPhysicalMaterial;
+      bm.roughness = 0.04 + 0.3 * c;
+      bm.clearcoat = 1 - 0.55 * c;
+      for (const [m] of this.films) (m.material as THREE.MeshPhysicalMaterial).color.setScalar(1 - 0.45 * c);
+    }
+    // Drėgnumas: ką tik atverta ir kraujuojant – šlapia; laikui bėgant ir prikimšus servetėlių – sausėja
+    const packed = (s?.flags.packed.length ?? 0) + (s?.flags.liverPacked ? 2 : 0);
+    const age = s ? Math.max(0, s.opTime) : 0;
+    const target = wetTarget(open, age, level, near, packed);
+    this.wet += (target - this.wet) * (1 - Math.exp(-dt * 0.5));
+    if (Math.abs(this.wet - this.wetSet) > 0.01) {
+      this.wetSet = this.wet;
+      setWetness(this.wet);
+    }
+    // Servetėlės: įdėta servetėlė per ~25 s prisigeria kraujo
+    const soak = (m: THREE.Mesh) => {
+      if (!m.visible) { this.packShown.delete(m); return; }
+      const now = s ? s.opTime : this.t; // žaidimo laikas (testuose pagreitintas)
+      if (!this.packShown.has(m)) this.packShown.set(m, now);
+      const k = soakLevel(now - this.packShown.get(m)!) * (this.gentle ? 0.4 : 1);
+      // Prisigėrusi servetėlė – tamsiai raudona (tekstūros dėmės lieka matomos)
+      (m.material as THREE.MeshStandardMaterial).color.setRGB(1 - 0.45 * k, 1 - 0.92 * k, 1 - 0.93 * k);
+    };
+    for (const m of this.packs.values()) soak(m);
+    for (const m of this.liverPacks.children) soak(m as THREE.Mesh);
+    // Pirštinės: atvėrus – keli lašai, kiekviena minutė su rankomis žaizdoje – daugiau kraujo
+    if (open) this.gloveBlood = Math.max(this.gloveBlood, 0.25);
+    if (this.hands.visible) this.gloveBlood = Math.min(1, this.gloveBlood + dt / 40);
+    if (s?.phase === 'prep') this.gloveBlood = 0;
+    setGloveBlood(this.gentle ? this.gloveBlood * 0.4 : this.gloveBlood);
+  }
+
   /**
    * Kraujas: lašai iš žaizdos (arterinis šviesesnis ir pulsuoja pagal pulsą, veninis tamsesnis ir teka tolygiai),
    * kraujo lygis ertmėje kyla nuo kraujavimo ir krenta išsiurbus.
@@ -1040,6 +1088,7 @@ export class OperatingScene {
       const o = (0.3 + 0.5 * level + (nearWound && knifeOut ? 0.4 * near : 0)) * (this.gentle ? 0.5 : 1);
       (m.material as THREE.MeshPhysicalMaterial).opacity = Math.min(0.95, o);
     }
+    this.updateClotAndWet(dt, s, bleed, level, near);
     this.bloodPool.scale.y = 1 + level * 30;
     this.bloodPool.position.y = 0.94 + level * 0.06;
     this.bloodMat.opacity = this.gentle ? 0.45 : 0.6 + level * 0.3;
