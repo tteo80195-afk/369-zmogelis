@@ -11,6 +11,8 @@ import type { ChestGame } from './chest';
 import { playChest } from './chestBot';
 import type { ThighGame } from './thigh';
 import { playThigh } from './thighBot';
+import type { BlastGame } from './blast';
+import { playBlast } from './blastBot';
 
 function wait(g: Game, s: number) {
   while (g.busy && g.phase !== 'ended') g.tick(0.25);
@@ -47,6 +49,7 @@ export function playAnyStab(g: Game, kind: CaseKind) {
   if (kind === 'liver') return playLiverStab(g);
   if (kind === 'chest') return playChest(g as ChestGame);
   if (kind === 'thigh') return playThigh(g as ThighGame);
+  if (kind === 'blast') return playBlast(g as BlastGame);
   if (kind === 'spleen') return playSpleen(g as SpleenGame, { react: false, imprecise: 0 });
   return playOrgan(g as OrganGame);
 }

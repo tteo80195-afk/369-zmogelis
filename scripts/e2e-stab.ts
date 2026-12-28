@@ -20,9 +20,9 @@ const MASTER = process.env.MASTER === '1';
 mkdirSync('shots', { recursive: true });
 
 // Po vieną sėklą kiekvienai klasei
-const want = (process.argv[3] ?? 'liver,spleen,organ,vessel,wall,heart,lung,chestwall,thigh').split(',');
+const want = (process.argv[3] ?? 'liver,spleen,organ,vessel,wall,heart,lung,chestwall,thigh,blast').split(',');
 const CH = ['heart', 'lung', 'chestwall'] as const;
-const onlyFor = (c: string) => (CH.includes(c as never) ? [...CH] : c === 'thigh' ? ['thigh'] : undefined);
+const onlyFor = (c: string) => (CH.includes(c as never) ? [...CH] : c === 'thigh' ? ['thigh'] : c === 'blast' ? ['blast'] : undefined);
 const seeds: [string, number][] = [];
 for (const c of want) {
   for (let s = 1; s < 5000; s++) {
@@ -56,14 +56,15 @@ for (const [cls, seed] of seeds) {
   // Veiksmų seka iš Node partijos
   const chestCase = cls === 'heart+pilvas' || CH.includes(cls as never);
   const thighCase = cls.startsWith('thigh');
-  const { game, kind } = createStabGame(seed, MASTER, chestCase ? [...CH] as never : thighCase ? ['thigh'] as never : undefined);
+  const blastCase = cls === 'blast';
+  const { game, kind } = createStabGame(seed, MASTER, chestCase ? [...CH] as never : thighCase ? ['thigh'] as never : blastCase ? ['blast'] as never : undefined);
   const acts: Action[] = [];
   const orig = game.apply.bind(game);
   (game as unknown as { apply: (a: Action) => unknown }).apply = (a: Action) => { acts.push(a); return orig(a); };
   playAnyStab(game, kind);
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
   page.on('pageerror', (e) => errors.push(`${cls}: ${e}`));
-  await page.goto(`${url}?mode=chirurgams&speed=6&seed=${seed}${chestCase ? '&case=chest' : thighCase ? '&case=thigh' : ''}${MASTER ? '&master=1' : ''}`);
+  await page.goto(`${url}?mode=chirurgams&speed=6&seed=${seed}${chestCase ? '&case=chest' : thighCase ? '&case=thigh' : blastCase ? '&case=blast' : ''}${MASTER ? '&master=1' : ''}`);
   await page.waitForTimeout(800);
   await page.waitForFunction('!!(window.__startup && window.__startup.ready)', null, { timeout: 180000 }); // T26: įkėlimo langas
   await page.evaluate('window.__startup.menu && window.__startup.menu()'); // T29: įkėlimo langas lieka iki „Pradėti“ – testai eina per meniu
@@ -107,6 +108,11 @@ for (const [cls, seed] of seeds) {
     if (thighCase && a.t === 'use' && ['tourniquet', 'femart', 'femvein', 'thighwound', 'calf'].includes(a.target) && ['hands', 'needle', 'shunt', 'cautery', 'scalpel'].includes(a.tool)) {
       await page.waitForTimeout(700);
       await page.screenshot({ path: `shots/stab-${cls}-${a.tool}-${a.target}.png` });
+    }
+    // Sprogimas: tamponuota, skylės uždarytos, laikinas uždarymas
+    if (blastCase && ((a.t === 'use' && a.tool === 'retractor') || a.t === 'decide' || a.t === 'tempClose')) {
+      await page.waitForTimeout(900);
+      await page.screenshot({ path: `shots/stab-blast-${a.t === 'use' ? 'tamponuota' : a.t === 'decide' ? 'skyles-uzdarytos' : 'laikinas-uzdarymas'}.png` });
     }
     if (a.t === 'use' && a.tool === 'retractor' && a.target === 'chest') {
       await page.waitForTimeout(800);

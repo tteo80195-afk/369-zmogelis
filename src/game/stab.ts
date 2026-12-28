@@ -1,5 +1,6 @@
 import points from '../cases/stab-points.json';
 import thighPoints from '../cases/stab-thigh.json';
+import blastCases from '../cases/blast-cases.json';
 import { mulberry32 } from '../sim/rng';
 import type { TargetId } from './data';
 
@@ -23,6 +24,9 @@ export interface StabPoint {
   /** Šlaunis: kuri koja ir kuri arterija pažeista (bendroji, paviršinė ar gilioji šlaunies). */
   leg?: 'R' | 'L';
   artery?: 'cfa' | 'sfa' | 'pfa';
+  /** 6 atvejis (sprogimas): skeveldrų įėjimo taškai ir kryptys; organų pažeidimo taškai (kiekvienas iš savo skeveldros). */
+  blast?: { e: [number, number, number]; d: [number, number, number] }[];
+  pts?: Partial<Record<TargetId, [number, number, number]>>;
 }
 
 /** Modelio pavadinimas → žaidimo taikinys. */
@@ -56,9 +60,29 @@ export const THIGH_POINTS: StabPoint[] = (thighPoints as unknown as { e: number[
   if (artery) sp.artery = artery;
   return sp;
 });
-export const ALL_POINTS: StabPoint[] = [...STAB_POINTS, ...THIGH_POINTS];
+/**
+ * 6 atvejis: 300 skeveldrų sužalojimų (scripts/build-blast-cases.ts), indeksai nuo 2000. Kiekvienas – 3–7 skeveldros,
+ * bent viena pradūrė tuščiavidurį organą. Organas įrašomas vieną kartą (mažiausias gylis), su savo pažeidimo tašku.
+ */
+export const BLAST_POINTS: StabPoint[] = (blastCases as unknown as { frags: { e: number[]; d: number[]; len: number; hits: [string, number, number[]][] }[] }[]).map((c, k) => {
+  const hits: [TargetId, number][] = [];
+  const pts: Partial<Record<TargetId, [number, number, number]>> = {};
+  for (const f of c.frags) for (const [n, mm, p] of f.hits) {
+    const id = (NAME[n] ?? n) as TargetId;
+    const prev = hits.find((h) => h[0] === id);
+    if (!prev) { hits.push([id, mm]); pts[id] = p as [number, number, number]; }
+    else if (mm < prev[1]) { prev[1] = mm; pts[id] = p as [number, number, number]; }
+  }
+  hits.sort((a, b) => a[1] - b[1]);
+  const f0 = c.frags[0]!;
+  return {
+    i: 2000 + k, e: f0.e as StabPoint['e'], d: f0.d as StabPoint['d'], len: Math.max(...c.frags.map((f) => f.len)), hits, region: 'abdomen',
+    blast: c.frags.map((f) => ({ e: f.e as [number, number, number], d: f.d as [number, number, number] })), pts,
+  };
+});
+export const ALL_POINTS: StabPoint[] = [...STAB_POINTS, ...THIGH_POINTS, ...BLAST_POINTS];
 
-export type StabClass = 'vessel' | 'liver' | 'spleen' | 'organ' | 'wall' | 'heart' | 'lung' | 'chestwall' | 'thigh';
+export type StabClass = 'vessel' | 'liver' | 'spleen' | 'organ' | 'wall' | 'heart' | 'lung' | 'chestwall' | 'thigh' | 'blast';
 
 /**
  * Kuris atvejis. Krūtinė: širdis ar didžiosios kraujagyslės (krūtinkaulio perpjovimas), plautis (drenas ir sprendimas),
@@ -66,6 +90,7 @@ export type StabClass = 'vessel' | 'liver' | 'spleen' | 'organ' | 'wall' | 'hear
  */
 export function classify(p: StabPoint): StabClass {
   if (p.region === 'thigh') return 'thigh';
+  if (p.blast) return 'blast';
   const all = p.hits.map((h) => h[0] as string);
   // Širdis ar didžiosios krūtinės kraujagyslės – krūtinės atvejis (pilvo organai jame – papildomi sužalojimai)
   if (all.some((t) => ['heart', 'aortaT', 'pulmTrunk', 'svc'].includes(t))) return 'heart';
@@ -105,6 +130,7 @@ export function pickStab(seed: number, only?: StabClass[]): StabPoint {
 
 /** Pažeisto organo taškas (kur peilis jį pasiekė). */
 export function hitPoint(p: StabPoint, id: TargetId): [number, number, number] | null {
+  if (p.pts?.[id]) return p.pts[id]!;
   const h = p.hits.find((x) => x[0] === id);
   if (!h) return null;
   const t = h[1] / 1000 + 0.006;
@@ -114,6 +140,13 @@ export function hitPoint(p: StabPoint, id: TargetId): [number, number, number] |
 /** Įdūrio vieta žodžiais (pilvo sritys). */
 export function describeEntry(p: StabPoint): string {
   const [x, , z] = p.e;
+  if (p.blast) {
+    const xs = p.blast.map((f) => f.e[0]), zs = p.blast.map((f) => f.e[2]);
+    const cx = xs.reduce((a, b) => a + b, 0) / xs.length, cz = zs.reduce((a, b) => a + b, 0) / zs.length;
+    const side = Math.abs(cx) < 0.03 ? 'ties vidurio linija' : cx > 0 ? 'kairėje' : 'dešinėje';
+    const level = cz < -0.28 ? 'viršutinėje pilvo dalyje' : cz < -0.17 ? 'ties bamba' : 'apatinėje pilvo dalyje';
+    return `${p.blast.length} skeveldrų žaizdos ${level}, ${side}`;
+  }
   if (p.region === 'thigh') {
     const leg = p.leg === 'L' ? 'kairės' : 'dešinės';
     const lvl = z < 0.02 ? 'ties kirkšnimi' : z < 0.14 ? 'viršutiniame trečdalyje' : 'viduriniame trečdalyje';

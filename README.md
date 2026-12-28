@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | Vaikams („Pagalbininkai“, 7–12 m.) | `?mode=vaikams` | Pirmoji pagalba ir **ko nedaryti**: piešti personažai, be tikroviško kraujo, dideli mygtukai planšetei, 🔊 įgarsinimas, galima dviese. Nekelia 3D ir organų modelių. Kelias į kitas versijas – tik per suaugusiojo klausimą. |
 | Suaugusiems („Pirmas šalia“) | `?mode=suaugusiems` | Ta pati „Stop“ mechanika be užuominų, bėgantis laikas, praeiviai su žalingais patarimais, 112 garsiakalbiu gyvybei pavojingais atvejais. |
-| Chirurgams | `?mode=chirurgams` | 3D operacija: vienas iš 1240 dūrių – pilvo, krūtinės arba šlaunies žaizda (`?case=thigh`), sužalojimus lemia anatomija (kepenys, blužnis, skrandis, žarnos, inkstai, kasa, diafragma, aorta, tuščioji vena, širdis, plaučiai, didžiosios krūtinės kraujagyslės arba tik siena); dvikova, rankos pratimas (siūlė, įvertis 0–10), **meistro lygis** (`?mode=chirurgams&master=1` arba mygtukas „Meistro lygis“), 26 savaičių programa. |
+| Chirurgams | `?mode=chirurgams` | 3D operacija: vienas iš 1240 dūrių – pilvo, krūtinės arba šlaunies žaizda (`?case=thigh`) – arba sprogimo skeveldros pilve (300 atvejų, `?case=blast`), sužalojimus lemia anatomija (kepenys, blužnis, skrandis, žarnos, inkstai, kasa, diafragma, aorta, tuščioji vena, širdis, plaučiai, didžiosios krūtinės kraujagyslės arba tik siena); dvikova, rankos pratimas (siūlė, įvertis 0–10), **meistro lygis** (`?mode=chirurgams&master=1` arba mygtukas „Meistro lygis“), 26 savaičių programa. |
 
 ### 1000 durtinių žaizdų (tik peilis)
 
@@ -31,7 +31,15 @@ Krūtinės scena (`public/models/chest.glb`: širdis, plaučiai, šonkauliai, kr
 
 **Širdis (T35):** forma iš BodyParts3D (`scripts/build-heart.ts`). Rinkinyje miokardo sienelės nėra, todėl paviršius statomas iš skilvelių ertmių, prieširdžių su auselėmis ir vainikinių kraujagyslių: sienelių storiai parinkti pagal tai, kiek modelyje vainikinės nutolusios nuo ertmių (mediana: kairysis skilvelis 8,5 mm, dešinysis 3 mm). Gelsvi epikardo riebalai – vainikinėje ir tarpskilvelinėse vagose aplink kamienus, juose matomos modelio vainikinės arterijos ir venos. Medžiaga matinė ir drėgna (clearcoat 0,22, šiurkštus; sheen – šviesos sklaida). Širdies žaizda – tamsi skylė peilio kanale su pulsuojančia srove, kol neužspausta pirštu; susiuvus – siūlės. Testas `tests/heart.test.ts`: riebalų ir miokardo spalvos, vainikinės atskirai, tūris < 92 % iškilojo apvalkalo (vagos). Nuotraukos `docs/screens/t35-*.png` (prieš: `t35-pries-zaizda.png`).
 
-Peilis paliekamas žaizdoje iki operacinės ir įstatomas tiksliai įdūrio vietoje, žaizdos rodomos peilio kanale. Testas `tests/stab.test.ts` sužaidžia visus 1000 dūrių: atidus chirurgas be klaidų kiekvieną kartą gauna ≥ 95 taškus; kiekvienas pažeistas organas yra žaidime; 300 atsitiktinių krūtinės partijų meistro lygyje neišlaiko nė viena; širdis + pilvas neištyrus pilvo – neišlaikyta. Dvikovoje – kepenų dūriai (tas pats abiem žaidėjams). Kiti sužalojimo mechanizmai žaidime nenaudojami.
+Peilis paliekamas žaizdoje iki operacinės ir įstatomas tiksliai įdūrio vietoje, žaizdos rodomos peilio kanale. Testas `tests/stab.test.ts` sužaidžia visus 1000 dūrių: atidus chirurgas be klaidų kiekvieną kartą gauna ≥ 95 taškus; kiekvienas pažeistas organas yra žaidime; 300 atsitiktinių krūtinės partijų meistro lygyje neišlaiko nė viena; širdis + pilvas neištyrus pilvo – neišlaikyta. Dvikovoje – kepenų dūriai (tas pats abiem žaidėjams). Kiti sužalojimo mechanizmai: nuo 6 atvejo (naudotojo sprendimas) – ir sprogimo skeveldros (žr. žemiau).
+
+### Sprogimas: skeveldros pilve (medicinos skirtuko 6 atvejis)
+
+`scripts/build-blast-cases.ts` sugeneruoja 300 atvejų: 3–7 skeveldros iš vienos pusės, įėjimo taškai išsibarstę pilvo priekyje, įsiskverbimas 2–11 cm (žaidimo parametras); kiekviena skeveldra kertama su organų modeliais, paliekami tik atvejai, kai pradurta žarna ar skrandis (vidutiniškai 2 pažeisti organai; storoji žarna 191, plonoji 183, skrandis 61, kepenys 52). Lauko ligoninė (palapinė), pacientas atvyksta šąlantis (34,6 °C) ir kraujuojantis, pilve žarnų turinys – žalos kontrolė indikuota nuo pradžių.
+
+Eiga (Vanderbilt Trauma Laparotomy 2025; PMC7141982; `needs_review`): saugos patikra, kraujas, šildymas → platus laukas → vidurinis pjūvis → pilvaplėvė, išsiurbti → tamponuoti 4 kvadrantus ir dubenį → kraujo perpylimas → skėtiklis → rasti visas skeveldrų žaizdas → kraujavimas (parenchiminiai organai – servetėlės, didelė kraujagyslė – spaustukas ir siūlė) → tarša (kiekviena skylė uždaroma, be jungčių) → visos žarnos apžiūra → plovimas → žalos kontrolė → skaičiavimas (pilve paliekamos servetėlės įrašomos) → laikinas uždarymas neigiamo slėgio tvarsčiu, antra operacija vėliau. Lemiama klaida – ilgas galutinis taisymas nestabiliam pacientui: mirtinoji triada, mirtis.
+
+Testas `tests/blast.test.ts`: atidus chirurgas laimi visus 300 (mažiausiai 98,2); galutinis taisymas – mirtis ir kritinė klaida; 300 atsitiktinių nelaimi (geriausia 41); meistro lygis (priėmimas, 3 klausimai „kodėl“) – atidus išlaiko. Naršyklėje `scripts/e2e-stab.ts … blast` – 100. Nuotraukos `docs/screens/sprogimas-*.png`.
 
 ### Šlaunies dūriai (T34)
 
@@ -71,7 +79,7 @@ Operacinės (`src/scene/room.ts`, parenkama pagal sėklą prieš šeiderių komp
 
 | Komanda | Ką tikrina |
 | --- | --- |
-| `npm test` | 195 testai (logika ir serverio tvirtumas): ATLS klasės, partijos eiga, taškai, eilės tvarka, trukmės, instrumentai, 1000 dūrių |
+| `npm test` | 201 testas (logika ir serverio tvirtumas): ATLS klasės, partijos eiga, taškai, eilės tvarka, trukmės, instrumentai, 1000 dūrių |
 | `npx tsx scripts/e2e.ts` | Visa partija naršyklėje, ekrano nuotraukos `shots/` |
 | `npx tsx scripts/e2e-mouse.ts http://localhost:8080/ shots 7` | Visa partija **tik pele ir klaviatūra** (sėkla 7 – kepenų variantas, 1 – tulžies pūslės, 2 – dvylikapirštės) |
 | `npx tsx scripts/pick-test.ts` | Kiekviena struktūra pasiekiama pele |

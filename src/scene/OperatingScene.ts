@@ -1754,6 +1754,8 @@ export class OperatingScene {
     this.knifeFix.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), nSkin);
     // Ritinėliai – skersai kūno, peilis tarp jų
     this.knifeFix.rotateZ(Math.atan2(d.x, d.z) + Math.PI / 2);
+    // 6 atvejis: skeveldrų įėjimo žaizdos ant odos (mažos tamsios, nelygios)
+    this.placeFragMarks(st);
     const lh = hitPoint(st, 'liver');
     this.liverHit = !!lh;
     if (lh && this.liverWound) {
@@ -1769,6 +1771,29 @@ export class OperatingScene {
       const hp = first ? hitPoint(st, first[0]) : null;
       if (hp) this.bleedSpot.position.set(hp[0], hp[1] + 0.003, hp[2]);
     }
+  }
+
+  private fragMarks: THREE.Group | null = null;
+  private placeFragMarks(st: StabPoint): void {
+    if (!this.fragMarks) {
+      this.fragMarks = new THREE.Group();
+      this.fragMarks.name = 'fragMarks';
+      this.scene.add(this.fragMarks);
+    }
+    const g = this.fragMarks;
+    for (const c of [...g.children]) { g.remove(c); (c as THREE.Mesh).geometry.dispose(); }
+    if (!st.blast) return;
+    const mat = new THREE.MeshPhysicalMaterial({ color: 0x3a0606, roughness: 0.3, clearcoat: 0.6 });
+    st.blast.forEach((f, k) => {
+      const geo = new THREE.SphereGeometry(0.0035 + (k % 3) * 0.0012, 8, 6);
+      const m = new THREE.Mesh(geo, mat);
+      let x = f.e[0];
+      if (this.bodyKey) x *= this.bodySx(f.e[2]);
+      m.position.set(x, this.skinY(x, f.e[2]) + 0.0004, f.e[2]);
+      m.scale.set(1.3, 0.35, 0.9 + (k % 2) * 0.5);
+      m.rotation.y = k * 1.7;
+      g.add(m);
+    });
   }
 
   // ---------- Krūtinė (durtinė krūtinės žaizda) ----------
@@ -2833,6 +2858,10 @@ void main() {
       if (sec === 'gallbladder') this.secondaryMark.position.set(-0.03, 1.025, -0.28);
       else this.secondaryMark.position.set(0.05, 1.005, -0.22);
     }
+    // 6 atvejis: tamponuotos kepenys (žalos kontrolė) – servetėlės ant kepenų; skeveldrų žaizdos – tik pilvo lauke
+    const B6 = (s as (Snapshot & { blast?: { packedOrgans: string[] } }) | null)?.blast;
+    if (B6?.packedOrgans.includes('liver')) this.liverPacks.visible = this.cavity.visible;
+    if (this.fragMarks) this.fragMarks.visible = !!this.stab?.blast && this.region === 'abdomen';
     // Blužnies atvejo vaizdas taikomas pabaigoje (perrašo kepenų objektus)
     this.showSpleen(s);
     this.showChest(s);

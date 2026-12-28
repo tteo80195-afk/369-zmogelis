@@ -1,0 +1,354 @@
+{
+ "id": "blast-bowel",
+ "title": {
+  "lt": "Sprogimas: skeveldros pilve, kiaura žarna",
+  "en": "Blast: abdominal fragments, bowel perforation"
+ },
+ "story": {
+  "lt": "Sprogimas. Lauko ligoninė. Pilvo priekyje kelios smulkios skeveldrų žaizdos, pacientas šąla ir kraujuoja.",
+  "en": "Blast injury, field hospital: several fragment wounds of the anterior abdomen."
+ },
+ "patient": {
+  "weightKg": 75,
+  "initialLossMl": 1800,
+  "hr": 132,
+  "sbp": 82,
+  "dbp": 56,
+  "rr": 30,
+  "spo2": 93,
+  "temp": 34.6
+ },
+ "patientSource": "Pacientas išgalvotas; skaičiai – žaidimo parametrai (needs_review)",
+ "equipment": [
+  "Pilvo servetėlės",
+  "Kraujagysliniai spaustukai",
+  "Siurbtukas",
+  "Neigiamo slėgio tvarstis",
+  "Kraujo šildytuvas"
+ ],
+ "prepSeconds": 60,
+ "operationSeconds": 900,
+ "bloodUnits": 8,
+ "variants": [
+  {
+   "id": "blast",
+   "lt": "Skeveldros pilve",
+   "secondary": null,
+   "contamination": true
+  }
+ ],
+ "variantSource": "300 skeveldrų sužalojimų per organų modelius (scripts/build-blast-cases.ts)",
+ "bleeding": {
+  "note": "Žaidimo parametrai, needs_review (ml/min)",
+  "needs_review": true,
+  "organ": {
+   "stomach": 20,
+   "bowel": 15,
+   "duodenum": 15,
+   "gallbladder": 15,
+   "diaphragm": 10,
+   "kidney": 60,
+   "kidneyL": 60,
+   "pancreas": 30,
+   "hepatoduodenal": 120,
+   "bileduct": 10,
+   "spleen": 80,
+   "liver": 60,
+   "splenichilum": 120
+  },
+  "vessel": 220,
+  "vesselClamped": 25,
+  "packedOrgan": 3,
+  "packedFactor": 0.55,
+  "wall": 2,
+  "repaired": 0.5,
+  "coagulationFactor": 0.85
+ },
+ "physiologyGame": {
+  "note": "Žaidimo parametrai, needs_review",
+  "anesthesiaSbpDrop": 12,
+  "anesthesiaDropMinutes": 3,
+  "closeMinSbp": 60,
+  "shockDeathSbp": 42,
+  "shockDeathSeconds": 60
+ },
+ "steps": [
+  {
+   "n": 1,
+   "id": "safety",
+   "lt": "Saugos patikra, kraujas, antibiotikas, šildymas",
+   "tools": "Patikros lapas, kraujas, šildytuvas",
+   "error": "Šąlantis, kraujuojantis pacientas be šildymo ir kraujo blogėja greičiau",
+   "hint": {
+    "what": "Atlikite saugos patikrą, užsakykite kraują, suleiskite antibiotiką ir įjunkite šildymą.",
+    "with": "Pasiruošimo skydelio mygtukai.",
+    "where": [
+     "prep:checklist",
+     "prep:orderBlood",
+     "prep:antibiotic",
+     "prep:warming"
+    ]
+   },
+   "source": "PSO saugos patikra; PMC7141982: Damage control resuscitation (mirtinoji triada)",
+   "needs_review": true
+  },
+  {
+   "n": 2,
+   "id": "prep-wide",
+   "lt": "Paruošti odą nuo smakro iki kelių",
+   "tools": "Antiseptikas, apklotai",
+   "error": "Per siauras laukas: neprieinamos visos skeveldrų žaizdos",
+   "hint": {
+    "what": "Paruoškite plačiai – skeveldrų žaizdų gali būti daug.",
+    "with": "„Paruošti lauką plačiai“.",
+    "where": [
+     "prep:prepWide"
+    ]
+   },
+   "source": "Vanderbilt Global Surgical Atlas: Trauma Laparotomy (2025)",
+   "needs_review": true
+  },
+  {
+   "n": 3,
+   "id": "incision",
+   "lt": "Vidurinis pjūvis nuo krūtinkaulio ataugos link gaktos",
+   "tools": "Skalpelis nr. 10",
+   "error": "Per mažas pjūvis – ne visi sužalojimai matomi",
+   "hint": {
+    "what": "Darykite ilgą vidurinį pjūvį.",
+    "with": "Skalpelis (1) ant odos.",
+    "where": [
+     "skin"
+    ]
+   },
+   "source": "Vanderbilt Global Surgical Atlas: Trauma Laparotomy (2025)",
+   "needs_review": true
+  },
+  {
+   "n": 4,
+   "id": "open",
+   "lt": "Atverti pilvaplėvę ir išsiurbti kraują bei žarnų turinį",
+   "tools": "Žirklės, siurbtukas",
+   "error": "Nematomas laukas",
+   "hint": {
+    "what": "Atverkite pilvaplėvę ir išsiurbkite.",
+    "with": "Žirklės (2), siurbtukas (7).",
+    "where": [
+     "peritoneum",
+     "abdomen"
+    ]
+   },
+   "source": "Vanderbilt Global Surgical Atlas: Trauma Laparotomy (2025)",
+   "needs_review": true
+  },
+  {
+   "n": 5,
+   "id": "pack",
+   "lt": "Tamponuoti visus keturis kvadrantus ir dubenį",
+   "tools": "Pilvo servetėlės",
+   "error": "Nesustabdytas kraujavimas iš kelių vietų",
+   "hint": {
+    "what": "Užkimškite servetėlėmis visus kvadrantus ir dubenį.",
+    "with": "Servetėlės (8).",
+    "where": [
+     "quad_RUQ",
+     "quad_LUQ",
+     "quad_RLQ",
+     "quad_LLQ",
+     "pelvis"
+    ]
+   },
+   "source": "Vanderbilt Global Surgical Atlas: Trauma Laparotomy (2025)",
+   "needs_review": true
+  },
+  {
+   "n": 6,
+   "id": "pause",
+   "lt": "Pauzė anesteziologui: perpilti kraują ir šildyti",
+   "tools": "Kraujas, šildytuvas",
+   "error": "Neperpylus kraujo spaudimas krinta",
+   "hint": {
+    "what": "Leiskite anesteziologui perpilti kraują.",
+    "with": "„Pauzė: perpilti kraują“.",
+    "where": [
+     "act:pause"
+    ]
+   },
+   "source": "PMC7141982: Damage control resuscitation (mirtinoji triada)",
+   "needs_review": true
+  },
+  {
+   "n": 7,
+   "id": "retractor",
+   "lt": "Įstatyti skėtiklį",
+   "tools": "Balfour skėtiklis",
+   "error": "Blogas matomumas",
+   "hint": {
+    "what": "Įstatykite skėtiklį.",
+    "with": "Skėtiklis (9).",
+    "where": [
+     "abdomen"
+    ]
+   },
+   "source": "Vanderbilt Global Surgical Atlas: Trauma Laparotomy (2025)",
+   "needs_review": true
+  },
+  {
+   "n": 8,
+   "id": "find",
+   "lt": "Rasti visas skeveldrų žaizdas",
+   "tools": "Pincetas",
+   "error": "Praleista skeveldros žaizda – vėliau pilvaplėvės uždegimas ar kraujavimas",
+   "hint": {
+    "what": "Apžiūrėkite kiekvieną organą, kurį galėjo pasiekti skeveldros.",
+    "with": "Pincetas (3).",
+    "where": [
+     "bowel",
+     "stomach",
+     "duodenum"
+    ]
+   },
+   "source": "Vanderbilt Global Surgical Atlas: Trauma Laparotomy (2025); Projekto medicinos skirtukas: 6 atvejis",
+   "needs_review": true
+  },
+  {
+   "n": 9,
+   "id": "bleeding",
+   "lt": "Sustabdyti kraujavimą: kepenis ir kitus parenchiminius organus tamponuoti, didelei kraujagyslei – spaustukas ir siūlė",
+   "tools": "Servetėlės, kraujagyslinis spaustukas",
+   "error": "Nesustabdytas kraujavimas",
+   "hint": {
+    "what": "Kraujuojančius parenchiminius organus užkimškite servetėlėmis; didelę kraujagyslę užspauskite ir susiūkite.",
+    "with": "Servetėlės (8), kraujagyslinis spaustukas (5), adatkotis (0).",
+    "where": [
+     "liver",
+     "aorta",
+     "ivc"
+    ]
+   },
+   "source": "Vanderbilt Global Surgical Atlas: Trauma Laparotomy (2025); PMC7141982: Damage control resuscitation (mirtinoji triada)",
+   "needs_review": true
+  },
+  {
+   "n": 10,
+   "id": "contamination",
+   "lt": "Sustabdyti taršą: uždaryti kiekvieną žarnos ir skrandžio skylę (be jungčių)",
+   "tools": "Adatkotis",
+   "error": "Žarnų turinys toliau teka į pilvą",
+   "hint": {
+    "what": "Uždarykite kiekvieną tuščiavidurio organo skylę – greitai, be ilgų jungčių.",
+    "with": "Adatkotis (0).",
+    "where": [
+     "bowel",
+     "stomach",
+     "duodenum"
+    ]
+   },
+   "source": "Vanderbilt Global Surgical Atlas: Trauma Laparotomy (2025); Projekto medicinos skirtukas: 6 atvejis",
+   "needs_review": true
+  },
+  {
+   "n": 11,
+   "id": "inspect",
+   "lt": "Apžiūrėti visą plonąją žarną nuo Treitzo raiščio ir storąją iki tiesiosios, kitus organus",
+   "tools": "Pincetas",
+   "error": "Praleista žaizda",
+   "hint": {
+    "what": "Apžiūrėkite visus organus: žarnyną, skrandį, dvylikapirštę, diafragmą, inkstus, tulžies latakus.",
+    "with": "Pincetas (3).",
+    "where": [
+     "bowel",
+     "stomach",
+     "duodenum",
+     "diaphragm",
+     "kidney",
+     "bileduct",
+     "gallbladder"
+    ]
+   },
+   "source": "Vanderbilt Global Surgical Atlas: Trauma Laparotomy (2025)",
+   "needs_review": true
+  },
+  {
+   "n": 12,
+   "id": "washout",
+   "lt": "Išplauti ir išsiurbti pilvą",
+   "tools": "Siurbtukas",
+   "error": "Likusi tarša – pilvaplėvės uždegimas",
+   "hint": {
+    "what": "Uždarę skyles, išplaukite ir išsiurbkite pilvą.",
+    "with": "Siurbtukas (7).",
+    "where": [
+     "abdomen"
+    ]
+   },
+   "source": "Vanderbilt Global Surgical Atlas: Trauma Laparotomy (2025)",
+   "needs_review": true
+  },
+  {
+   "n": 13,
+   "id": "decide",
+   "lt": "Žalos kontrolė: šąlantis, rūgštėjantis pacientas, didelė tarša",
+   "tools": "Sprendimo mygtukai",
+   "error": "Ilgas galutinis taisymas nestabiliam pacientui – mirtina",
+   "hint": {
+    "what": "Įvertinkite temperatūrą, pH ir krešėjimą. Nestabiliam pacientui – trumpa operacija, galutinė vėliau.",
+    "with": "„Žalos kontrolė“.",
+    "where": [
+     "act:decide"
+    ]
+   },
+   "source": "Vanderbilt Global Surgical Atlas: Trauma Laparotomy (2025); PMC7141982: Damage control resuscitation (mirtinoji triada); Projekto medicinos skirtukas: 6 atvejis",
+   "needs_review": true
+  },
+  {
+   "n": 14,
+   "id": "count",
+   "lt": "Suskaičiuoti servetėles, adatas, instrumentus ir įrašyti paliktas servetėles",
+   "tools": "Skaičiavimas",
+   "error": "Neįrašytas tamponas pilve",
+   "hint": {
+    "what": "Suskaičiuokite ir įrašykite pilve paliekamas servetėles.",
+    "with": "„Skaičiuoti“.",
+    "where": [
+     "act:count"
+    ]
+   },
+   "source": "PSO saugos patikra",
+   "needs_review": true
+  },
+  {
+   "n": 15,
+   "id": "temp-close",
+   "lt": "Laikinas uždarymas neigiamo slėgio tvarsčiu; reanimacija, antra operacija vėliau",
+   "tools": "Neigiamo slėgio tvarstis",
+   "error": "Sandariai užsiūtas pilvas po žalos kontrolės",
+   "hint": {
+    "what": "Uždėkite neigiamo slėgio tvarstį; galutinis sutvarkymas – kitos operacijos metu.",
+    "with": "„Laikinas uždarymas“.",
+    "where": [
+     "act:tempClose"
+    ]
+   },
+   "source": "Vanderbilt Global Surgical Atlas: Trauma Laparotomy (2025)",
+   "needs_review": true
+  }
+ ],
+ "sources": [
+  {
+   "id": "Vanderbilt",
+   "title": "Vanderbilt Global Surgical Atlas: Trauma Laparotomy (Dhillon, Coimbra, 2025)",
+   "url": "https://www.vumc.org/global-surgical-atlas/sites/default/files/public_files/PDF/Trauma-Laparotomy.pdf"
+  },
+  {
+   "id": "PMC7141982",
+   "title": "Damage control resuscitation: mirtinoji triada",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7141982"
+  },
+  {
+   "id": "Medicinos skirtukas (6 atvejis)",
+   "title": "Projekto medicinos skirtukas: 6 atvejis (sprogimas)",
+   "url": "https://claude.ai/artifact/DeSdaBJ9MGFjTeQd1RoCwN"
+  }
+ ]
+}
