@@ -38,69 +38,69 @@
  "pilvas-medium": {
   "regions": {
    "laukas": {
-    "brightness": 0.3967,
-    "contrast": 0.2395,
-    "saturation": 0.4887,
-    "white": 0.0013
+    "brightness": 0.4146,
+    "contrast": 0.2164,
+    "saturation": 0.4775,
+    "white": 0.0014
    },
    "dubuo": {
-    "brightness": 0.53,
-    "contrast": 0.197,
-    "saturation": 0.3743,
-    "white": 0.0006
+    "brightness": 0.4462,
+    "contrast": 0.1929,
+    "saturation": 0.4366,
+    "white": 0.0005
    }
   },
-  "calls": 121,
-  "triangles": 221250,
-  "programs": 34,
+  "calls": 129,
+  "triangles": 204946,
+  "programs": 39,
   "errors": []
  },
  "krutine-medium": {
   "regions": {
    "laukas": {
-    "brightness": 0.3822,
-    "contrast": 0.2639,
-    "saturation": 0.4453,
-    "white": 0.0018
+    "brightness": 0.393,
+    "contrast": 0.2547,
+    "saturation": 0.4178,
+    "white": 0
    }
   },
-  "calls": 81,
-  "triangles": 117504,
-  "programs": 34,
+  "calls": 85,
+  "triangles": 116293,
+  "programs": 39,
   "errors": []
  },
  "pilvas-high": {
   "regions": {
    "laukas": {
-    "brightness": 0.3941,
-    "contrast": 0.2402,
-    "saturation": 0.4897,
+    "brightness": 0.412,
+    "contrast": 0.2162,
+    "saturation": 0.478,
     "white": 0.0013
    },
    "dubuo": {
-    "brightness": 0.5323,
-    "contrast": 0.1955,
-    "saturation": 0.3727,
-    "white": 0.0005
+    "brightness": 0.4476,
+    "contrast": 0.1917,
+    "saturation": 0.4354,
+    "white": 0.0004
    }
   },
-  "calls": 134,
-  "triangles": 221263,
-  "programs": 42,
+  "calls": 142,
+  "triangles": 204959,
+  "programs": 47,
   "errors": []
  },
  "krutine-high": {
   "regions": {
    "laukas": {
-    "brightness": 0.3839,
-    "contrast": 0.2636,
-    "saturation": 0.4391,
-    "white": 0.0024
+    "brightness": 0.3915,
+    "contrast": 0.2549,
+    "saturation": 0.4185,
+    "white": 0
    }
   },
-  "calls": 94,
-  "triangles": 117517,
-  "programs": 42,
+  "calls": 98,
+  "triangles": 116306,
+  "programs": 47,
   "errors": []
  },
  "atnaujinta": [
@@ -115,6 +115,16 @@
     "krutine-high"
    ],
    "priezastis": "T31: širdis – iškilasis apvalkalas, vainikinės, stipresnis plakimas, plona atverta širdiplėvė, blyškus plautinis kamienas (krūtinės vaizdas pasikeitė sąmoningai)"
+  },
+  {
+   "data": "2026-12-28",
+   "kas": [
+    "pilvas-medium",
+    "krutine-medium",
+    "pilvas-high",
+    "krutine-high"
+   ],
+   "priezastis": "T36: pilvo laukas sąmoningai baigiasi virš gaktos (z −0,045, lyties organų sritis po apklotu) ir randai ryškesni – lauko kontrastas krito iki 90 % ribos (0,216 / 0,240), sotumas ir dubuo nepakitę; ne pieno plėvelė"
   }
  ]
 }

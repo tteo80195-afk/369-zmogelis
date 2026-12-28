@@ -2195,6 +2195,16 @@ export class OperatingScene {
     // Modelio trikampių kryptis nevienoda – kraujagyslės dvipusės
     const artMat = tissue(TISSUE.artery).clone();
     artMat.side = THREE.DoubleSide;
+    // Kraujagyslės – tik lauko dėžėje (už jos jos po apklotu; kitaip arterija kyšotų pro apklotą žemiau angos)
+    const boxClip = (m: THREE.MeshPhysicalMaterial, key: string) => {
+      m.onBeforeCompile = (sh) => {
+        sh.uniforms.uThighBox = OperatingScene.thighBox;
+        sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vThW;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\nvThW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vThW;\nuniform vec4 uThighBox;\nvoid main() {\n  if (vThW.x < uThighBox.x || vThW.x > uThighBox.y || vThW.z < uThighBox.z || vThW.z > uThighBox.w) discard;');
+      };
+      m.customProgramCacheKey = () => key;
+    };
+    boxClip(artMat, 'thigh-art');
     const mats = { art: artMat };
     let skin: THREE.Mesh | null = null;
     gltf.scene.updateMatrixWorld(true);
@@ -2235,8 +2245,7 @@ void main() {
   if (vThW.x < uThighBox.x || vThW.x > uThighBox.y || vThW.z < uThighBox.z || vThW.z > uThighBox.w) discard;
   // Pjūvyje pašalinama visa oda virš žaizdos guolio dugno (odos modelis – storas apvalkalas)
   if ((thCut(uCutA) > 0.5 && vThW.y > uCutY.x) || (thCut(uCutB) > 0.5 && vThW.y > uCutY.y)) discard;`)
-            // Vidinė odos pusė pro pjūvį – raumuo
-            .replace('#include <color_fragment>', '#include <color_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb = vec3(0.42, 0.07, 0.06);');
+            ;
         };
         mat.customProgramCacheKey = () => 'thigh-skin';
         this.thighSkinMat = mat;
@@ -2296,6 +2305,7 @@ void main() {
     // Šlaunies venos (abiem kojoms): vamzdelis išilgai modeliuotos ašies
     const veinMat = tissue(TISSUE.vein).clone();
     veinMat.side = THREE.DoubleSide;
+    boxClip(veinMat, 'thigh-vein');
     // Žaizdos guolis po kiekvienu pjūviu: raumens įduba iki kraujagyslių (vidinė pusė matoma)
     const bedMat = tissue(TISSUE.diaphragm).clone();
     bedMat.side = THREE.BackSide;
@@ -2475,7 +2485,8 @@ void main() {
     };
     OperatingScene.thighCutY.value.set(bed('bedGroin', this.cutGroin), bed('bedWound', this.cutWound));
     const xc = (H.x0 + H.x1) / 2, zc = (H.z0 + H.z1) / 2;
-    this.camThigh = { pos: new THREE.Vector3(xc + sx * 0.05, 1.38, H.z1 + 0.24), look: new THREE.Vector3(xc, 0.99, zc + 0.01) };
+    // Kamera beveik iš viršaus (chirurgas stovi sužeistos kojos pusėje), visas laukas nuo kirkšnies iki žaizdos
+    this.camThigh = { pos: new THREE.Vector3(xc + sx * 0.1, 1.66, zc + 0.24), look: new THREE.Vector3(xc, 0.99, zc + 0.01) };
     this.bleedSpot.position.copy(this.thighInj).add(new THREE.Vector3(0, 0.006, 0));
     if (this.region === 'thigh') { this.drape.geometry.dispose(); this.drape.geometry = this.buildDrape(); }
   }
@@ -2488,6 +2499,9 @@ void main() {
   private showThigh(s: Snapshot | null): void {
     const on = this.region === 'thigh';
     if (this.thighRig) this.thighRig.visible = on;
+    // Liemens oda šlaunies lauke nepiešiama (odos dėžė), bet šešėlių gylyje ji liktų ir užtemdytų kirkšnį
+    if (this.skinMesh) this.skinMesh.castShadow = !on;
+    if (this.torso) this.torso.castShadow = !on;
     if (!on) {
       OperatingScene.thighBox.value.set(0, 0, 0, 0);
       return;
