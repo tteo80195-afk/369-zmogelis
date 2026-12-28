@@ -12,6 +12,7 @@ const throttle = Number(process.argv[3] ?? '1');
 await page.goto(`${url}?mode=chirurgams`);
 await page.waitForTimeout(1500);
 await page.waitForFunction('!!(window.__startup && window.__startup.ready)', null, { timeout: 180000 }); // T26: įkėlimo langas
+await page.evaluate('window.__startup.menu && window.__startup.menu()'); // T29: įkėlimo langas lieka iki „Pradėti“ – testai eina per meniu
 await page.click('#handBtn');
 await page.waitForSelector('#exc');
 const res: Record<string, unknown> = {};

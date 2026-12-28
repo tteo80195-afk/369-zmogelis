@@ -21,6 +21,7 @@ page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(url + `?case=liver&q=low&autores=0&speed=${process.argv[6] ?? 8}${process.argv[4] ? `&seed=${process.argv[4]}` : ''}`);
 await page.waitForTimeout(1500);
 await page.waitForFunction('!!(window.__startup && window.__startup.ready)', null, { timeout: 180000 }); // T26: įkėlimo langas
+await page.evaluate('window.__startup.menu && window.__startup.menu()'); // T29: įkėlimo langas lieka iki „Pradėti“ – testai eina per meniu
 await page.click('#solo');
 await page.waitForTimeout(600);
 const waitIdle = async () => {

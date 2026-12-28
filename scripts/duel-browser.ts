@@ -18,6 +18,7 @@ const B = await mk();
 await A.goto(url + '?mode=chirurgams');
 await A.fill('#pname', 'Ona');
 await A.waitForFunction('!!(window.__startup && window.__startup.ready)', null, { timeout: 180000 }); // T26: įkėlimo langas
+await A.evaluate('window.__startup.menu && window.__startup.menu()'); // T29: įkėlimo langas lieka iki „Pradėti“ – testai eina per meniu
 await A.click('#duel');
 await A.waitForSelector('#brief input');
 const link = await A.inputValue('#brief input');
@@ -25,6 +26,7 @@ console.log('Nuoroda:', link);
 await B.goto(link);
 await B.fill('#pname', 'Jonas');
 await B.waitForFunction('!!(window.__startup && window.__startup.ready)', null, { timeout: 180000 }); // T26: įkėlimo langas
+await B.evaluate('window.__startup.menu && window.__startup.menu()'); // T29: įkėlimo langas lieka iki „Pradėti“ – testai eina per meniu
 await B.click('#join');
 await A.waitForTimeout(3000);
 await A.evaluate(() => (window as any).__game.act({ t: 'prep', id: 'fixKnife' }));

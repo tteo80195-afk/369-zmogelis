@@ -13,6 +13,7 @@ await page.goto(`${url}?mode=chirurgams`);
 await page.waitForTimeout(1500);
 // Krizės
 await page.waitForFunction('!!(window.__startup && window.__startup.ready)', null, { timeout: 180000 }); // T26: įkėlimo langas
+await page.evaluate('window.__startup.menu && window.__startup.menu()'); // T29: įkėlimo langas lieka iki „Pradėti“ – testai eina per meniu
 await page.click('#progBtn');
 await page.click('button[data-drill="b5"]');
 const cases = await page.evaluate(() => (window as any).__crisisCases as { damage: boolean }[]);
@@ -42,6 +43,7 @@ for (let k = 0; k < 25; k++) {
 const quiz = await page.evaluate(() => (window as any).__quizLast);
 await page.click('#quizBack');
 await page.waitForFunction('!!(window.__startup && window.__startup.ready)', null, { timeout: 180000 }); // T26: įkėlimo langas
+await page.evaluate('window.__startup.menu && window.__startup.menu()'); // T29: įkėlimo langas lieka iki „Pradėti“ – testai eina per meniu
 await page.click('#progBtn');
 const table = await page.locator('.debrief-card table').innerText();
 console.log(JSON.stringify({ crisis, quiz, misses, table: table.split('\n').filter((l) => /Anatomija|Krizės|iš eilės|išlaikyta/.test(l)).slice(0, 8), errors }, null, 1));

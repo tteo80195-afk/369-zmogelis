@@ -48,7 +48,11 @@ for (const q of qualities) {
     await page.goto(`${url}?mode=chirurgams&${qs}&q=${q}&autores=0&speed=4`);
     // Pirmas valdomas kadras: įkėlimo langas paslėptas (senoje versijoje – kai yra mygtukas ir kadrai teka)
     let readyMs = -1;
+    let barErr = 0, barSamples = 0;
     for (let k = 0; k < 1200; k++) {
+      // T29: juostos plotis turi atitikti rodomą procentą (±2 %)
+      const b = await page.evaluate(`(() => { const t = document.getElementById('loadTxt'), i = document.getElementById('loadBar'); if (!t || !i || !i.parentElement) return null; const m = /(\\d+) %/.exec(t.textContent || ''); return m ? { pct: +m[1], w: 100 * i.getBoundingClientRect().width / i.parentElement.getBoundingClientRect().width } : null; })()`) as { pct: number; w: number } | null;
+      if (b) { barErr = Math.max(barErr, Math.abs(b.pct - b.w)); barSamples++; }
       const st = await page.evaluate(() => {
         const w = window as any;
         if (w.__startup) return w.__startup.ready ? 'ready' : 'loading';
@@ -57,9 +61,14 @@ for (const q of qualities) {
       if (st === 'ready' || st === 'legacy') { readyMs = Date.now() - t0; break; }
       await page.waitForTimeout(100);
     }
+    const hasMenu = await page.evaluate('!!(window.__startup && window.__startup.menu)');
     const progAtReady = await page.evaluate(() => (window as any).__programs?.() ?? -1);
+    await page.evaluate('window.__startup && window.__startup.menu && window.__startup.menu()');
     await page.evaluate(() => { (window as any).__ft = []; });
     await page.evaluate(() => (document.getElementById('solo') as HTMLButtonElement | null)?.click());
+    // T29: įkėlimo lange rodytas atvejis turi būti ta pati partija
+    await page.waitForTimeout(1500);
+    const previewOk = hasMenu ? await page.evaluate('window.__startup.previewStab() === (window.__game.snap() && window.__game.snap().stab ? window.__game.snap().stab.i : -2)') : true;
     const acts = view === 'pilvas' ? liverActs : chestActs;
     const tStart = Date.now();
     let done = 0;
@@ -86,7 +95,17 @@ for (const q of qualities) {
       const sorted = [...ft].sort((a, b) => a - b);
       return { frames: ft.length, max: Math.round(sorted[sorted.length - 1] ?? 0), p99: Math.round(sorted[Math.floor(sorted.length * 0.99)] ?? 0), median: Math.round(sorted[Math.floor(sorted.length / 2)] ?? 0), over100: ft.filter((x) => x > 100).length, programs: (window as any).__programs?.() ?? -1 };
     });
-    rows.push({ q, view, readyMs, actions: done, ...r, progAtReady, errors: errors.slice(0, 3) });
+    // Antras įkėlimas toje pačioje naršyklėje (šeiderių talpykla)
+    let readyMs2 = -1;
+    if (process.env.RELOAD) {
+      const t1 = Date.now();
+      await page.reload();
+      for (let k = 0; k < 1200; k++) {
+        if (await page.evaluate('!!(window.__startup && window.__startup.ready)')) { readyMs2 = Date.now() - t1; break; }
+        await page.waitForTimeout(100);
+      }
+    }
+    rows.push({ q, view, readyMs, readyMs2, actions: done, ...r, progAtReady, barErr: Math.round(barErr * 10) / 10, barSamples, hasMenu, previewOk, errors: errors.slice(0, 3) });
     console.error(JSON.stringify(rows[rows.length - 1]));
     await page.close();
   }
@@ -104,6 +123,8 @@ if (existsSync(limFile) && !process.env.NOCHECK) {
     if (r.median > 0 && r.max > l.maxOverMedian * r.median) bad.push(`${r.view} ${r.q}: ilgiausias kadras ${r.max} ms > ${l.maxOverMedian} × mediana ${r.median} ms`);
     if (r.readyMs > l.readyMs) bad.push(`${r.view} ${r.q}: iki valdomo kadro ${r.readyMs} ms > ${l.readyMs}`);
     if (r.programs > r.progAtReady && r.progAtReady > 0) bad.push(`${r.view} ${r.q}: šeiderių programų padaugėjo ${r.progAtReady} → ${r.programs}`);
+    if (r.hasMenu && !r.previewOk) bad.push(`${r.view} ${r.q}: įkėlimo lange rodytas kitas atvejis nei žaidžiamas`);
+    if (r.hasMenu && r.barErr > 2) bad.push(`${r.view} ${r.q}: juosta ${r.barErr} % nesutampa su rodomu procentu`);
     if (r.errors.length) bad.push(`${r.view} ${r.q}: klaidos ${r.errors.join('; ')}`);
   }
   console.log(bad.length ? `PALEIDIMAS: VIRŠYTA\n${bad.join('\n')}` : 'Paleidimas: OK');

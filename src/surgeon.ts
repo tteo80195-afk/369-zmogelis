@@ -7,6 +7,7 @@ import stabJson from './cases/stab-abdomen.json';
 import chestLungJson from './cases/chest-lung.json';
 import chestHeartJson from './cases/chest-heart.json';
 import { describeEntry } from './game/stab';
+import { createStabGame, onlyFor } from './game/factory';
 import { GAME_NAME, VERSION } from './config';
 import type { CaseData } from './game/caseTypes';
 import { TARGET_BY_ID, TOOLS, TOOL_BY_ID, type TargetId, type ToolId } from './game/data';
@@ -79,13 +80,45 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => {
 const stats = new HudStats(document.body);
 
 // ---------- T26: įkėlimo langas ir išankstinis šeiderių kompiliavimas ----------
-const startup = { ready: false, readyMs: 0, programs: 0 };
+const startup = { ready: false, readyMs: 0, programs: 0, menu: () => closeLoading(), previewStab: () => previewStab };
 (window as unknown as Record<string, unknown>).__startup = startup;
 let warming = true;
+// T29: laukimas naudingas – kol kompiliuojama, rodomas pirmos partijos atvejis ir valdymo patarimas
+let firstSeed: number | null = Number(params0.get('seed')) > 0 ? Number(params0.get('seed')) : Math.floor(Math.random() * 1e9);
+let previewStab = -1;
+function casePreview(): string {
+  try {
+    const { game, kind, stab } = createStabGame(firstSeed!, false, onlyFor(params0.get('case')));
+    previewStab = stab.i;
+    const v = game.snapshot(0).vitals;
+    const where = kind === 'chest' ? 'krūtinėje' : 'pilve';
+    return `<h3>Atvejis: durtinė žaizda ${where}</h3>
+      <p>Vyras, apie 75 kg. Peilis įsmigęs ${describeEntry(stab)} ir paliktas žaizdoje.</p>
+      <p class="small">Pulsas ${v.hr.toFixed(0)} k./min, AKS ${v.sbp.toFixed(0)}/${v.dbp.toFixed(0)} mm Hg, SpO₂ ${v.spo2.toFixed(0)} %, kūno temperatūra ${v.temp.toFixed(1)} °C.</p>`;
+  } catch {
+    return '<h3>Atvejis: durtinė žaizda</h3><p>Peilis įsmigęs kūne ir paliktas žaizdoje.</p>';
+  }
+}
 const loadingEl = document.createElement('div');
 loadingEl.id = 'loading';
-loadingEl.innerHTML = '<div class="load-card"><b>Ruošiama operacinė…</b><div class="loadbar"><i id="loadBar"></i></div><span id="loadTxt" class="small dim">Įkeliami modeliai</span></div>';
+loadingEl.innerHTML = `<div class="load-card">
+  <b>Ruošiama operacinė…</b>
+  <div class="loadbar"><i id="loadBar"></i></div>
+  <span id="loadTxt" class="small dim">Įkeliami modeliai · 0 %</span>
+  <div class="load-case">${casePreview()}</div>
+  <p class="small dim">Valdymas: pasirinkite instrumentą kairėje arba klavišu (1–0, E, R, S, T), tada spauskite struktūrą ant paciento. Užvedus pelę rodomas pavadinimas. Mygtukas „Patarimas“ parodo kitą žingsnį (−2 taškai).</p>
+  <div class="load-btns"><button id="loadStart" class="primary" disabled>Pradėti</button> <button id="loadMenu" disabled>Kiti režimai ir nustatymai</button></div>
+</div>`;
 document.body.appendChild(loadingEl);
+const closeLoading = () => {
+  loadingEl.classList.add('done');
+  setTimeout(() => loadingEl.remove(), 400);
+};
+(document.getElementById('loadMenu') as HTMLButtonElement).addEventListener('click', closeLoading);
+(document.getElementById('loadStart') as HTMLButtonElement).addEventListener('click', () => {
+  closeLoading();
+  (document.getElementById('solo') as HTMLButtonElement | null)?.click();
+});
 const setLoad = (f: number, txt: string) => {
   (document.getElementById('loadBar') as HTMLElement).style.width = `${Math.round(f * 100)}%`;
   (document.getElementById('loadTxt') as HTMLElement).textContent = `${txt} · ${Math.round(f * 100)} %`;
@@ -107,9 +140,10 @@ async function warmup(): Promise<void> {
   if (snap) world.applySnapshot(snap);
   world.update(0);
   post.render(world.scene, world.camera);
-  setLoad(1, 'Pasiruošta');
-  loadingEl.classList.add('done');
-  setTimeout(() => loadingEl.remove(), 400);
+  setLoad(1, 'Pasiruošta – galite pradėti');
+  (document.getElementById('loadStart') as HTMLButtonElement).disabled = false;
+  (document.getElementById('loadMenu') as HTMLButtonElement).disabled = false;
+  (document.getElementById('loadStart') as HTMLButtonElement).focus();
   warming = false;
   startup.ready = true;
   startup.readyMs = Math.round(performance.now());
@@ -120,7 +154,7 @@ void warmup().catch((e) => {
   console.warn('Išankstinis paruošimas nepavyko, žaidžiama be jo', e);
   warming = false;
   startup.ready = true;
-  loadingEl.remove();
+  closeLoading();
 });
 const sound = new Sound();
 const ecg = new EcgStrip();
@@ -331,7 +365,9 @@ function startSolo() {
   mode = 'solo';
   opponent = null;
   const fixed = Number(new URLSearchParams(location.search).get('seed'));
-  const seed = fixed > 0 ? fixed : Math.floor(Math.random() * 1e9);
+  // Pirmoji partija – ta, kurios aprašymas buvo rodomas įkėlimo lange
+  const seed = fixed > 0 ? fixed : (firstSeed ?? Math.floor(Math.random() * 1e9));
+  firstSeed = null;
   // Meistro lygis: atvejis nežinomas – kepenys arba blužnis (testams ?case=)
   const want = new URLSearchParams(location.search).get('case');
   // Bet kuris iš 1000 dūrių (anatomija lemia atvejį); ?case= – tik tam tikra klasė (testams)

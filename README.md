@@ -107,6 +107,12 @@ Matuojama `npx tsx scripts/startup.ts` (ribos `src/perf/startup-limits.json`): 6
 
 SwiftShader kompiliuoja ir piešia procesoriumi, todėl įkėlimo langas čia trunka apie 20 s. Prieš tai valdomas kadras buvo po 1,5–3 s, bet strigimas ateidavo žaidimo metu. Tikroje vaizdo plokštėje kompiliavimas trunka kelis kartus trumpiau. Tikslas „po įkėlimo lango nė vieno kadro > 100 ms“ tikroje plokštėje **nepamatuotas** (čia nėra plokštės). SwiftShader teste riba yra ilgiausias kadras ≤ 250 / 600 / 700 ms ir ne daugiau 3 × medianos, o šeiderių programų neturi padaugėti. Visur po pakeitimo ilgiausias kadras ≤ 2,1 × medianos.
 
+### Įkėlimo langas (T29)
+
+Kol kompiliuojami šeideriai, įkėlimo lange rodomas pirmos partijos atvejis: peilio vieta ir gyvybiniai rodikliai iš tos pačios partijos, kurią paleis mygtukas. Taip pat rodomas valdymo patarimas ir mygtukai „Pradėti“ bei „Kiti režimai ir nustatymai“. Abu mygtukai tampa aktyvūs tik baigus kompiliuoti. Juostos plotis visada lygus rodomam procentui (be animacijos). `scripts/startup.ts` tikrina, kad juosta nuo procento skiriasi ne daugiau kaip 2 % ir kad įkėlimo lange rodytas atvejis yra žaidžiama partija.
+
+Antras įkėlimas toje pačioje naršyklėje (`RELOAD=1 npx tsx scripts/startup.ts`), SwiftShader: žema kokybė – pilvas 24,3 → 26,5 s, krūtinė 22,1 → 25,0 s; aukšta – pilvas 22,9 → 24,1 s, krūtinė 22,1 → 23,4 s. SwiftShader po perkrovimo šeiderius kompiliuoja iš naujo, todėl antras kartas nėra greitesnis. Tikros vaizdo plokštės tvarkyklės paprastai saugo sukompiliuotus šeiderius talpykloje. Tai čia **nepamatuota** (nėra plokštės).
+
 ## Struktūra
 
 | Vieta | Kas |

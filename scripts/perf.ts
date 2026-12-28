@@ -46,6 +46,7 @@ async function openGame(q: string, w = 1920, h = 1080) {
     });
   }
   await page.waitForFunction('!!(window.__startup && window.__startup.ready)', null, { timeout: 180000 }); // T26: įkėlimo langas
+  await page.evaluate('window.__startup.menu && window.__startup.menu()'); // T29: įkėlimo langas lieka iki „Pradėti“ – testai eina per meniu
   await page.click('#solo');
   await page.waitForTimeout(800);
   return { page, errors };

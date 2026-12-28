@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 import { Game, type Action } from './engine';
-import { createStabGame } from './factory';
+import { createStabGame, onlyFor } from './factory';
 
 /** Fiziologija ir partijos logika atskirame sraute: 20 žingsnių per sekundę, vaizdas jų nelaukia. */
 let game: Game | null = null;
@@ -15,8 +15,7 @@ self.onmessage = (ev: MessageEvent<In>) => {
   const m = ev.data;
   if (m.type === 'start') {
     // Bet kuris iš 1000 dūrių; ?case= – tik tam tikra atvejų klasė (testams)
-    const only = m.caseId === 'liver' ? ['liver'] : m.caseId === 'spleen' ? ['spleen'] : m.caseId === 'organ' ? ['organ', 'vessel', 'wall'] : m.caseId === 'chest' ? ['heart', 'lung', 'chestwall'] : undefined;
-    game = createStabGame(m.seed, !!m.master, only as never).game;
+    game = createStabGame(m.seed, !!m.master, onlyFor(m.caseId)).game;
     speed = Math.max(1, Math.min(20, m.speed ?? 1));
     last = performance.now();
     if (timer) clearInterval(timer);

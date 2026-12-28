@@ -28,6 +28,15 @@ export type CaseKind = 'liver' | 'spleen' | 'organ' | 'chest';
 /** Atsitiktinai parenkamos klasės: visos (krūtinės scena patikrinta naršyklėje, scripts/e2e-stab.ts). */
 export const RANDOM_CLASSES: ReturnType<typeof classify>[] = ['liver', 'spleen', 'organ', 'vessel', 'wall', 'heart', 'lung', 'chestwall'];
 
+/** Atvejo parametras (?case=) → leidžiamos dūrių klasės (tas pats darbiniame sraute ir pradžios ekrano peržiūroje). */
+export function onlyFor(caseId: string | null | undefined): ReturnType<typeof classify>[] | undefined {
+  if (caseId === 'liver') return ['liver'];
+  if (caseId === 'spleen') return ['spleen'];
+  if (caseId === 'organ') return ['organ', 'vessel', 'wall'];
+  if (caseId === 'chest') return ['heart', 'lung', 'chestwall'];
+  return undefined;
+}
+
 export function createStabGame(seed: number, master: boolean, only?: ReturnType<typeof classify>[]): { game: Game; kind: CaseKind; stab: StabPoint } {
   return createForStab(pickStab(seed, only ?? RANDOM_CLASSES), seed, master);
 }

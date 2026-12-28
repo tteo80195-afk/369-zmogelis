@@ -53,6 +53,7 @@ for (const [cls, seed] of seeds) {
   await page.goto(`${url}?mode=chirurgams&speed=6&seed=${seed}${chestCase ? '&case=chest' : ''}`);
   await page.waitForTimeout(800);
   await page.waitForFunction('!!(window.__startup && window.__startup.ready)', null, { timeout: 180000 }); // T26: įkėlimo langas
+  await page.evaluate('window.__startup.menu && window.__startup.menu()'); // T29: įkėlimo langas lieka iki „Pradėti“ – testai eina per meniu
   await page.click('#solo');
   await page.waitForTimeout(1500);
   const waitIdle = async () => {
