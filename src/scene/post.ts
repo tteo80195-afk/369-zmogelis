@@ -45,14 +45,20 @@ vec3 normalAt(vec2 uv, vec3 p) {
   vec3 dy = abs(t.z - p.z) < abs(p.z - b.z) ? t - p : p - b;
   return normalize(cross(dx, dy));
 }
-float ign(vec2 px) { return fract(52.9829189 * fract(dot(px, vec2(0.06711056, 0.00583715)))); }
+// 4×4 Bayer plytelė: sukimo kampas kartojasi kas 4 pikselius, o 4×4 suliejimas jį visiškai panaikina (be tinklelio rašto)
+float bayer4(vec2 px) {
+  vec2 p = mod(floor(px), 4.0);
+  int i = int(p.x) + int(p.y) * 4;
+  float m[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+  return (m[i] + 0.5) / 16.0;
+}
 void main() {
   float d = texture2D(tDepth, vUv).x;
   if (d >= 0.9999) { gl_FragColor = vec4(1.0); return; }
   vec3 p = viewPos(vUv);
   vec3 n = normalAt(vUv, p);
   float rs = radius * projScale / max(0.05, -p.z); // spindulys ekrano dalimis
-  float ang = ign(gl_FragCoord.xy) * 6.2831853;
+  float ang = bayer4(gl_FragCoord.xy) * 6.2831853;
   float occ = 0.0;
   for (int i = 0; i < 16; i++) {
     if (i >= samples) break;
@@ -79,8 +85,9 @@ void main() {
   vec4 col = texture2D(tColor, vUv);
   float z0 = viewPos(vUv).z;
   float sum = 0.0, wsum = 0.0;
-  for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
-    vec2 uv = vUv + vec2(float(x), float(y)) * aoTexel;
+  // 4×4 (lygiai viena triukšmo plytelė) – raštas susividurkina
+  for (int y = -2; y <= 1; y++) for (int x = -2; x <= 1; x++) {
+    vec2 uv = vUv + (vec2(float(x), float(y)) + 0.5) * aoTexel;
     float dz = abs(viewPos(uv).z - z0);
     float w = 1.0 / (1.0 + dz * 400.0);
     sum += texture2D(tAO, uv).r * w;

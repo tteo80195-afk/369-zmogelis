@@ -1,3 +1,4 @@
+import { STEEL, STEEL_DARK } from './materials';
 import * as THREE from 'three';
 import type { ToolId } from '../game/data';
 
@@ -6,7 +7,7 @@ import type { ToolId } from '../game/data';
  * Kiekvieno modelio galiukas yra (0, 0, 0), rankena kyla +y kryptimi, darbinė dalis –z.
  * Matmenys metrais.
  */
-const steel = new THREE.MeshStandardMaterial({ color: 0xb8c0c6, metalness: 1, roughness: 0.22 });
+const steel = STEEL; // T27: bendras plieno rinkinys
 
 /** Plokščia išspausta forma iš kontūro (x, y taškai metrais), storis d. */
 function plate(pts: [number, number][], d: number, m: THREE.Material): THREE.Mesh {
@@ -15,7 +16,7 @@ function plate(pts: [number, number][], d: number, m: THREE.Material): THREE.Mes
   g.translate(0, 0, -d / 2);
   return new THREE.Mesh(g, m);
 }
-const darkSteel = new THREE.MeshStandardMaterial({ color: 0x8a9298, metalness: 1, roughness: 0.3 });
+const darkSteel = STEEL_DARK;
 const plastic = new THREE.MeshStandardMaterial({ color: 0x2a6a9a, roughness: 0.5 });
 const white = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.95 });
 const glove = new THREE.MeshPhysicalMaterial({ color: 0xdcc59a, roughness: 0.4, clearcoat: 0.5, clearcoatRoughness: 0.3, sheen: 0.4, sheenColor: new THREE.Color(0xfff0d0) });

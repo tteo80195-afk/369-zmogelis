@@ -201,10 +201,12 @@ export function tissue(o: TissueOpts): THREE.MeshPhysicalMaterial {
     roughness: o.roughness,
     clearcoat: o.clearcoat ?? 1,
     clearcoatRoughness: 0.07,
-    envMapIntensity: 1.4,
-    sheen: o.sheen ?? 0.6,
+    // T27: aplinkos atspindys silpnesnis – ryški HDR operacinė (baltos sienos) neturi dengti organų pienine plėvele;
+    // šlapias blizgesys lieka nuo lempos (tiesioginė šviesa)
+    envMapIntensity: 0.6,
+    sheen: o.sheen ?? 0.3,
     sheenRoughness: 0.4,
-    sheenColor: new THREE.Color(o.color).lerp(new THREE.Color(0xffffff), 0.35),
+    sheenColor: new THREE.Color(o.color).lerp(new THREE.Color(0xffffff), 0.1),
     specularIntensity: 0.9,
   });
   if (o.thickness) {

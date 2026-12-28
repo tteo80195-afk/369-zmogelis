@@ -46,9 +46,10 @@ for (const q of qualities) {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-    const qs = view === 'pilvas' ? `case=liver&seed=7` : `case=chest&seed=1`;
+    const qs = view === 'krutine' ? `case=chest&seed=1` : `case=liver&seed=7`;
     await page.goto(`${url}?mode=chirurgams&${qs}&q=${q}&autores=0&speed=6${process.env.EXTRA ? `&${process.env.EXTRA}` : ""}`);
     await waitReady(page);
+    await page.evaluate('window.__startup && window.__startup.menu && window.__startup.menu()');
     // Paspaudimas per evaluate: Playwright nelaukia naršymo (kartais užstrigdavo 30 s)
     for (let k = 0; k < 3; k++) {
       await page.evaluate(() => (document.getElementById('solo') as HTMLButtonElement | null)?.click());
@@ -62,7 +63,12 @@ for (const q of qualities) {
         await page.waitForTimeout(60);
       }
     };
-    if (view === 'pilvas') {
+    if (view === 'peilis') {
+      // Peilis ir jo tvirtinimas: operacija pradėta, prieš pjūvį
+      const acts = correctPlay(null, 'definitive');
+      const b = acts.findIndex((a) => a.t === 'begin');
+      for (const a of acts.slice(0, b + 1)) await act(a);
+    } else if (view === 'pilvas') {
       const acts = correctPlay(null, 'definitive');
       const knife = acts.findIndex((a) => a.t === 'use' && a.target === 'knife');
       for (const a of acts.slice(0, knife + 1)) await act(a);

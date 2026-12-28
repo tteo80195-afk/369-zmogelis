@@ -3,12 +3,15 @@ import type { Snapshot } from '../game/engine';
 import { hitPoint, type StabPoint } from '../game/stab';
 import type { TargetId } from '../game/data';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { tissue, TISSUE, setWetness } from './textures';
 import { freshnessStep, soakLevel, wetTarget } from './blood';
 import { buildRoom } from './room';
 import { buildInstrument, setGloveBlood } from './instruments';
+import { STEEL } from './materials';
+import { buildBalfour, buildGauzeFix, buildKnife, buildSternal, spongeGeometry, spongeMaterial } from './props';
 import { mergeStatic } from './merge';
 import { SoftDeformer } from './deform';
 import { addWoundCut, setWound, WoundEdges, type WoundShape } from './wound';
@@ -122,7 +125,7 @@ export class OperatingScene {
     s.add(fill);
 
     // Operacinė: grindys, sienos, įranga
-    const steel = new THREE.MeshStandardMaterial({ color: 0xc8d0d4, metalness: 1, roughness: 0.18 });
+    const steel = STEEL; // T27: bendras šlifuoto plieno rinkinys
     s.add(mergeStatic(buildRoom(steel)));
     const tableTop = (this.tableTop = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 2.1), new THREE.MeshStandardMaterial({ color: 0x23323a, roughness: 0.7 })));
     tableTop.position.set(0, 0.84, -0.2);
@@ -258,43 +261,19 @@ export class OperatingScene {
     const quadPos: [TargetId, number, number][] = [
       ['quad_RUQ', -0.1, -0.3], ['quad_LUQ', 0.1, -0.3], ['quad_RLQ', -0.1, -0.08], ['quad_LLQ', 0.1, -0.08], ['pelvis', 0, 0.0],
     ];
-    // Pilvo servetėlė: minkšta, suapvalinta, su mėlyna rentgenokontrastine juostele ir kraujo dėmėmis
-    const spongeTex = (() => {
-      const c = document.createElement('canvas');
-      c.width = c.height = 128;
-      const g = c.getContext('2d')!;
-      g.fillStyle = '#f1ede4';
-      g.fillRect(0, 0, 128, 128);
-      g.strokeStyle = 'rgba(0,0,0,0.06)';
-      for (let i = 0; i < 128; i += 4) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(128, i); g.stroke(); }
-      g.fillStyle = '#2a5bd8';
-      g.fillRect(0, 96, 128, 8);
-      for (let i = 0; i < 6; i++) {
-        g.fillStyle = `rgba(${110 + i * 10},0,0,${0.25 + i * 0.05})`;
-        g.beginPath();
-        g.ellipse(20 + i * 17, 30 + ((i * 37) % 50), 14 - i, 9, i, 0, Math.PI * 2);
-        g.fill();
-      }
-      const t = new THREE.CanvasTexture(c);
-      t.colorSpace = THREE.SRGBColorSpace;
-      return t;
-    })();
-    const packMat = new THREE.MeshStandardMaterial({ map: spongeTex, roughness: 0.95 });
-    const packGeo = (() => {
-      const g = new THREE.SphereGeometry(1, 20, 10);
-      g.scale(0.028, 0.006, 0.024);
-      return g;
-    })();
+    // Pilvo servetėlė (T27): susiraukšlėjęs audinys su rentgeno juostele, kiekviena – sava medžiagos kopija (prisigeria atskirai)
     for (const [id, x, z] of quadPos) {
       const zone = new THREE.Mesh(
         new THREE.CircleGeometry(0.035, 20),
-        new THREE.MeshBasicMaterial({ color: 0x7fd3ff, transparent: true, opacity: 0.1, depthWrite: false }),
+        // T27: nematoma paspaudimo zona (žydri pusskaidriai diskai dengė organus pienine plėvele)
+        new THREE.MeshBasicMaterial({ visible: false }),
       );
       zone.rotation.x = -Math.PI / 2;
       zone.position.set(x, 1.055, z);
       this.cavityTarget(zone, id);
-      const pack = new THREE.Mesh(packGeo, packMat.clone());
+      const pack = new THREE.Mesh(spongeGeometry(Math.round((x + 1) * 10 + z * 7)), spongeMaterial());
       pack.position.set(x, 1.04, z);
+      pack.rotation.y = x * 4 + z * 3;
       pack.visible = false;
       this.cavity.add(pack);
       this.packs.set(id, pack);
@@ -302,7 +281,7 @@ export class OperatingScene {
 
     this.liverPacks = new THREE.Group();
     for (let i = 0; i < 3; i++) {
-      const p = new THREE.Mesh(packGeo, packMat.clone());
+      const p = new THREE.Mesh(spongeGeometry(11 + i), spongeMaterial());
       p.position.set(-0.1 + i * 0.04, 1.06, -0.35);
       p.rotation.y = i * 0.3;
       this.liverPacks.add(p);
@@ -333,56 +312,20 @@ export class OperatingScene {
     this.cavity.add(this.drops);
 
     // Peilis dešinėje pašonėje
-    this.knife = new THREE.Group();
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.12, 14), new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.6 }));
-    handle.position.y = 0.06;
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.008, 0.02), steel);
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.12, 0.003), steel);
-    blade.position.y = -0.06;
-    this.knife.add(handle, guard, blade);
+    // Peilis (T27): ašmenys su galąstu kraštu, antdėklas su kniedėmis, rankena (props.ts)
+    this.knife = buildKnife();
     this.knife.position.set(-0.12, 1.07, -0.36);
     this.knife.rotation.z = 0.55;
     this.addTarget(this.knife, 'knife');
-    this.knifeFix = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.01, 8, 20), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }));
-    this.knifeFix.rotation.x = Math.PI / 2;
+    // Peilio tvirtinimas: marlės ritinėliai abipus peilio ir pleistras (ne „spurga“)
+    this.knifeFix = buildGauzeFix();
+    this.knifeFix.rotation.x = -Math.PI / 2;
     this.knifeFix.position.set(-0.12, 1.075, -0.36);
     s.add(this.knifeFix);
 
-    // Skėtiklis
-    // Balfour skėtiklis: rėmas virš žaizdos ir dvi šoninės mentės, įkištos į žaizdos kraštus
+    // Balfour skėtiklis (T27): rėmas, vielinės šoninės mentės, lenkta vidurinė mentė, sparnuotos veržlės (props.ts)
     this.retractor = new THREE.Group();
-    {
-      const zc = (OperatingScene.LINE_Z0 + OperatingScene.LINE_Z1) / 2;
-      const y = 1.115;
-      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.34, 10), steel);
-      bar.rotation.z = Math.PI / 2;
-      bar.position.set(0, y, OperatingScene.LINE_Z1 + 0.03);
-      const railL = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.24, 10), steel);
-      railL.rotation.x = Math.PI / 2;
-      railL.position.set(-0.165, y, OperatingScene.LINE_Z1 + 0.03 - 0.12);
-      const railR = railL.clone();
-      railR.position.x = 0.165;
-      this.retractor.add(bar, railL, railR);
-      for (const sx of [-1, 1]) {
-        // Mentė: vertikali plokštelė su riestu galu žaizdos krašte
-        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.05, 0.07), steel);
-        blade.position.set(sx * 0.13, y - 0.03, zc);
-        const lip = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.004, 0.07), steel);
-        lip.position.set(sx * 0.12, y - 0.055, zc);
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.006, 0.012), steel);
-        arm.position.set(sx * 0.148, y, zc);
-        const slide = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.01, 0.02), steel);
-        slide.position.set(sx * 0.165, y, zc);
-        this.retractor.add(blade, lip, arm, slide);
-      }
-      // Viršutinė mentė (kepenims atitraukti) prie krūtinkaulio ataugos
-      const top = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, 0.004), steel);
-      top.position.set(0, y - 0.03, OperatingScene.LINE_Z0 + 0.01);
-      this.retractor.add(top);
-    }
-    const merged = mergeStatic(this.retractor);
-    this.retractor.clear();
-    this.retractor.add(...merged.children);
+    this.retractor.add(buildBalfour(OperatingScene.LINE_Z0, OperatingScene.LINE_Z1, 0.13, 1.115));
     s.add(this.retractor);
 
     // Kraujagyslinis spaustukas ant kepenų ir dvylikapirštės raiščio: žnyplės ant raiščio, žiedai į kojų pusę
@@ -1091,7 +1034,7 @@ export class OperatingScene {
       if (!this.packShown.has(m)) this.packShown.set(m, now);
       const k = soakLevel(now - this.packShown.get(m)!) * (this.gentle ? 0.4 : 1);
       // Prisigėrusi servetėlė – tamsiai raudona (tekstūros dėmės lieka matomos)
-      (m.material as THREE.MeshStandardMaterial).color.setRGB(1 - 0.45 * k, 1 - 0.92 * k, 1 - 0.93 * k);
+      (m.material as THREE.MeshStandardMaterial).color.setRGB(1 - 0.3 * k, 1 - 0.72 * k, 1 - 0.72 * k);
     };
     for (const m of this.packs.values()) soak(m);
     for (const m of this.liverPacks.children) soak(m as THREE.Mesh);
@@ -1276,10 +1219,19 @@ export class OperatingScene {
     if (!st) return;
     const e = new THREE.Vector3(...st.e);
     const d = new THREE.Vector3(...st.d).normalize();
-    this.knife.position.copy(e);
+    // Ašmenys 12,5 cm: jei dūris seklesnis, peilis kyšo ir matosi dalis ašmenų (gilesnis – įsmeigtas iki antdėklo)
+    const out = Math.max(0, 0.125 - st.len / 1000);
+    this.knife.position.copy(e).addScaledVector(d, -out);
     this.knife.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), d);
     this.knifeFix.position.copy(e).addScaledVector(d, -0.004);
-    this.knifeFix.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.clone().negate());
+    // Marlės ritinėliai guli ant odos: orientacija pagal odos normalę įdūrio vietoje
+    const hx = (this.heightAt(e.x + 0.01, e.z) - this.heightAt(e.x - 0.01, e.z)) / 0.02;
+    const hz = (this.heightAt(e.x, e.z + 0.01) - this.heightAt(e.x, e.z - 0.01)) / 0.02;
+    const nSkin = new THREE.Vector3(-hx, 1, -hz).normalize();
+    this.knifeFix.position.set(e.x, this.heightAt(e.x, e.z), e.z);
+    this.knifeFix.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), nSkin);
+    // Ritinėliai – skersai kūno, peilis tarp jų
+    this.knifeFix.rotateZ(Math.atan2(d.x, d.z) + Math.PI / 2);
     const lh = hitPoint(st, 'liver');
     this.liverHit = !!lh;
     if (lh && this.liverWound) {
@@ -1362,24 +1314,15 @@ export class OperatingScene {
   /** Krūtinkaulio skėtiklis (Finochietto tipo): dvi mentės už krūtinkaulio kraštų ir dantytas skersinis žaizdos apačioje. */
   private sternRetractor: THREE.Group | null = null;
   private buildSternRetractor(): THREE.Group {
-    const steel = new THREE.MeshPhysicalMaterial({ color: 0xb8c0c8, metalness: 0.9, roughness: 0.25 });
+    const steel = STEEL;
     const g = new THREE.Group();
     const zc = (OperatingScene.CHEST_Z0 + OperatingScene.CHEST_Z1) / 2, len = 0.09;
     const y = this.heightAt(0, zc);
     const zBar = OperatingScene.CHEST_Z0 - 0.004;
     const yBar = this.heightAt(0, zBar) + 0.012;
-    for (const sx of [-1, 1]) {
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.035, len), steel);
-      blade.position.set(sx * 0.058, y - 0.012, zc);
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.005, zc - len / 2 - zBar), steel);
-      arm.position.set(sx * 0.06, yBar, (zc - len / 2 + zBar) / 2);
-      g.add(blade, arm);
-    }
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.006, 0.01), steel);
-    bar.position.set(0.025, yBar, zBar);
-    const crank = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.035, 8), steel);
-    crank.position.set(0.1, yBar + 0.015, zBar);
-    g.add(bar, crank);
+    // T27: lenktos mentės, rankos, dantytas skersinis (props.ts)
+    g.add(buildSternal(zc, y, zBar, yBar));
+    void steel; void len;
     g.visible = false;
     this.scene.add(g);
     return g;
@@ -1411,7 +1354,15 @@ export class OperatingScene {
       const name = (m.name || m.parent?.name || '').replace(/_\d+$/, '');
       const info = MAT[name];
       if (!info) continue;
-      m.geometry.computeVertexNormals();
+      // Plaučiai – iškilasis apvalkalas be bendrų viršūnių: sujungus viršūnes normalės glotnios (be briaunų)
+      let geo = m.geometry;
+      if (name === 'lungR' || name === 'lungL') {
+        geo.deleteAttribute('normal'); // kitaip skirtingos normalės neleistų sujungti viršūnių
+        geo.deleteAttribute('uv');
+        geo = mergeVertices(geo, 1e-4);
+      }
+      geo.computeVertexNormals();
+      m.geometry = geo;
       const mat = new THREE.MeshPhysicalMaterial({ color: info.color, roughness: info.rough, clearcoat: 0.6, transparent: info.opacity !== undefined, opacity: info.opacity ?? 1 });
       if (info.cut) addWoundCut(mat);
       const mesh = new THREE.Mesh(m.geometry, mat);
