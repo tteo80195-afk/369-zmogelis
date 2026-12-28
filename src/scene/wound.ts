@@ -60,6 +60,8 @@ const N = 48;
 export class WoundEdges {
   readonly group = new THREE.Group();
   private readonly sides: THREE.BufferGeometry[] = [];
+  /** T32: poodinio riebalų sluoksnio storis (mm); profilyje numatyta 15 mm. */
+  fatMm = 15;
 
   constructor(private readonly heightAt: (x: number, z: number) => number) {
     const mat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.25, side: THREE.DoubleSide });
@@ -102,7 +104,9 @@ export class WoundEdges {
         const u = (z - w.zc) / w.halfLen;
         const half = w.halfWidth * Math.sqrt(Math.max(0, 1 - u * u));
         for (let j = 0; j < P; j++) {
-          const [dx, dy] = PROFILE[j]!;
+          const [dx, dy0] = PROFILE[j]!;
+          // Riebalų sluoksnio apačia ir gilesni sluoksniai pastumiami pagal paciento riebalų storį
+          const dy = j >= 4 ? dy0 - (this.fatMm - 15) / 1000 : dy0;
           // Kraštas nusileidžia link galų (žaizda ten seklesnė)
           const depth = Math.sqrt(Math.max(0, 1 - u * u));
           const x = sign * (half + dx);

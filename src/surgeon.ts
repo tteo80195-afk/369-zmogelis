@@ -8,7 +8,7 @@ import chestLungJson from './cases/chest-lung.json';
 import chestHeartJson from './cases/chest-heart.json';
 import { describeEntry } from './game/stab';
 import { createStabGame, onlyFor } from './game/factory';
-import { describePatient } from './game/patient';
+import { describePatient, type Patient } from './game/patient';
 import { ROOMS, ROOM_NAMES, roomForSeed, type RoomVariant } from './scene/room';
 import { GAME_NAME, VERSION } from './config';
 import type { CaseData } from './game/caseTypes';
@@ -91,10 +91,12 @@ let firstSeed: number | null = Number(params0.get('seed')) > 0 ? Number(params0.
 // T25.4: operacinė pagal pirmos partijos sėklą (?operacine= – testams; room= užimtas dvikovai)
 const roomVariant: RoomVariant = (ROOMS as string[]).includes(params0.get('operacine') ?? '') ? (params0.get('operacine') as RoomVariant) : roomForSeed(firstSeed ?? 0);
 let previewStab = -1;
+let previewPatient: Patient | null = null;
 function casePreview(): string {
   try {
     const { game, kind, stab } = createStabGame(firstSeed!, false, onlyFor(params0.get('case')));
     previewStab = stab.i;
+    previewPatient = game.patient;
     const v = game.snapshot(0).vitals;
     const where = kind === 'chest' ? 'krūtinėje' : 'pilve';
     return `<h3>Atvejis: durtinė žaizda ${where}</h3>
@@ -136,6 +138,8 @@ async function warmup(): Promise<void> {
   // Visi vėliau reikalingi modeliai iš karto (krūtinė, blužnis), kad pirmas jų pasirodymas nestrigdytų
   await Promise.allSettled([world.loadChest(`${base}models/chest.glb`), world.loadSpleen(`${base}models/spleen.glb`), envReady]);
   world.setRoom(roomVariant);
+  // T32: pirmos partijos paciento kūno forma – prieš krūtinės modelį (drenų vietos, apklotas seka odą)
+  if (previewPatient) world.setPatient(previewPatient);
   world.update(0);
   setLoad(0.35, 'Ruošiamos medžiagos ir šešėliai');
   const restore = await world.prewarm(renderer, post.warmTarget(), (f) => setLoad(0.35 + 0.55 * f, 'Ruošiamos medžiagos ir šešėliai'));
