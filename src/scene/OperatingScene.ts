@@ -553,6 +553,11 @@ export class OperatingScene {
     const ds = this.chestParts.get('drainSites');
     if (ds) for (const c of ds.children) if (!(c as THREE.Mesh).geometry || (c as THREE.Mesh).geometry.type !== 'CylinderGeometry') c.position.y = this.heightAt(c.position.x, c.position.z) + 0.002;
     this.wound.fatMm = p.fatMm;
+    // T37: šlaunis pagal kūno sudėjimą (jei jau įkelta): tinklelis, zonos ir apklotas iš naujo
+    if (this.thighSkinGeo) {
+      this.applyThighBody();
+      if (this.stab?.region === 'thigh') { const ts = this.stab; this.stab = null; this.setStab(ts); }
+    }
   }
 
   // ---------- T33: apklotai ant kūno, anesteziologo užuolaida, rankos ir kojos ----------
@@ -2277,31 +2282,23 @@ void main() {
       }
     }
     if (!skin) return;
-    // Aukščių tinklelis: kiekvieno trikampio projekcija į tinklelį, imamas aukščiausias taškas
-    const T = OperatingScene.TG;
-    const grid = new Float32Array(T.nx * T.nz).fill(NaN);
-    const sg = (skin as THREE.Mesh).geometry;
-    const sp = sg.getAttribute('position') as THREE.BufferAttribute;
-    const ix = sg.getIndex();
-    const nTri = (ix ? ix.count : sp.count) / 3;
-    const vtx = (k: number) => (ix ? ix.getX(k) : k);
-    for (let t = 0; t < nTri; t++) {
-      const a = vtx(t * 3), b = vtx(t * 3 + 1), c = vtx(t * 3 + 2);
-      const ax = sp.getX(a), az = sp.getZ(a), bx = sp.getX(b), bz = sp.getZ(b), cx = sp.getX(c), cz = sp.getZ(c);
-      const det = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
-      if (Math.abs(det) < 1e-12) continue;
-      const i0 = Math.max(0, Math.ceil((Math.min(ax, bx, cx) - T.x0) / T.d)), i1 = Math.min(T.nx - 1, Math.floor((Math.max(ax, bx, cx) - T.x0) / T.d));
-      const j0 = Math.max(0, Math.ceil((Math.min(az, bz, cz) - T.z0) / T.d)), j1 = Math.min(T.nz - 1, Math.floor((Math.max(az, bz, cz) - T.z0) / T.d));
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-        const x = T.x0 + i * T.d, z = T.z0 + j * T.d;
-        const l1 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / det, l2 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / det, l3 = 1 - l1 - l2;
-        if (l1 < -1e-6 || l2 < -1e-6 || l3 < -1e-6) continue;
-        const y = l1 * sp.getY(a) + l2 * sp.getY(b) + l3 * sp.getY(c);
-        const k = j * T.nx + i;
-        if (!(grid[k]! >= y)) grid[k] = y;
+    // T37: originalios odos viršūnės ir kiekvienos kojos ašis (1 cm ruožai) – šlaunies formai pagal kūno sudėjimą
+    {
+      const sp0 = (skin as THREE.Mesh).geometry.getAttribute('position') as THREE.BufferAttribute;
+      this.thighSkinOrig = Float32Array.from(sp0.array as Float32Array);
+      const acc = new Map<string, [number, number, number]>();
+      for (let i = 0; i < sp0.count; i++) {
+        const x = sp0.getX(i);
+        if (Math.abs(x) < 0.01) continue;
+        const k = `${x < 0 ? 'R' : 'L'}${Math.round(sp0.getZ(i) / 0.01)}`;
+        const c = acc.get(k) ?? [0, 0, 0];
+        c[0] += x; c[1] += sp0.getY(i); c[2]++;
+        acc.set(k, c);
       }
+      this.thighAxis = new Map([...acc].map(([k, c]) => [k, [c[0] / c[2], c[1] / c[2]] as [number, number]]));
     }
-    this.thighGrid = grid;
+    this.thighSkinGeo = (skin as THREE.Mesh).geometry;
+    this.applyThighBody();
     // Šlaunies venos (abiem kojoms): vamzdelis išilgai modeliuotos ašies
     const veinMat = tissue(TISSUE.vein).clone();
     veinMat.side = THREE.DoubleSide;
@@ -2370,6 +2367,67 @@ void main() {
     this.thighRig = rig;
     if (this.stab?.region === 'thigh') { const st = this.stab; this.stab = null; this.setStab(st); }
     if (this.region === 'thigh') { this.drape.geometry.dispose(); this.drape.geometry = this.buildDrape(); }
+  }
+
+  private thighSkinOrig: Float32Array | null = null;
+  private thighSkinGeo: THREE.BufferGeometry | null = null;
+  private thighAxis = new Map<string, [number, number]>();
+  private thighBodyKey = '';
+  /** Šlaunies forma pagal KMI (storesnė ar plonesnė apie kojos ašį), moterims – platesni klubai; tada aukščių tinklelis. */
+  private applyThighBody(): void {
+    const g = this.thighSkinGeo, o = this.thighSkinOrig;
+    if (!g || !o) return;
+    const key = `${this.bodyB.toFixed(3)}|${this.bodyFem}`;
+    if (key !== this.thighBodyKey) {
+      this.thighBodyKey = key;
+      const pos = g.getAttribute('position') as THREE.BufferAttribute;
+      const a = pos.array as Float32Array;
+      for (let i = 0; i < pos.count; i++) {
+        const x = o[i * 3]!, y = o[i * 3 + 1]!, z = o[i * 3 + 2]!;
+        const ax = this.thighAxis.get(`${x < 0 ? 'R' : 'L'}${Math.round(z / 0.01)}`);
+        let k = 1 + 0.18 * this.bodyB;
+        if (this.bodyFem) k *= 1 + 0.06 * OperatingScene.gauss(z, 0.02, 0.07);
+        if (!ax || Math.abs(x) < 0.01) { a[i * 3] = x; a[i * 3 + 1] = y; a[i * 3 + 2] = z; continue; }
+        // Apatinė pusė (ties stalu) nejuda: šlaunis plinta į šonus ir į viršų
+        const up = y > ax[1] ? 1 : Math.max(0, 1 - (ax[1] - y) / 0.04);
+        a[i * 3] = ax[0] + (x - ax[0]) * k;
+        a[i * 3 + 1] = ax[1] + (y - ax[1]) * (1 + (k - 1) * up);
+        a[i * 3 + 2] = z;
+      }
+      pos.needsUpdate = true;
+      g.computeVertexNormals();
+      g.computeBoundingSphere();
+      g.computeBoundingBox();
+    }
+    this.computeThighGrid();
+  }
+
+  private computeThighGrid(): void {
+    // Aukščių tinklelis: kiekvieno trikampio projekcija į tinklelį, imamas aukščiausias taškas
+    const T = OperatingScene.TG;
+    const grid = new Float32Array(T.nx * T.nz).fill(NaN);
+    const sg = this.thighSkinGeo!;
+    const sp = sg.getAttribute('position') as THREE.BufferAttribute;
+    const ix = sg.getIndex();
+    const nTri = (ix ? ix.count : sp.count) / 3;
+    const vtx = (k: number) => (ix ? ix.getX(k) : k);
+    for (let t = 0; t < nTri; t++) {
+      const a = vtx(t * 3), b = vtx(t * 3 + 1), c = vtx(t * 3 + 2);
+      const ax = sp.getX(a), az = sp.getZ(a), bx = sp.getX(b), bz = sp.getZ(b), cx = sp.getX(c), cz = sp.getZ(c);
+      const det = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+      if (Math.abs(det) < 1e-12) continue;
+      const i0 = Math.max(0, Math.ceil((Math.min(ax, bx, cx) - T.x0) / T.d)), i1 = Math.min(T.nx - 1, Math.floor((Math.max(ax, bx, cx) - T.x0) / T.d));
+      const j0 = Math.max(0, Math.ceil((Math.min(az, bz, cz) - T.z0) / T.d)), j1 = Math.min(T.nz - 1, Math.floor((Math.max(az, bz, cz) - T.z0) / T.d));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const x = T.x0 + i * T.d, z = T.z0 + j * T.d;
+        const l1 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / det, l2 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / det, l3 = 1 - l1 - l2;
+        if (l1 < -1e-6 || l2 < -1e-6 || l3 < -1e-6) continue;
+        const y = l1 * sp.getY(a) + l2 * sp.getY(b) + l3 * sp.getY(c);
+        const k = j * T.nx + i;
+        if (!(grid[k]! >= y)) grid[k] = y;
+      }
+    }
+    this.thighGrid = grid;
   }
 
   /** Šlaunies dūris: kojos pusė, anga apklote, turniketas, zonos ir kamera. */
